@@ -6,8 +6,8 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
+import android.view.Gravity
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -182,11 +182,13 @@ class PhaseFieldsActivity : Activity() {
         if (prefs.powerAutoLoop || prefs.balanceAutoLoop) {
             val loopLabel = bodyText("Intervalo auto-loop: ${prefs.autoLoopSeconds} s").apply {
                 setTextColor(labelColor)
-                setPadding(dpi(10), dpi(10), dpi(10), 0)
+                gravity = Gravity.CENTER
+                setPadding(dpi(6), dpi(6), dpi(6), 0)
             }
             root.addFull(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, dpi(6), 0, dpi(8))
                     addView(
                         Button(this@PhaseFieldsActivity).apply {
@@ -198,8 +200,12 @@ class PhaseFieldsActivity : Activity() {
                                 loopLabel.text = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s"
                             }
                         },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.75f),
                     )
-                    addView(loopLabel)
+                    addView(
+                        loopLabel,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.5f),
+                    )
                     addView(
                         Button(this@PhaseFieldsActivity).apply {
                             text = "+1 s"
@@ -210,6 +216,7 @@ class PhaseFieldsActivity : Activity() {
                                 loopLabel.text = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s"
                             }
                         },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.75f),
                     )
                 },
             )
@@ -217,11 +224,13 @@ class PhaseFieldsActivity : Activity() {
 
         val ftpLabel = bodyText("FTP para zonas: ${prefs.ftpWatts} W").apply {
             setTextColor(labelColor)
-            setPadding(dpi(10), dpi(10), dpi(10), 0)
+            gravity = Gravity.CENTER
+            setPadding(dpi(6), dpi(6), dpi(6), 0)
         }
         root.addFull(
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dpi(6), 0, dpi(8))
                 addView(
                     Button(this@PhaseFieldsActivity).apply {
@@ -233,8 +242,12 @@ class PhaseFieldsActivity : Activity() {
                             ftpLabel.text = "FTP para zonas: ${prefs.ftpWatts} W"
                         }
                     },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f),
                 )
-                addView(ftpLabel)
+                addView(
+                    ftpLabel,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f),
+                )
                 addView(
                     Button(this@PhaseFieldsActivity).apply {
                         text = "+5 W"
@@ -245,6 +258,7 @@ class PhaseFieldsActivity : Activity() {
                             ftpLabel.text = "FTP para zonas: ${prefs.ftpWatts} W"
                         }
                     },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f),
                 )
             },
         )
@@ -289,13 +303,12 @@ class PhaseFieldsActivity : Activity() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, dpi(6), 0, dpi(8))
-        val cb = CheckBox(this@PhaseFieldsActivity).apply {
-            text = label
-            textSize = 15f
-            setTextColor(textColor)
-            isChecked = initial
-            setOnCheckedChangeListener { _, checked -> onChanged(checked) }
-        }
+        val cb = styledCheckBox(
+            label = label,
+            initial = initial,
+            textColor = textColor,
+            onChanged = onChanged,
+        )
         val desc = bodyText(help, quiet = true).apply {
             setPadding(dpi(24), dpi(2), 0, dpi(2))
         }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Dinámicas</string>
-    <string name="app_name_v2">Dinámicas v2</string>
-    <string name="extension_name">Dinámicas v2</string>
+    <string name="app_name">KAROO BIOMECH</string>
+    <string name="app_name_v2">KAROO BIOMECH</string>
+    <string name="extension_name">KAROO BIOMECH</string>
 
     <string name="dt_fase">Fase de potencia</string>
     <string name="dt_fase_desc">Arcos de fase de potencia y pico, izq. y der. (rec.: caja grande, 4-6 filas)</string>

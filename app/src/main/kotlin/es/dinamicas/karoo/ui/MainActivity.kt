@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Pantalla principal de Caru Biomech. */
+/** Pantalla principal de KAROO BIOMECH. */
 class MainActivity : Activity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var liveJob: Job? = null
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = vertical()
-        root.addFull(titleText("Caru Biomech"))
+        root.addFull(titleText("KAROO BIOMECH"))
         status = bodyText("", quiet = true)
         root.addFull(status)
 

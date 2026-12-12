@@ -1,6 +1,7 @@
 package es.dinamicas.karoo.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,12 +9,17 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import es.dinamicas.karoo.ant.AntLinkStatus
@@ -39,6 +45,88 @@ private fun underlined(text: String, night: Boolean): CharSequence {
     return SpannableString(text).apply {
         setSpan(UnderlineSpan(), 0, length, 0)
     }
+}
+
+private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
+    val boxSize = dpi(22)
+    val strokeW = max(2, dpi(2))
+    val radius = dp(3f)
+
+    val box = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = radius
+        setSize(boxSize, boxSize)
+        if (checked) {
+            setColor(Color.rgb(0, 229, 255))
+            setStroke(strokeW, Color.WHITE)
+        } else {
+            setColor(Color.BLACK)
+            setStroke(strokeW, Color.WHITE)
+        }
+    }
+
+    if (!checked) return box
+
+    val mark = object : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = max(2.5f, dp(2.4f))
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val w = b.width().toFloat()
+            val h = b.height().toFloat()
+            val p = Path().apply {
+                moveTo(b.left + w * 0.24f, b.top + h * 0.52f)
+                lineTo(b.left + w * 0.44f, b.top + h * 0.72f)
+                lineTo(b.left + w * 0.78f, b.top + h * 0.30f)
+            }
+            canvas.drawPath(p, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+
+        override fun getIntrinsicWidth(): Int = boxSize
+        override fun getIntrinsicHeight(): Int = boxSize
+    }
+
+    return LayerDrawable(arrayOf(box, mark)).apply {
+        setLayerInset(1, strokeW, strokeW, strokeW, strokeW)
+    }
+}
+
+fun Context.styledCheckBox(
+    label: String,
+    initial: Boolean,
+    textColor: Int = uiTheme().text,
+    onChanged: (Boolean) -> Unit,
+): CheckBox = CheckBox(this).apply {
+    text = label
+    textSize = 15f
+    setTextColor(textColor)
+    isChecked = initial
+    if (isNight()) {
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), nightCheckBoxDrawable(checked = true))
+            addState(intArrayOf(), nightCheckBoxDrawable(checked = false))
+        }
+        buttonDrawable = states
+        buttonTintList = ColorStateList.valueOf(Color.WHITE)
+    }
+    setOnCheckedChangeListener { _, checked -> onChanged(checked) }
 }
 
 fun Context.vertical(): LinearLayout = LinearLayout(this).apply {
