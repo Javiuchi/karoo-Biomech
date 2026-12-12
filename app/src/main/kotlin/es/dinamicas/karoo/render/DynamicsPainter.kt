@@ -225,7 +225,7 @@ object DynamicsPainter {
 
     /**
      * Círculo de biela: 0° arriba, sentido horario.
-     * El disco interior se recorta para dejar separación clara respecto al arco de pico.
+     * Trazos finos para dar mayor diámetro útil y legibilidad al dato del círculo interior.
      */
     fun drawCrank(
         c: Canvas,
@@ -246,15 +246,15 @@ object DynamicsPainter {
         innerCustomText: String? = null,
     ) {
         val safeR = max(10f, r)
-        val trackW = max(2f, safeR * 0.11f)
-        val ri = safeR * 0.65f
-        val innerTrackW = max(1.8f, safeR * 0.09f)
+        val trackW = max(1.4f, safeR * 0.065f)
+        val ri = safeR * 0.72f
+        val innerTrackW = max(1.2f, safeR * 0.055f)
 
         val innerMax = ri - innerTrackW * 0.5f
-        val pppW = max(3.2f, min(safeR * 0.17f, innerMax * 0.36f))
+        val pppW = max(2.4f, min(safeR * 0.11f, innerMax * 0.24f))
         val arcRi = max(2.5f, innerMax - pppW * 0.5f)
-        val innerGap = max(2.0f, safeR * 0.06f)
-        val innerFillR = max(2.0f, arcRi - pppW * 0.5f - innerGap)
+        val innerGap = max(1.2f, safeR * 0.03f)
+        val innerFillR = max(3.0f, arcRi - pppW * 0.5f - innerGap)
 
         if (innerFillColor != null) {
             c.drawCircle(cx, cy, innerFillR, makeFillPaint(innerFillColor, alpha = 255))
@@ -266,9 +266,9 @@ object DynamicsPainter {
         for (a in 0 until 360 step 90) {
             val rad = Math.toRadians(a.toDouble() - 90.0)
             val isTop = a == 0
-            val w = max(1.8f, safeR * (if (isTop) 0.06f else 0.035f))
+            val w = max(1.2f, safeR * (if (isTop) 0.04f else 0.025f))
             val color = if (isTop) theme.text else theme.quiet
-            val rIn = if (isTop) ri * 0.72f else ri + (safeR - ri) * 0.22f
+            val rIn = if (isTop) ri * 0.80f else ri + (safeR - ri) * 0.20f
             val rOut = safeR - trackW * 0.5f
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
@@ -284,8 +284,8 @@ object DynamicsPainter {
         pp?.let {
             val bandOuter = safeR - trackW * 0.5f
             val bandInner = ri + innerTrackW * 0.5f
-            val maxBand = max(2.5f, bandOuter - bandInner)
-            val w = max(3.2f, min(safeR * 0.17f, maxBand * 0.78f))
+            val maxBand = max(2.0f, bandOuter - bandInner)
+            val w = max(2.4f, min(safeR * 0.11f, maxBand * 0.72f))
             val arcR = max(2.5f, bandOuter - w * 0.5f)
             val oval = RectF(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
             val ppColor = if (ppWarning) theme.warning else theme.phase
@@ -313,17 +313,17 @@ object DynamicsPainter {
         val textToDraw = innerCustomText ?: label
         if (textToDraw.isNotEmpty()) {
             val textColor = innerTextColor ?: theme.text
-            val maxInnerW = innerFillR * 1.65f
-            val baseInnerSize = max(11f, min(innerFillR * 0.78f, textPx * 0.84f))
+            val maxInnerW = innerFillR * 1.82f
+            val baseInnerSize = max(13f, min(innerFillR * 0.95f, textPx * 1.02f))
             val fittedInnerSize = fitTextSize(
                 desiredPx = baseInnerSize,
-                minPx = 10f,
+                minPx = 12f,
                 text = textToDraw,
                 maxWidth = maxInnerW,
                 bold = true,
-                condensed = textToDraw.length >= 4,
+                condensed = textToDraw.length >= 5,
             )
-            val lp = makeTextPaint(textColor, fittedInnerSize, bold = true, condensed = textToDraw.length >= 4)
+            val lp = makeTextPaint(textColor, fittedInnerSize, bold = true, condensed = textToDraw.length >= 5)
             c.drawText(textToDraw, cx, cy + lp.textSize * 0.35f, lp)
         }
 
@@ -527,10 +527,10 @@ object DynamicsPainter {
             return
         }
 
-        val sideMargin = max(6f, halfW * 0.08f)
+        val sideMargin = max(4f, halfW * 0.05f)
         val maxRadiusByWidth = max(minMeaningfulRadius, halfW - sideMargin)
-        val r = max(minMeaningfulRadius, min(maxRadiusByWidth, min(halfW * 0.41f, availH * 0.48f)))
-        val desiredGraphSpan = r * 2.08f
+        val r = max(minMeaningfulRadius, min(maxRadiusByWidth, min(halfW * 0.45f, availH * 0.49f)))
+        val desiredGraphSpan = r * 2.06f
         val extraSpan = max(0f, availH - desiredGraphSpan)
         val hasTop = topLines.isNotEmpty()
         val hasBot = botLines.isNotEmpty()
@@ -566,14 +566,7 @@ object DynamicsPainter {
                 if (config.showLeftRightLabels) "I" else "",
             )
             CrankCenterMode.POWER -> {
-                val pSub = activePowerSubmode(config, nowMs)
-                val rightValW: Double? = when (pSub) {
-                    PowerDialMode.INSTANT_BOTH -> nowPowerW
-                    PowerDialMode.INSTANT_AVG -> avgPowerW
-                    PowerDialMode.INSTANT_NORMALIZED -> avgPowerW // Conectar con NP cuando esté en Snapshot/RideSummary
-                }
                 val zL = karooPowerZoneStyle(nowPowerW, config.ftpWatts)
-                val zR = karooPowerZoneStyle(rightValW, config.ftpWatts)
                 Triple(
                     zL?.fillColor,
                     zL?.textColor ?: theme.text,
@@ -588,17 +581,29 @@ object DynamicsPainter {
                         "${(nowPowerW * balLeft / 100.0).roundToInt()}W"
                     } else "—"
                 }
-                Triple(null, if (balWarn) theme.warning else theme.phase, txtL)
+                if (balWarn) {
+                    Triple(theme.warning, Color.WHITE, txtL)
+                } else {
+                    Triple(null, theme.phase, txtL)
+                }
             }
             CrankCenterMode.PCO -> {
                 val pcoL = nowSnap.pcoLeftMm?.toDouble()
                 val warnL = isPcoOutOfRange(pcoL, thresholds.pcoLeftMaxMm)
-                Triple(null, if (warnL) theme.warning else theme.text, mmText(pcoL))
+                if (warnL) {
+                    Triple(theme.warning, Color.WHITE, mmText(pcoL))
+                } else {
+                    Triple(null, theme.text, mmText(pcoL))
+                }
             }
             CrankCenterMode.CADENCE -> {
-                val cadNow: Int? = null // Conectar con cadencia instantánea cuando esté en Snapshot
+                val cadNow: Int? = null
                 val cadWarn = isCadenceOutOfRange(cadNow, thresholds.cadenceMinRpm, thresholds.cadenceMaxRpm)
-                Triple(null, if (cadWarn) theme.warning else theme.text, cadNow?.let { "$it rpm" } ?: "— rpm")
+                if (cadWarn) {
+                    Triple(theme.warning, Color.WHITE, cadNow?.let { "$it rpm" } ?: "— rpm")
+                } else {
+                    Triple(null, theme.text, cadNow?.let { "$it rpm" } ?: "— rpm")
+                }
             }
         }
 
@@ -613,7 +618,7 @@ object DynamicsPainter {
                 val rightValW: Double? = when (pSub) {
                     PowerDialMode.INSTANT_BOTH -> nowPowerW
                     PowerDialMode.INSTANT_AVG -> avgPowerW
-                    PowerDialMode.INSTANT_NORMALIZED -> avgPowerW // Conectar con NP cuando esté en Snapshot/RideSummary
+                    PowerDialMode.INSTANT_NORMALIZED -> avgPowerW
                 }
                 val zR = karooPowerZoneStyle(rightValW, config.ftpWatts)
                 Triple(
@@ -630,15 +635,23 @@ object DynamicsPainter {
                         "${(nowPowerW * balRight / 100.0).roundToInt()}W"
                     } else "—"
                 }
-                Triple(null, if (balWarn) theme.warning else theme.peak, txtR)
+                if (balWarn) {
+                    Triple(theme.warning, Color.WHITE, txtR)
+                } else {
+                    Triple(null, theme.peak, txtR)
+                }
             }
             CrankCenterMode.PCO -> {
                 val pcoR = nowSnap.pcoRightMm?.toDouble()
                 val warnR = isPcoOutOfRange(pcoR, thresholds.pcoRightMaxMm)
-                Triple(null, if (warnR) theme.warning else theme.text, mmText(pcoR))
+                if (warnR) {
+                    Triple(theme.warning, Color.WHITE, mmText(pcoR))
+                } else {
+                    Triple(null, theme.text, mmText(pcoR))
+                }
             }
             CrankCenterMode.CADENCE -> {
-                val cadAvg: Int? = null // Conectar con cadencia media cuando esté en RideSummary
+                val cadAvg: Int? = null
                 Triple(null, theme.avgPhase, cadAvg?.let { "$it rpm" } ?: "— rpm")
             }
         }

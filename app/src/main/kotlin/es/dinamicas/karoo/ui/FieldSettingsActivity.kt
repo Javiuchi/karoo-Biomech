@@ -4,6 +4,8 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
@@ -26,6 +28,7 @@ class FieldSettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        val night = isNight()
         val root = vertical()
         root.addFull(titleText("Campos y avisos"))
         root.addFull(
@@ -36,7 +39,6 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        // 1. Gráficos visuales
         root.addFull(sectionText("Gráficos de bielas"))
         root.addFull(
             optionBlock(
@@ -47,9 +49,8 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        // 2. Fase de potencia general (FP): primero datos instantáneos, luego medias
         root.addFull(sectionText("Fase de potencia general (FP)"))
-        root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
+        root.addFull(subSectionText("Datos instantáneos (en tiempo real)", night))
         root.addFull(
             optionBlock(
                 label = "FP instantánea",
@@ -67,7 +68,7 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        root.addFull(subSectionText("Datos medios de la sesión"))
+        root.addFull(subSectionText("Datos medios de la sesión", night))
         root.addFull(
             optionBlock(
                 label = "Media FP",
@@ -85,9 +86,8 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        // 3. Fase de potencia pico (P): primero datos instantáneos, luego medias
         root.addFull(sectionText("Fase de potencia pico (P)"))
-        root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
+        root.addFull(subSectionText("Datos instantáneos (en tiempo real)", night))
         root.addFull(
             optionBlock(
                 label = "Pico P instantáneo",
@@ -105,7 +105,7 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        root.addFull(subSectionText("Datos medios de la sesión"))
+        root.addFull(subSectionText("Datos medios de la sesión", night))
         root.addFull(
             optionBlock(
                 label = "Media pico P",
@@ -123,7 +123,6 @@ class FieldSettingsActivity : Activity() {
             ),
         )
 
-        // 4. Avisos en rojo por pierna
         root.addFull(sectionText("Avisos en rojo por pierna (0 = desactivado)"))
 
         pcoLeftLabel = thresholdTitle("")
@@ -208,9 +207,11 @@ class FieldSettingsActivity : Activity() {
         refreshThresholds()
     }
 
-    private fun subSectionText(title: String): TextView = bodyText(title).apply {
+    private fun subSectionText(title: String, night: Boolean): TextView = bodyText("").apply {
+        text = if (night) SpannableString(title).apply { setSpan(UnderlineSpan(), 0, length, 0) } else title
         textSize = 16f
-        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (night) Color.WHITE else uiTheme().text)
         setPadding(0, dpi(10), 0, dpi(2))
     }
 

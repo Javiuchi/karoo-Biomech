@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -32,24 +34,34 @@ fun Context.isNight(): Boolean =
 fun Context.uiTheme(): Theme = Theme(isNight())
 fun Context.bodyTextPx(): Float = 18f * resources.displayMetrics.scaledDensity
 
+private fun underlined(text: String, night: Boolean): CharSequence {
+    if (!night) return text
+    return SpannableString(text).apply {
+        setSpan(UnderlineSpan(), 0, length, 0)
+    }
+}
+
 fun Context.vertical(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
+    setBackgroundColor(uiTheme().background)
     setPadding(dpi(12), dpi(8), dpi(12), dpi(12))
 }
 
 fun Context.titleText(text: String): TextView = TextView(this).apply {
-    this.text = text
+    val night = isNight()
+    this.text = underlined(text, night)
     textSize = 24f
-    setTypeface(typeface, Typeface.BOLD)
-    setTextColor(uiTheme().text)
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(if (night) Color.WHITE else uiTheme().text)
     setPadding(0, dpi(6), 0, dpi(6))
 }
 
 fun Context.sectionText(text: String): TextView = TextView(this).apply {
-    this.text = text
+    val night = isNight()
+    this.text = underlined(text, night)
     textSize = 18f
-    setTypeface(typeface, Typeface.BOLD)
-    setTextColor(uiTheme().text)
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(if (night) Color.WHITE else uiTheme().text)
     setPadding(0, dpi(16), 0, dpi(4))
 }
 
@@ -194,7 +206,6 @@ class TimeSeriesView(context: Context) : View(context) {
         text.typeface = Typeface.DEFAULT_BOLD
         canvas.drawText(title, 0f, text.textSize, text)
 
-        // Leyenda acotada al ancho disponible
         var lx = text.measureText(title) + px * 0.8f
         text.typeface = Typeface.DEFAULT
         for (s in series) {
@@ -234,7 +245,6 @@ class TimeSeriesView(context: Context) : View(context) {
 
         fun y(v: Float) = bottom - (v - lo) / (hi - lo) * (bottom - top)
 
-        // Rejilla y etiquetas del eje Y
         fill.color = t.grid
         text.color = t.quiet
         text.textAlign = Paint.Align.RIGHT
@@ -275,7 +285,6 @@ class TimeSeriesView(context: Context) : View(context) {
             }
         }
 
-        // Eje X: duración
         text.color = t.quiet
         canvas.drawText("0:00", left, height - 4f, text)
         text.textAlign = Paint.Align.RIGHT
@@ -285,7 +294,6 @@ class TimeSeriesView(context: Context) : View(context) {
     }
 
     companion object {
-        /** Reduce una serie a [buckets] puntos (media por tramo, ignorando huecos). */
         fun downsample(values: List<Float>, buckets: Int): FloatArray {
             if (values.isEmpty()) return FloatArray(0)
             val n = min(buckets, values.size)
