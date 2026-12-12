@@ -3,9 +3,19 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
+/** Qué se muestra en el centro de cada biela en el gráfico de Fase de Potencia. */
+enum class CrankInnerMode {
+    LABEL,    // "I" / "D" (comportamiento clásico)
+    WATTS,    // Potencia en vatios (W) por pierna
+    FTP_PCT,  // % respecto al 50 % del FTP por pierna
+    ZONE,     // Zona Z1..Z7 respecto al 50 % del FTP por pierna
+}
+
 /** Configuración granular de qué textos y gráficos se muestran en el campo de Fase de Potencia. */
 data class PhaseDisplayConfig(
     val showCranks: Boolean = true,
+    val crankInnerMode: CrankInnerMode = CrankInnerMode.LABEL,
+    val ftpWatts: Int = DEFAULT_FTP_WATTS,
     val showNowPp: Boolean = true,
     val showNowPpRange: Boolean = true,
     val showNowPpp: Boolean = true,
@@ -17,6 +27,10 @@ data class PhaseDisplayConfig(
 ) {
     val hasAnyNowText: Boolean get() = showNowPp || showNowPpp
     val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
+
+    companion object {
+        const val DEFAULT_FTP_WATTS = 278
+    }
 }
 
 /**
@@ -70,6 +84,18 @@ class Prefs(context: Context) {
     var showCranks: Boolean
         get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_CRANKS, v).apply()
+
+    var crankInnerMode: CrankInnerMode
+        get() {
+            val raw = sp.getString(KEY_CRANK_INNER_MODE, CrankInnerMode.LABEL.name)
+            return runCatching { CrankInnerMode.valueOf(raw ?: CrankInnerMode.LABEL.name) }
+                .getOrDefault(CrankInnerMode.LABEL)
+        }
+        set(v) = sp.edit().putString(KEY_CRANK_INNER_MODE, v.name).apply()
+
+    var ftpWatts: Int
+        get() = sp.getInt(KEY_FTP_WATTS, PhaseDisplayConfig.DEFAULT_FTP_WATTS).coerceIn(50, 600)
+        set(v) = sp.edit().putInt(KEY_FTP_WATTS, v.coerceIn(50, 600)).apply()
 
     var showNowPp: Boolean
         get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
@@ -129,6 +155,8 @@ class Prefs(context: Context) {
 
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showCranks = showCranks,
+        crankInnerMode = crankInnerMode,
+        ftpWatts = ftpWatts,
         showNowPp = showNowPp,
         showNowPpRange = showNowPpRange,
         showNowPpp = showNowPpp,
@@ -154,6 +182,8 @@ class Prefs(context: Context) {
         private const val KEY_CURRENT = "current_ride"
 
         private const val KEY_SHOW_CRANKS = "phase_show_cranks"
+        private const val KEY_CRANK_INNER_MODE = "phase_crank_inner_mode"
+        private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
         private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"
         private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"

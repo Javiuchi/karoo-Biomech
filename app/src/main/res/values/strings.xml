@@ -27,4 +27,10 @@
     <string name="dt_pct_pie_desc">Porcentaje del tiempo de pedaleo de pie en la actividad (rec.: cualquier caja)</string>
     <string name="dt_veces_pie">Veces de pie</string>
     <string name="dt_veces_pie_desc">Número de veces que te has puesto de pie en la actividad (rec.: cualquier caja)</string>
+
+    <string name="phase_crank_inner_title">Centro del círculo de biela</string>
+    <string name="phase_crank_inner_label">Letra I / D (clásico)</string>
+    <string name="phase_crank_inner_watts">Potencia en vatios (W)</string>
+    <string name="phase_crank_inner_ftp_pct">% de FTP (ref. 50 % FTP/pierna)</string>
+    <string name="phase_crank_inner_zone">Zona Z1–Z7 (ref. 50 % FTP/pierna)</string>
 </resources>

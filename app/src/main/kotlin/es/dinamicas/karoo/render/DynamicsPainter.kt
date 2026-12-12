@@ -1,4 +1,4 @@
-// v2.11 - bicicleta enmarcada en el hueco de dos líneas entre POSICIÓN y SENTADO
+// v2.12 - círculo interior de biela coloreado por zona de Karoo (W / % FTP / Zona) o etiqueta I/D
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
+import es.dinamicas.karoo.data.CrankInnerMode
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.SegmentSummary
@@ -56,6 +57,39 @@ object DynamicsPainter {
     private val sansBold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
     private val condensedBold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     private val dashEffect = DashPathEffect(floatArrayOf(6f, 6f), 0f)
+
+    private data class LegZoneStyle(
+        val zoneLabel: String,
+        val fillColor: Int,
+        val textColor: Int,
+    )
+
+    private fun karooLegZoneStyle(powerW: Double?, ftpWatts: Int): LegZoneStyle? {
+        val p = powerW ?: return null
+        if (p <= 0.0) return null
+        val legRefW = max(1.0, ftpWatts * 0.5)
+        val pct = (p / legRefW) * 100.0
+        return when {
+            pct <= 55.0 -> LegZoneStyle("Z1", Color.rgb(184, 192, 204), Color.rgb(15, 18, 22))
+            pct <= 75.0 -> LegZoneStyle("Z2", Color.rgb(37, 99, 235), Color.WHITE)
+            pct <= 90.0 -> LegZoneStyle("Z3", Color.rgb(22, 163, 74), Color.WHITE)
+            pct <= 105.0 -> LegZoneStyle("Z4", Color.rgb(234, 179, 8), Color.rgb(15, 18, 22))
+            pct <= 120.0 -> LegZoneStyle("Z5", Color.rgb(249, 115, 22), Color.WHITE)
+            pct <= 150.0 -> LegZoneStyle("Z6", Color.rgb(220, 38, 38), Color.WHITE)
+            else -> LegZoneStyle("Z7", Color.rgb(124, 58, 237), Color.WHITE)
+        }
+    }
+
+    private fun legPowerWatts(snapshot: Snapshot, isLeft: Boolean): Double? {
+        val total = snapshot.powerW?.takeIf { it > 0 }?.toDouble() ?: return null
+        val balRight = snapshot.balanceRightPct?.coerceIn(0, 100)
+        val sharePct = if (balRight != null) {
+            if (isLeft) (100 - balRight) / 100.0 else balRight / 100.0
+        } else {
+            0.5
+        }
+        return total * sharePct
+    }
 
     private fun makeTextPaint(
         color: Int,
@@ -175,17 +209,38 @@ object DynamicsPainter {
      * arco interior = fase de potencia máxima.
      */
     fun drawCrank(
-        c: Canvas, cx: Float, cy: Float, r: Float,
-        pp: Angles?, ppp: Angles?, label: String, theme: Theme, textPx: Float,
-        showAngles: Boolean = true, maxTextWidth: Float = r * 2.8f,
-        ppWarning: Boolean = false, pppWarning: Boolean = false,
+        c: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        pp: Angles?,
+        ppp: Angles?,
+        label: String,
+        theme: Theme,
+        textPx: Float,
+        showAngles: Boolean = true,
+        maxTextWidth: Float = r * 2.8f,
+        ppWarning: Boolean = false,
+        pppWarning: Boolean = false,
+        innerMode: CrankInnerMode = CrankInnerMode.LABEL,
+        legPowerW: Double? = null,
+        ftpWatts: Int = PhaseDisplayConfig.DEFAULT_FTP_WATTS,
     ) {
         val safeR = max(10f, r)
         val trackW = max(2f, safeR * 0.11f)
-        c.drawCircle(cx, cy, safeR, makeStrokePaint(theme.grid, trackW))
-
         val ri = safeR * 0.65f
         val innerTrackW = max(1.8f, safeR * 0.09f)
+
+        val zoneStyle = if (innerMode != CrankInnerMode.LABEL) {
+            karooLegZoneStyle(legPowerW, ftpWatts)
+        } else null
+
+        val innerFillR = max(2f, ri - innerTrackW * 0.5f)
+        if (zoneStyle != null) {
+            c.drawCircle(cx, cy, innerFillR, makeFillPaint(zoneStyle.fillColor, alpha = 255))
+        }
+
+        c.drawCircle(cx, cy, safeR, makeStrokePaint(theme.grid, trackW))
         c.drawCircle(cx, cy, ri, makeStrokePaint(theme.grid, innerTrackW))
 
         for (a in 0 until 360 step 90) {
@@ -238,9 +293,29 @@ object DynamicsPainter {
             )
         }
 
-        val stableLabelSize = max(13f, min(ri * 0.68f, textPx * 0.90f))
-        val lp = makeTextPaint(theme.text, stableLabelSize, bold = true, condensed = false)
-        c.drawText(label, cx, cy + lp.textSize * 0.35f, lp)
+        val innerText = when (innerMode) {
+            CrankInnerMode.LABEL -> label
+            CrankInnerMode.WATTS -> legPowerW?.takeIf { it > 0.0 }?.let { "${it.roundToInt()}W" } ?: label
+            CrankInnerMode.FTP_PCT -> legPowerW?.takeIf { it > 0.0 }?.let {
+                val pct = ((it / max(1.0, ftpWatts * 0.5)) * 100.0).roundToInt()
+                "$pct%"
+            } ?: label
+            CrankInnerMode.ZONE -> zoneStyle?.zoneLabel ?: label
+        }
+
+        val innerTextColor = zoneStyle?.textColor ?: theme.text
+        val maxInnerW = innerFillR * 1.65f
+        val baseInnerSize = max(12f, min(ri * 0.64f, textPx * 0.86f))
+        val fittedInnerSize = fitTextSize(
+            desiredPx = baseInnerSize,
+            minPx = 10.5f,
+            text = innerText,
+            maxWidth = maxInnerW,
+            bold = true,
+            condensed = innerText.length >= 4,
+        )
+        val lp = makeTextPaint(innerTextColor, fittedInnerSize, bold = true, condensed = innerText.length >= 4)
+        c.drawText(innerText, cx, cy + lp.textSize * 0.35f, lp)
 
         if (showAngles) {
             val angles = anglesText(pp)
@@ -587,13 +662,50 @@ object DynamicsPainter {
             drawLineList(topLines, topStartY, nowMainSize, nowSubSize)
         }
 
+        val leftPowerW = legPowerWatts(nowSnap, isLeft = true)
+        val rightPowerW = legPowerWatts(nowSnap, isLeft = false)
+
         drawSingleCrankSlot(
-            c, area.left, effectiveGraphTop, halfW, max(12f, effectiveGraphBottom - effectiveGraphTop), cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx,
-            showAngles = false, ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
+            c,
+            area.left,
+            effectiveGraphTop,
+            halfW,
+            max(12f, effectiveGraphBottom - effectiveGraphTop),
+            cxL,
+            cy,
+            r,
+            nowSnap.ppLeft,
+            nowSnap.pppLeft,
+            "I",
+            theme,
+            textPx,
+            showAngles = false,
+            ppWarning = ppLeftWarn,
+            pppWarning = pppLeftWarn,
+            innerMode = config.crankInnerMode,
+            legPowerW = leftPowerW,
+            ftpWatts = config.ftpWatts,
         )
         drawSingleCrankSlot(
-            c, area.left + halfW, effectiveGraphTop, halfW, max(12f, effectiveGraphBottom - effectiveGraphTop), cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx,
-            showAngles = false, ppWarning = ppRightWarn, pppWarning = pppRightWarn,
+            c,
+            area.left + halfW,
+            effectiveGraphTop,
+            halfW,
+            max(12f, effectiveGraphBottom - effectiveGraphTop),
+            cxR,
+            cy,
+            r,
+            nowSnap.ppRight,
+            nowSnap.pppRight,
+            "D",
+            theme,
+            textPx,
+            showAngles = false,
+            ppWarning = ppRightWarn,
+            pppWarning = pppRightWarn,
+            innerMode = config.crankInnerMode,
+            legPowerW = rightPowerW,
+            ftpWatts = config.ftpWatts,
         )
 
         if (hasBot) {
@@ -1338,10 +1450,30 @@ object DynamicsPainter {
         showAngles: Boolean,
         ppWarning: Boolean = false,
         pppWarning: Boolean = false,
+        innerMode: CrankInnerMode = CrankInnerMode.LABEL,
+        legPowerW: Double? = null,
+        ftpWatts: Int = PhaseDisplayConfig.DEFAULT_FTP_WATTS,
     ) {
         c.save()
         c.clipRect(slotLeft, slotTop, slotLeft + slotW, slotTop + slotH)
-        drawCrank(c, cx, cy, r, pp, ppp, label, theme, textPx, showAngles, slotW * 0.92f, ppWarning, pppWarning)
+        drawCrank(
+            c = c,
+            cx = cx,
+            cy = cy,
+            r = r,
+            pp = pp,
+            ppp = ppp,
+            label = label,
+            theme = theme,
+            textPx = textPx,
+            showAngles = showAngles,
+            maxTextWidth = slotW * 0.92f,
+            ppWarning = ppWarning,
+            pppWarning = pppWarning,
+            innerMode = innerMode,
+            legPowerW = legPowerW,
+            ftpWatts = ftpWatts,
+        )
         c.restore()
     }
 
