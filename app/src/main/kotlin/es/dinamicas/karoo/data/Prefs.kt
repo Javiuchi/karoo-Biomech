@@ -205,3 +205,6 @@ class Prefs(context: Context) {
         private const val KEY_WARN_PPP_R_PCT = "warn_ppp_r_tolerance_pct"
     }
 }
+```[cite: 67]
+
+Pégalo en `Prefs.kt` y prueba a compilar de nuevo.

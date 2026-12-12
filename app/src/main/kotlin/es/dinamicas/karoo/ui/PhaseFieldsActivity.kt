@@ -1,207 +1,200 @@
-package es.dinamicas.karoo.data
+package es.dinamicas.karoo.ui
 
-import android.content.Context
-import android.content.SharedPreferences
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Bundle
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import es.dinamicas.karoo.data.CrankInnerMode
+import es.dinamicas.karoo.data.Prefs
 
-/** Qué se muestra en el centro de cada biela en el gráfico de Fase de Potencia. */
-enum class CrankInnerMode {
-    LABEL,    // "I" / "D" (comportamiento clásico)
-    WATTS,    // Potencia en vatios (W) por pierna
-    FTP_PCT,  // % respecto al 50 % del FTP por pierna
-    ZONE,     // Zona Z1..Z7 respecto al 50 % del FTP por pierna
-}
+/** Selección de qué elementos y datos se muestran en el campo de Fase de Potencia (Power Phase). */
+class PhaseFieldsActivity : Activity() {
+    private lateinit var prefs: Prefs
 
-/** Configuración granular de qué textos y gráficos se muestran en el campo de Fase de Potencia. */
-data class PhaseDisplayConfig(
-    val showCranks: Boolean = true,
-    val crankInnerMode: CrankInnerMode = CrankInnerMode.LABEL,
-    val ftpWatts: Int = DEFAULT_FTP_WATTS,
-    val showNowPp: Boolean = true,
-    val showNowPpRange: Boolean = true,
-    val showNowPpp: Boolean = true,
-    val showNowPppRange: Boolean = true,
-    val showAvgPp: Boolean = true,
-    val showAvgPpRange: Boolean = true,
-    val showAvgPpp: Boolean = true,
-    val showAvgPppRange: Boolean = true,
-) {
-    val hasAnyNowText: Boolean get() = showNowPp || showNowPpp
-    val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        val root = vertical()
+        root.addFull(titleText("Campos de fase de potencia"))
+        root.addFull(
+            bodyText(
+                "Estos ajustes afectan únicamente al campo de Fase de Potencia (Power Phase); no modifican " +
+                    "el campo de PCO ni el de posición (Sentado / De pie). El diseño se redimensiona " +
+                    "automáticamente según lo que marques o desmarques.",
+                quiet = true,
+            ),
+        )
 
-    companion object {
-        const val DEFAULT_FTP_WATTS = 278
-    }
-}
+        root.addFull(sectionText("Gráficos de bielas"))
+        root.addFull(
+            optionBlock(
+                label = "Gráficos de bielas (I / D)",
+                help = "Muestra los círculos izquierdo y derecho con el arco exterior de fase (FP) y el arco interior de pico (P) en tiempo real.",
+                initial = prefs.showCranks,
+                onChanged = { prefs.showCranks = it },
+            ),
+        )
 
-/**
- * Umbrales de aviso en rojo independientes por pierna (0 = desactivado en esa pierna):
- * - [pcoLeftMaxMm] / [pcoRightMaxMm]: límite en mm (|PCO| > límite). Estándar de referencia: ±5 mm.
- * - [ppLeftTolerancePct] / [ppRightTolerancePct]: margen porcentual sobre el arco estándar de FP (170°–210°).
- * - [pppLeftTolerancePct] / [pppRightTolerancePct]: margen porcentual sobre el arco estándar de P (45°–85°).
- */
-data class WarningThresholds(
-    val pcoLeftMaxMm: Int = DEFAULT_PCO_MAX_MM,
-    val pcoRightMaxMm: Int = DEFAULT_PCO_MAX_MM,
-    val ppLeftTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
-    val ppRightTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
-    val pppLeftTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
-    val pppRightTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
-) {
-    companion object {
-        const val DEFAULT_PCO_MAX_MM = 5
-        const val STANDARD_PP_CENTER_DEG = 190.0
-        const val STANDARD_PP_MIN_DEG = 170.0
-        const val STANDARD_PP_MAX_DEG = 210.0
-        const val DEFAULT_PP_TOLERANCE_PCT = 15
+        root.addFull(subSectionText("Centro del círculo de biela"))
+        root.addFull(
+            bodyText(
+                "Elige si quieres ver la letra I/D o la potencia de cada pierna (en W, % de FTP o zona Z1–Z7 " +
+                    "calculada sobre el 50 % del FTP). En los modos de potencia se colorea todo el círculo " +
+                    "interior con la zona de Karoo.",
+                quiet = true,
+            ),
+        )
 
-        const val STANDARD_PPP_CENTER_DEG = 65.0
-        const val STANDARD_PPP_MIN_DEG = 45.0
-        const val STANDARD_PPP_MAX_DEG = 85.0
-        const val DEFAULT_PPP_TOLERANCE_PCT = 25
-    }
-}
-
-/** Ajustes de la extensión (variante v2 independiente). */
-class Prefs(context: Context) {
-    private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences("dinamicas_v2", Context.MODE_PRIVATE)
-
-    /** Número ANT+ del medidor. 0 = el primero que se encuentre. */
-    var deviceNumber: Int
-        get() = sp.getInt(KEY_DEVICE, 0)
-        set(v) = sp.edit().putInt(KEY_DEVICE, v).apply()
-
-    /** Si el número se aprendió solo (modo automático) en lugar de elegirse en la búsqueda. */
-    var deviceAutoLearned: Boolean
-        get() = sp.getBoolean(KEY_AUTO, false)
-        set(v) = sp.edit().putBoolean(KEY_AUTO, v).apply()
-
-    /** Carrera en curso (para continuarla si el sistema reinicia la extensión a mitad de ruta). */
-    var currentRideId: Long
-        get() = sp.getLong(KEY_CURRENT, 0L)
-        set(v) = sp.edit().putLong(KEY_CURRENT, v).apply()
-
-    var showCranks: Boolean
-        get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_CRANKS, v).apply()
-
-    var crankInnerMode: CrankInnerMode
-        get() {
-            val raw = sp.getString(KEY_CRANK_INNER_MODE, CrankInnerMode.LABEL.name)
-            return runCatching { CrankInnerMode.valueOf(raw ?: CrankInnerMode.LABEL.name) }
-                .getOrDefault(CrankInnerMode.LABEL)
+        val modeLabels = listOf(
+            CrankInnerMode.LABEL to "Letra I / D (clásico)",
+            CrankInnerMode.WATTS to "Potencia en vatios (W)",
+            CrankInnerMode.FTP_PCT to "% de FTP (ref. 50 % FTP/pierna)",
+            CrankInnerMode.ZONE to "Zona Z1–Z7 (ref. 50 % FTP/pierna)",
+        )
+        modeLabels.forEach { (mode, text) ->
+            val btn = Button(this).apply {
+                this.text = if (prefs.crankInnerMode == mode) "✓ $text" else text
+                textSize = 14f
+                setOnClickListener {
+                    prefs.crankInnerMode = mode
+                    recreate()
+                }
+            }
+            root.addFull(btn)
         }
-        set(v) = sp.edit().putString(KEY_CRANK_INNER_MODE, v.name).apply()
 
-    var ftpWatts: Int
-        get() = sp.getInt(KEY_FTP_WATTS, PhaseDisplayConfig.DEFAULT_FTP_WATTS).coerceIn(50, 600)
-        set(v) = sp.edit().putInt(KEY_FTP_WATTS, v.coerceIn(50, 600)).apply()
+        val ftpRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dpi(6), 0, dpi(8))
+            val minusBtn = Button(this@PhaseFieldsActivity).apply {
+                text = "-5 W"
+                setOnClickListener {
+                    prefs.ftpWatts = (prefs.ftpWatts - 5).coerceAtLeast(50)
+                    recreate()
+                }
+            }
+            val labelTv = bodyText("FTP: ${prefs.ftpWatts} W (${prefs.ftpWatts / 2} W/pierna)").apply {
+                setPadding(dpi(10), dpi(10), dpi(10), 0)
+            }
+            val plusBtn = Button(this@PhaseFieldsActivity).apply {
+                text = "+5 W"
+                setOnClickListener {
+                    prefs.ftpWatts = (prefs.ftpWatts + 5).coerceAtMost(600)
+                    recreate()
+                }
+            }
+            addView(minusBtn)
+            addView(labelTv)
+            addView(plusBtn)
+        }
+        root.addFull(ftpRow)
 
-    var showNowPp: Boolean
-        get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PP, v).apply()
+        root.addFull(sectionText("Fase de potencia general (FP)"))
+        root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
+        root.addFull(
+            optionBlock(
+                label = "FP instantánea",
+                help = "Muestra los grados totales de arco propulsor (FP) de cada pedalada en el instante actual (piernas I y D).",
+                initial = prefs.showNowPp,
+                onChanged = { prefs.showNowPp = it },
+            ),
+        )
+        root.addFull(
+            optionBlock(
+                label = "Rango angular de FP instantánea",
+                help = "Muestra el ángulo de inicio y fin (ej. 359°–199°) del arco de FP instantáneo.",
+                initial = prefs.showNowPpRange,
+                onChanged = { prefs.showNowPpRange = it },
+            ),
+        )
 
-    var showNowPpRange: Boolean
-        get() = sp.getBoolean(KEY_SHOW_NOW_PP_RANGE, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PP_RANGE, v).apply()
+        root.addFull(subSectionText("Datos medios de la sesión"))
+        root.addFull(
+            optionBlock(
+                label = "Media FP",
+                help = "Muestra el valor medio acumulado de los grados de arco de FP a lo largo de la salida.",
+                initial = prefs.showAvgPp,
+                onChanged = { prefs.showAvgPp = it },
+            ),
+        )
+        root.addFull(
+            optionBlock(
+                label = "Rango angular de media FP",
+                help = "Muestra el ángulo medio de inicio y fin acumulado durante la sesión para FP.",
+                initial = prefs.showAvgPpRange,
+                onChanged = { prefs.showAvgPpRange = it },
+            ),
+        )
 
-    var showNowPpp: Boolean
-        get() = sp.getBoolean(KEY_SHOW_NOW_PPP, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP, v).apply()
+        root.addFull(sectionText("Fase de potencia pico (P)"))
+        root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
+        root.addFull(
+            optionBlock(
+                label = "Pico P instantáneo",
+                help = "Muestra los grados del tramo de mayor fuerza aplicada (pico de potencia) en el instante actual.",
+                initial = prefs.showNowPpp,
+                onChanged = { prefs.showNowPpp = it },
+            ),
+        )
+        root.addFull(
+            optionBlock(
+                label = "Rango angular de pico P instantáneo",
+                help = "Muestra el ángulo de inicio y fin del pico de potencia instantáneo.",
+                initial = prefs.showNowPppRange,
+                onChanged = { prefs.showNowPppRange = it },
+            ),
+        )
 
-    var showNowPppRange: Boolean
-        get() = sp.getBoolean(KEY_SHOW_NOW_PPP_RANGE, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP_RANGE, v).apply()
+        root.addFull(subSectionText("Datos medios de la sesión"))
+        root.addFull(
+            optionBlock(
+                label = "Media pico P",
+                help = "Muestra el valor medio acumulado de los grados del pico de potencia durante toda la salida.",
+                initial = prefs.showAvgPpp,
+                onChanged = { prefs.showAvgPpp = it },
+            ),
+        )
+        root.addFull(
+            optionBlock(
+                label = "Rango angular de media pico P",
+                help = "Muestra el ángulo medio de inicio y fin acumulado del pico de potencia.",
+                initial = prefs.showAvgPppRange,
+                onChanged = { prefs.showAvgPppRange = it },
+            ),
+        )
 
-    var showAvgPp: Boolean
-        get() = sp.getBoolean(KEY_SHOW_AVG_PP, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PP, v).apply()
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
 
-    var showAvgPpRange: Boolean
-        get() = sp.getBoolean(KEY_SHOW_AVG_PP_RANGE, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PP_RANGE, v).apply()
+    private fun subSectionText(title: String): TextView = bodyText(title).apply {
+        textSize = 16f
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        setPadding(0, dpi(10), 0, dpi(2))
+    }
 
-    var showAvgPpp: Boolean
-        get() = sp.getBoolean(KEY_SHOW_AVG_PPP, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP, v).apply()
-
-    var showAvgPppRange: Boolean
-        get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, true)
-        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
-
-    var warnPcoLeftMaxMm: Int
-        get() = sp.getInt(KEY_WARN_PCO_L_MM, sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PCO_L_MM, v.coerceAtLeast(0)).apply()
-
-    var warnPcoRightMaxMm: Int
-        get() = sp.getInt(KEY_WARN_PCO_R_MM, sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PCO_R_MM, v.coerceAtLeast(0)).apply()
-
-    var warnPpLeftTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PP_L_PCT, sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PP_L_PCT, v.coerceAtLeast(0)).apply()
-
-    var warnPpRightTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PP_R_PCT, sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PP_R_PCT, v.coerceAtLeast(0)).apply()
-
-    var warnPppLeftTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PPP_L_PCT, sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PPP_L_PCT, v.coerceAtLeast(0)).apply()
-
-    var warnPppRightTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PPP_R_PCT, sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT)).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PPP_R_PCT, v.coerceAtLeast(0)).apply()
-
-    fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
-        showCranks = showCranks,
-        crankInnerMode = crankInnerMode,
-        ftpWatts = ftpWatts,
-        showNowPp = showNowPp,
-        showNowPpRange = showNowPpRange,
-        showNowPpp = showNowPpp,
-        showNowPppRange = showNowPppRange,
-        showAvgPp = showAvgPp,
-        showAvgPpRange = showAvgPpRange,
-        showAvgPpp = showAvgPpp,
-        showAvgPppRange = showAvgPppRange,
-    )
-
-    fun warningThresholds(): WarningThresholds = WarningThresholds(
-        pcoLeftMaxMm = warnPcoLeftMaxMm,
-        pcoRightMaxMm = warnPcoRightMaxMm,
-        ppLeftTolerancePct = warnPpLeftTolerancePct,
-        ppRightTolerancePct = warnPpRightTolerancePct,
-        pppLeftTolerancePct = warnPppLeftTolerancePct,
-        pppRightTolerancePct = warnPppRightTolerancePct,
-    )
-
-    companion object {
-        private const val KEY_DEVICE = "device_number"
-        private const val KEY_AUTO = "device_auto"
-        private const val KEY_CURRENT = "current_ride"
-
-        private const val KEY_SHOW_CRANKS = "phase_show_cranks"
-        private const val KEY_CRANK_INNER_MODE = "phase_crank_inner_mode"
-        private const val KEY_FTP_WATTS = "ftp_watts"
-        private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
-        private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"
-        private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"
-        private const val KEY_SHOW_NOW_PPP_RANGE = "phase_show_now_ppp_range"
-        private const val KEY_SHOW_AVG_PP = "phase_show_avg_pp"
-        private const val KEY_SHOW_AVG_PP_RANGE = "phase_show_avg_pp_range"
-        private const val KEY_SHOW_AVG_PPP = "phase_show_avg_ppp"
-        private const val KEY_SHOW_AVG_PPP_RANGE = "phase_show_avg_ppp_range"
-
-        private const val KEY_WARN_PCO_MM = "warn_pco_max_mm"
-        private const val KEY_WARN_PP_PCT = "warn_pp_tolerance_pct"
-        private const val KEY_WARN_PPP_PCT = "warn_ppp_tolerance_pct"
-
-        private const val KEY_WARN_PCO_L_MM = "warn_pco_l_max_mm"
-        private const val KEY_WARN_PCO_R_MM = "warn_pco_r_max_mm"
-        private const val KEY_WARN_PP_L_PCT = "warn_pp_l_tolerance_pct"
-        private const val KEY_WARN_PP_R_PCT = "warn_pp_r_tolerance_pct"
-        private const val KEY_WARN_PPP_L_PCT = "warn_ppp_l_tolerance_pct"
-        private const val KEY_WARN_PPP_R_PCT = "warn_ppp_r_tolerance_pct"
+    private fun optionBlock(
+        label: String,
+        help: String,
+        initial: Boolean,
+        onChanged: (Boolean) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dpi(6), 0, dpi(8))
+        val cb = CheckBox(this@PhaseFieldsActivity).apply {
+            text = label
+            textSize = 15f
+            setTextColor(uiTheme().text)
+            isChecked = initial
+            setOnCheckedChangeListener { _, checked -> onChanged(checked) }
+        }
+        val desc = bodyText(help, quiet = true).apply {
+            setPadding(dpi(24), dpi(2), 0, dpi(2))
+        }
+        addView(cb)
+        addView(desc)
     }
 }
