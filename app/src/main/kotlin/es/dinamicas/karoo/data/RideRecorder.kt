@@ -3,6 +3,7 @@ package es.dinamicas.karoo.data
 import timber.log.Timber
 import java.io.BufferedWriter
 import java.io.FileWriter
+import kotlin.math.roundToInt
 
 /**
  * Grabación de una actividad: acumula estadísticas de la actividad y de cada vuelta y escribe el registro
@@ -20,6 +21,8 @@ class RideRecorder private constructor(
     private var lapIndex = 0
     private var lapSeconds = 0
     private var elapsedS = 0
+    private var cadenceSumRpm = 0L
+    private var cadenceSamples = 0
     private var writer: BufferedWriter? = null
     private var rowsSinceFlush = 0
 
@@ -27,6 +30,19 @@ class RideRecorder private constructor(
         private set
     @Volatile var lastLapSummary: SegmentSummary = SegmentSummary()
         private set
+    @Volatile var avgCadenceRpm: Int? = null
+        private set
+
+    private fun recordCadenceSample(cadenceRpm: Int?) {
+        val c = cadenceRpm ?: return
+        if (c > 0) {
+            cadenceSumRpm += c.toLong()
+            cadenceSamples++
+            val avg = (cadenceSumRpm.toDouble() / cadenceSamples).roundToInt()
+            avgCadenceRpm = avg
+            DynamicsHub.updateRideTelemetry(averageCadenceRpm = avg)
+        }
+    }
 
     private fun openWriter(append: Boolean) {
         val f = store.csvFile(id)
@@ -45,6 +61,7 @@ class RideRecorder private constructor(
         lapSeconds++
         activity.add(s)
         lap.add(s)
+        recordCadenceSample(s.cadenceRpm)
         runCatching {
             writer?.write(RideStore.formatRow(LogRow(elapsedS, lapIndex, s)))
             writer?.newLine()
@@ -121,6 +138,7 @@ class RideRecorder private constructor(
                 rec.lapSeconds++
                 rec.activity.add(row.snap)
                 rec.lap.add(row.snap)
+                rec.recordCadenceSample(row.snap.cadenceRpm)
             }
             rec.lastActivitySummary = rec.activity.summary()
             rec.lastLapSummary = rec.lap.summary()

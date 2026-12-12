@@ -3,18 +3,47 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Modo principal del centro de los círculos en la pantalla de Fase de Potencia. */
+/** Modos principales del interior de los círculos en Ciclo Dinámico (mutuamente excluyentes). */
 enum class CrankCenterMode {
-    LEFT_RIGHT, // Muestra "I" y "D"
-    POWER,      // Izq: potencia instantánea (W) | Der: potencia media (W), cada uno con su color de zona Karoo
-    BALANCE,    // Equilibrio / balance entre pierna izquierda y derecha (%)
+    LEFT_RIGHT, // Muestra "I" y "D" si está activado
+    POWER,      // 1) Inst. en ambos | 2) Inst. (izq) + Media (der) | 3) Inst. (izq) + NP (der)
+    BALANCE,    // Equilibrio / balance entre pierna izquierda y derecha (% o W)
+    PCO,        // PCO instantáneo (mm) por pierna con aviso en rojo independiente
+    CADENCE,    // Cadencia instantánea (izq) + Cadencia media (der) en rpm
 }
 
-/** Configuración granular de qué textos y gráficos se muestran en el campo de Fase de Potencia. */
+/** Submodos de Potencia en el orden acordado. */
+enum class PowerDialMode {
+    INSTANT_BOTH,       // 1. Potencia instantánea en ambos círculos (cada uno con su zona Karoo)
+    INSTANT_AVG,        // 2. Potencia instantánea (izq) + Potencia media (der)
+    INSTANT_NORMALIZED, // 3. Potencia instantánea (izq) + Potencia normalizada (der)
+}
+
+/** Submodos de Equilibrio / Balance. */
+enum class BalanceDisplayMode {
+    PERCENT, // Porcentaje (%) por pierna
+    WATTS,   // Potencia (W) desarrollada por cada pierna
+}
+
+/** Perfiles diferenciados de pitido para distinguir cada tipo de alerta sin mirar la pantalla. */
+enum class AlertToneProfile(val label: String) {
+    OFF("Sin pitido"),
+    TONE_A("Tono 1 · Doble corto"),
+    TONE_B("Tono 2 · Ascendente"),
+    TONE_C("Tono 3 · Pulso grave"),
+    TONE_D("Tono 4 · Alerta aguda"),
+}
+
+/** Configuración granular del campo Ciclo Dinámico / Fase de Potencia. */
 data class PhaseDisplayConfig(
     val showCranks: Boolean = true,
     val showLeftRightLabels: Boolean = true,
     val crankCenterMode: CrankCenterMode = CrankCenterMode.LEFT_RIGHT,
+    val powerDialMode: PowerDialMode = PowerDialMode.INSTANT_BOTH,
+    val balanceDisplayMode: BalanceDisplayMode = BalanceDisplayMode.PERCENT,
+    val powerAutoLoop: Boolean = false,
+    val balanceAutoLoop: Boolean = false,
+    val autoLoopSeconds: Int = DEFAULT_AUTO_LOOP_SECONDS,
     val ftpWatts: Int = DEFAULT_FTP_WATTS,
     val showNowPp: Boolean = true,
     val showNowPpRange: Boolean = true,
@@ -30,14 +59,16 @@ data class PhaseDisplayConfig(
 
     companion object {
         const val DEFAULT_FTP_WATTS = 278
+        const val DEFAULT_AUTO_LOOP_SECONDS = 5
     }
 }
 
 /**
- * Umbrales de aviso en rojo independientes por pierna (0 = desactivado en esa pierna):
- * - [pcoLeftMaxMm] / [pcoRightMaxMm]: límite en mm (|PCO| > límite). Estándar de referencia: ±5 mm.
- * - [ppLeftTolerancePct] / [ppRightTolerancePct]: margen porcentual sobre el arco estándar de FP (170°–210°).
- * - [pppLeftTolerancePct] / [pppRightTolerancePct]: margen porcentual sobre el arco estándar de P (45°–85°).
+ * Umbrales de aviso y configuración de pitidos diferenciados:
+ * - PCO por pierna (mm): |PCO| > límite.
+ * - Arcos FP y Pico (tolerancia % sobre rangos estándar).
+ * - Equilibrio / balance entre piernas (% de desviación respecto al 50/50 o diferencia).
+ * - Cadencia inapropiada (rango rpm mínimo y máximo).
  */
 data class WarningThresholds(
     val pcoLeftMaxMm: Int = DEFAULT_PCO_MAX_MM,
@@ -46,6 +77,18 @@ data class WarningThresholds(
     val ppRightTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
     val pppLeftTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
     val pppRightTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
+    val balanceMaxImbalancePct: Int = DEFAULT_BALANCE_MAX_IMBALANCE_PCT,
+    val cadenceMinRpm: Int = DEFAULT_CADENCE_MIN_RPM,
+    val cadenceMaxRpm: Int = DEFAULT_CADENCE_MAX_RPM,
+    val beepPcoEnabled: Boolean = true,
+    val beepPcoTone: AlertToneProfile = AlertToneProfile.TONE_A,
+    val beepArcPpEnabled: Boolean = true,
+    val beepArcPppEnabled: Boolean = true,
+    val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
+    val beepBalanceEnabled: Boolean = true,
+    val beepBalanceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val beepCadenceEnabled: Boolean = true,
+    val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_D,
 ) {
     companion object {
         const val DEFAULT_PCO_MAX_MM = 5
@@ -58,25 +101,26 @@ data class WarningThresholds(
         const val STANDARD_PPP_MIN_DEG = 45.0
         const val STANDARD_PPP_MAX_DEG = 85.0
         const val DEFAULT_PPP_TOLERANCE_PCT = 25
+
+        const val DEFAULT_BALANCE_MAX_IMBALANCE_PCT = 4
+        const val DEFAULT_CADENCE_MIN_RPM = 75
+        const val DEFAULT_CADENCE_MAX_RPM = 105
     }
 }
 
-/** Ajustes de la extensión (variante v2 independiente). */
+/** Ajustes de Caru Biomech (variante v2 independiente). */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("dinamicas_v2", Context.MODE_PRIVATE)
 
-    /** Número ANT+ del medidor. 0 = el primero que se encuentre. */
     var deviceNumber: Int
         get() = sp.getInt(KEY_DEVICE, 0)
         set(v) = sp.edit().putInt(KEY_DEVICE, v).apply()
 
-    /** Si el número se aprendió solo (modo automático) en lugar de elegirse en la búsqueda. */
     var deviceAutoLearned: Boolean
         get() = sp.getBoolean(KEY_AUTO, false)
         set(v) = sp.edit().putBoolean(KEY_AUTO, v).apply()
 
-    /** Carrera en curso (para continuarla si el sistema reinicia la extensión a mitad de ruta). */
     var currentRideId: Long
         get() = sp.getLong(KEY_CURRENT, 0L)
         set(v) = sp.edit().putLong(KEY_CURRENT, v).apply()
@@ -96,6 +140,34 @@ class Prefs(context: Context) {
                 .getOrDefault(CrankCenterMode.LEFT_RIGHT)
         }
         set(v) = sp.edit().putString(KEY_CRANK_CENTER_MODE, v.name).apply()
+
+    var powerDialMode: PowerDialMode
+        get() {
+            val raw = sp.getString(KEY_POWER_DIAL_MODE, PowerDialMode.INSTANT_BOTH.name)
+            return runCatching { PowerDialMode.valueOf(raw ?: PowerDialMode.INSTANT_BOTH.name) }
+                .getOrDefault(PowerDialMode.INSTANT_BOTH)
+        }
+        set(v) = sp.edit().putString(KEY_POWER_DIAL_MODE, v.name).apply()
+
+    var balanceDisplayMode: BalanceDisplayMode
+        get() {
+            val raw = sp.getString(KEY_BALANCE_DISPLAY_MODE, BalanceDisplayMode.PERCENT.name)
+            return runCatching { BalanceDisplayMode.valueOf(raw ?: BalanceDisplayMode.PERCENT.name) }
+                .getOrDefault(BalanceDisplayMode.PERCENT)
+        }
+        set(v) = sp.edit().putString(KEY_BALANCE_DISPLAY_MODE, v.name).apply()
+
+    var powerAutoLoop: Boolean
+        get() = sp.getBoolean(KEY_POWER_AUTO_LOOP, false)
+        set(v) = sp.edit().putBoolean(KEY_POWER_AUTO_LOOP, v).apply()
+
+    var balanceAutoLoop: Boolean
+        get() = sp.getBoolean(KEY_BALANCE_AUTO_LOOP, false)
+        set(v) = sp.edit().putBoolean(KEY_BALANCE_AUTO_LOOP, v).apply()
+
+    var autoLoopSeconds: Int
+        get() = sp.getInt(KEY_AUTO_LOOP_SECONDS, PhaseDisplayConfig.DEFAULT_AUTO_LOOP_SECONDS).coerceIn(2, 60)
+        set(v) = sp.edit().putInt(KEY_AUTO_LOOP_SECONDS, v.coerceIn(2, 60)).apply()
 
     var ftpWatts: Int
         get() = sp.getInt(KEY_FTP_WATTS, PhaseDisplayConfig.DEFAULT_FTP_WATTS).coerceIn(50, 600)
@@ -157,10 +229,68 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_WARN_PPP_R_PCT, sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT)).coerceAtLeast(0)
         set(v) = sp.edit().putInt(KEY_WARN_PPP_R_PCT, v.coerceAtLeast(0)).apply()
 
+    var warnBalanceMaxImbalancePct: Int
+        get() = sp.getInt(KEY_WARN_BALANCE_PCT, WarningThresholds.DEFAULT_BALANCE_MAX_IMBALANCE_PCT).coerceIn(0, 30)
+        set(v) = sp.edit().putInt(KEY_WARN_BALANCE_PCT, v.coerceIn(0, 30)).apply()
+
+    var warnCadenceMinRpm: Int
+        get() = sp.getInt(KEY_WARN_CAD_MIN_RPM, WarningThresholds.DEFAULT_CADENCE_MIN_RPM).coerceIn(0, 150)
+        set(v) = sp.edit().putInt(KEY_WARN_CAD_MIN_RPM, v.coerceIn(0, 150)).apply()
+
+    var warnCadenceMaxRpm: Int
+        get() = sp.getInt(KEY_WARN_CAD_MAX_RPM, WarningThresholds.DEFAULT_CADENCE_MAX_RPM).coerceIn(40, 200)
+        set(v) = sp.edit().putInt(KEY_WARN_CAD_MAX_RPM, v.coerceIn(40, 200)).apply()
+
+    var beepPcoEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_PCO_ON, true)
+        set(v) = sp.edit().putBoolean(KEY_BEEP_PCO_ON, v).apply()
+
+    var beepPcoTone: AlertToneProfile
+        get() = readTone(KEY_BEEP_PCO_TONE, AlertToneProfile.TONE_A)
+        set(v) = sp.edit().putString(KEY_BEEP_PCO_TONE, v.name).apply()
+
+    var beepArcPpEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_ARC_PP_ON, true)
+        set(v) = sp.edit().putBoolean(KEY_BEEP_ARC_PP_ON, v).apply()
+
+    var beepArcPppEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_ARC_PPP_ON, true)
+        set(v) = sp.edit().putBoolean(KEY_BEEP_ARC_PPP_ON, v).apply()
+
+    var beepArcTone: AlertToneProfile
+        get() = readTone(KEY_BEEP_ARC_TONE, AlertToneProfile.TONE_B)
+        set(v) = sp.edit().putString(KEY_BEEP_ARC_TONE, v.name).apply()
+
+    var beepBalanceEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_BAL_ON, true)
+        set(v) = sp.edit().putBoolean(KEY_BEEP_BAL_ON, v).apply()
+
+    var beepBalanceTone: AlertToneProfile
+        get() = readTone(KEY_BEEP_BAL_TONE, AlertToneProfile.TONE_C)
+        set(v) = sp.edit().putString(KEY_BEEP_BAL_TONE, v.name).apply()
+
+    var beepCadenceEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_CAD_ON, true)
+        set(v) = sp.edit().putBoolean(KEY_BEEP_CAD_ON, v).apply()
+
+    var beepCadenceTone: AlertToneProfile
+        get() = readTone(KEY_BEEP_CAD_TONE, AlertToneProfile.TONE_D)
+        set(v) = sp.edit().putString(KEY_BEEP_CAD_TONE, v.name).apply()
+
+    private fun readTone(key: String, default: AlertToneProfile): AlertToneProfile {
+        val raw = sp.getString(key, default.name)
+        return runCatching { AlertToneProfile.valueOf(raw ?: default.name) }.getOrDefault(default)
+    }
+
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showCranks = showCranks,
         showLeftRightLabels = showLeftRightLabels,
         crankCenterMode = crankCenterMode,
+        powerDialMode = powerDialMode,
+        balanceDisplayMode = balanceDisplayMode,
+        powerAutoLoop = powerAutoLoop,
+        balanceAutoLoop = balanceAutoLoop,
+        autoLoopSeconds = autoLoopSeconds,
         ftpWatts = ftpWatts,
         showNowPp = showNowPp,
         showNowPpRange = showNowPpRange,
@@ -179,6 +309,18 @@ class Prefs(context: Context) {
         ppRightTolerancePct = warnPpRightTolerancePct,
         pppLeftTolerancePct = warnPppLeftTolerancePct,
         pppRightTolerancePct = warnPppRightTolerancePct,
+        balanceMaxImbalancePct = warnBalanceMaxImbalancePct,
+        cadenceMinRpm = warnCadenceMinRpm,
+        cadenceMaxRpm = warnCadenceMaxRpm,
+        beepPcoEnabled = beepPcoEnabled,
+        beepPcoTone = beepPcoTone,
+        beepArcPpEnabled = beepArcPpEnabled,
+        beepArcPppEnabled = beepArcPppEnabled,
+        beepArcTone = beepArcTone,
+        beepBalanceEnabled = beepBalanceEnabled,
+        beepBalanceTone = beepBalanceTone,
+        beepCadenceEnabled = beepCadenceEnabled,
+        beepCadenceTone = beepCadenceTone,
     )
 
     companion object {
@@ -189,7 +331,13 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_CRANKS = "phase_show_cranks"
         private const val KEY_SHOW_LR_LABELS = "phase_show_lr_labels"
         private const val KEY_CRANK_CENTER_MODE = "phase_crank_center_mode"
+        private const val KEY_POWER_DIAL_MODE = "phase_power_dial_mode"
+        private const val KEY_BALANCE_DISPLAY_MODE = "phase_balance_display_mode"
+        private const val KEY_POWER_AUTO_LOOP = "phase_power_auto_loop"
+        private const val KEY_BALANCE_AUTO_LOOP = "phase_balance_auto_loop"
+        private const val KEY_AUTO_LOOP_SECONDS = "phase_auto_loop_seconds"
         private const val KEY_FTP_WATTS = "ftp_watts"
+
         private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
         private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"
         private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"
@@ -209,5 +357,19 @@ class Prefs(context: Context) {
         private const val KEY_WARN_PP_R_PCT = "warn_pp_r_tolerance_pct"
         private const val KEY_WARN_PPP_L_PCT = "warn_ppp_l_tolerance_pct"
         private const val KEY_WARN_PPP_R_PCT = "warn_ppp_r_tolerance_pct"
+
+        private const val KEY_WARN_BALANCE_PCT = "warn_balance_max_imbalance_pct"
+        private const val KEY_WARN_CAD_MIN_RPM = "warn_cadence_min_rpm"
+        private const val KEY_WARN_CAD_MAX_RPM = "warn_cadence_max_rpm"
+
+        private const val KEY_BEEP_PCO_ON = "beep_pco_enabled"
+        private const val KEY_BEEP_PCO_TONE = "beep_pco_tone"
+        private const val KEY_BEEP_ARC_PP_ON = "beep_arc_pp_enabled"
+        private const val KEY_BEEP_ARC_PPP_ON = "beep_arc_ppp_enabled"
+        private const val KEY_BEEP_ARC_TONE = "beep_arc_tone"
+        private const val KEY_BEEP_BAL_ON = "beep_balance_enabled"
+        private const val KEY_BEEP_BAL_TONE = "beep_balance_tone"
+        private const val KEY_BEEP_CAD_ON = "beep_cadence_enabled"
+        private const val KEY_BEEP_CAD_TONE = "beep_cadence_tone"
     }
 }

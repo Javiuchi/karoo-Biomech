@@ -7,6 +7,7 @@ import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
+import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.SegmentSummary
@@ -60,7 +61,7 @@ class NumericDynamicsType(
     }
 }
 
-/** Campo gráfico: el gráfico se dibuja en un mapa de bits y se envía al Karoo una vez por segundo. */
+/** Campo gráfico: el gráfico se dibuja en un mapa de bits y se envía al Karoo. */
 class GraphicDynamicsType(
     extension: String,
     typeId: String,
@@ -68,7 +69,6 @@ class GraphicDynamicsType(
 ) : DataTypeImpl(extension, typeId) {
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
-        // Cabecera propia dentro del gráfico.
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -109,7 +109,6 @@ class GraphicDynamicsType(
     }
 
     companion object {
-        /** Datos de ejemplo para la vista previa al editar las páginas del perfil. */
         val PREVIEW: LiveState by lazy {
             val s = Snapshot(
                 timeMs = 0L, powerW = 235, cadenceRpm = 88, balanceRightPct = 51, position = RiderPosition.SEATED,
@@ -125,10 +124,11 @@ class GraphicDynamicsType(
     }
 }
 
-/** Todos los campos que ofrece la extensión (deben coincidir con res/xml/extension_info.xml). */
+/** Todos los campos que ofrece Caru Biomech (deben coincidir con res/xml/extension_info.xml). */
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
     return listOf(
+        GraphicDynamicsType(extension, "ciclo-dinamico", FieldKind.FULL),
         GraphicDynamicsType(extension, "fase-potencia", FieldKind.PHASE),
         GraphicDynamicsType(extension, "pco", FieldKind.PCO),
         GraphicDynamicsType(extension, "posicion", FieldKind.POSITION),

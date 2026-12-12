@@ -5,8 +5,8 @@ import es.dinamicas.karoo.ant.AntPages
 import es.dinamicas.karoo.ant.RiderPosition
 
 /**
- * Últimos valores recibidos de los pedales, con su hora de llegada. Thread-safe: las páginas llegan por el
- * hilo del ANT y las lecturas se hacen desde los campos, la grabación y el FIT.
+ * Últimos valores recibidos de los pedales y del entorno de ruta, con su hora de llegada.
+ * Thread-safe: las lecturas se hacen desde los campos, la grabación y el FIT.
  */
 object DynamicsHub {
     private class Timed<T>(val value: T, val atMs: Long)
@@ -22,6 +22,9 @@ object DynamicsHub {
     private var pppL: Timed<Angles>? = null
     private var ppR: Timed<Angles>? = null
     private var pppR: Timed<Angles>? = null
+    private var speedKmh: Timed<Double>? = null
+    private var avgSpeedKmh: Timed<Double>? = null
+    private var avgCadenceRpm: Timed<Int>? = null
 
     private var cnt10 = 0
     private var cntE0 = 0
@@ -46,6 +49,9 @@ object DynamicsHub {
             pppL = null
             ppR = null
             pppR = null
+            speedKmh = null
+            avgSpeedKmh = null
+            avgCadenceRpm = null
             cnt10 = 0
             cntE0 = 0
             cntE1 = 0
@@ -54,6 +60,29 @@ object DynamicsHub {
             lastDynamicsPageMs = 0L
         }
     }
+
+    /** Actualiza velocidad instantánea/media y cadencia media desde la extensión o el grabador. */
+    fun updateRideTelemetry(
+        currentSpeedKmh: Double? = null,
+        averageSpeedKmh: Double? = null,
+        averageCadenceRpm: Int? = null,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        synchronized(lock) {
+            currentSpeedKmh?.let { speedKmh = Timed(it, now) }
+            averageSpeedKmh?.let { avgSpeedKmh = Timed(it, now) }
+            averageCadenceRpm?.let { avgCadenceRpm = Timed(it, now) }
+        }
+    }
+
+    fun currentSpeedKmh(now: Long = System.currentTimeMillis()): Double? =
+        synchronized(lock) { freshValue(speedKmh, SPEED_STALE_MS, now) }
+
+    fun averageSpeedKmh(now: Long = System.currentTimeMillis()): Double? =
+        synchronized(lock) { freshValue(avgSpeedKmh, SESSION_STALE_MS, now) }
+
+    fun averageCadenceRpm(now: Long = System.currentTimeMillis()): Int? =
+        synchronized(lock) { freshValue(avgCadenceRpm, SESSION_STALE_MS, now) }
 
     /** Procesa una página ANT+ de 8 bytes. */
     fun onPayload(p: ByteArray, now: Long = System.currentTimeMillis()) {
@@ -147,5 +176,7 @@ object DynamicsHub {
     const val DYNAMICS_STALE_MS = 8_000L
     const val POSITION_STALE_MS = 10_000L
     const val COAST_DYNAMICS_STALE_MS = 3_000L
+    const val SPEED_STALE_MS = 4_000L
+    const val SESSION_STALE_MS = 3_600_000L
     const val STALE_MS = DYNAMICS_STALE_MS
 }

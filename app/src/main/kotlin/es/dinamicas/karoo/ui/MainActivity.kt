@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Pantalla principal: accesos iguales, prueba en vivo y acceso a actividades. */
+/** Pantalla principal de Caru Biomech. */
 class MainActivity : Activity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var liveJob: Job? = null
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = vertical()
-        root.addFull(titleText("Dinámicas de ciclismo"))
+        root.addFull(titleText("Caru Biomech"))
         status = bodyText("", quiet = true)
         root.addFull(status)
 
@@ -58,21 +58,13 @@ class MainActivity : Activity() {
             equalMenuButton("Detección pedales") {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply {
-                rightMargin = gap
-                topMargin = 0
-                bottomMargin = 0
-            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton("Campos de FP") {
+            equalMenuButton("Power Phase (4L)") {
                 startActivity(Intent(this, PhaseFieldsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply {
-                leftMargin = gap
-                topMargin = 0
-                bottomMargin = 0
-            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
         root.addFull(row1)
 
@@ -81,39 +73,43 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         row2.addView(
-            equalMenuButton("Avisos rango") {
-                startActivity(Intent(this, WarningsActivity::class.java))
+            equalMenuButton("Ciclo Dinámico (6L)") {
+                startActivity(Intent(this, PhaseFieldsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply {
-                rightMargin = gap
-                topMargin = 0
-                bottomMargin = 0
-            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row2.addView(
-            equalMenuButton("Probar en vivo") { toggleLive() },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply {
-                leftMargin = gap
-                topMargin = 0
-                bottomMargin = 0
+            equalMenuButton("Avisos y pitidos") {
+                startActivity(Intent(this, WarningsActivity::class.java))
             },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
         root.addFull(row2)
 
-        val actividadesBtn = equalMenuButton("Actividades") {
-            startActivity(Intent(this, ActivitiesActivity::class.java))
+        val row3 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        root.addFull(actividadesBtn, btnH)
+        row3.addView(
+            equalMenuButton("Actividades") {
+                startActivity(Intent(this, ActivitiesActivity::class.java))
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
+        )
+        row3.addView(
+            equalMenuButton("Probar en vivo") { toggleLive() },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+        )
+        root.addFull(row3)
 
         live = LiveFieldView(this).apply { visibility = View.GONE }
         root.addFull(live, dpi(300))
 
         liveHelp = bodyText(
             "Guía de diagnóstico superior:\n\n" +
-                "• ANT: estado del enlace ANT+ con los pedales (buscando / enganchado) y datos básicos de potencia (W) y cadencia (rpm).\n\n" +
-                "• din:SI / din:NO: indica si el medidor está enviando páginas de dinámicas de ciclismo (Fase de Potencia, PCO y posición). Si pone din:NO, los gráficos de bielas y PCO no pueden dibujarse aún.\n\n" +
-                "• p10, E0, E1, E2, otr: contadores de páginas/eventos ANT+ recibidos del medidor (por ejemplo, página 10 y eventos/páginas secundarias u otras tramas). Si suben al pedalear, el enlace ANT+ está vivo; si se quedan a 0 o no cambian, no llegan tramas nuevas.\n\n" +
-                "• Qué revisar si no hay dinámicas o no conecta: 1) Pedalea unos segundos para despertar los pedales; 2) Comprueba que no estén ocupados por otro enlace ANT+ que bloquee o compita; 3) Verifica en «Detección pedales» el nº de medidor o deja el modo automático.",
+                "• ANT: estado del enlace ANT+ con los pedales y datos básicos de potencia y cadencia.\n\n" +
+                "• din:SI / din:NO: indica si el medidor envía páginas de dinámicas de ciclismo.\n\n" +
+                "• p10, E0, E1, E2, otr: contadores de páginas/eventos ANT+ recibidos.",
             quiet = true,
         ).apply {
             visibility = View.GONE
