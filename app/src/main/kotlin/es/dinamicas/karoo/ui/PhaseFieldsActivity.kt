@@ -1,6 +1,7 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.widget.Button
@@ -8,7 +9,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import es.dinamicas.karoo.data.CrankInnerMode
+import es.dinamicas.karoo.data.CrankCenterMode
 import es.dinamicas.karoo.data.Prefs
 
 /** Selección de qué elementos y datos se muestran en el campo de Fase de Potencia (Power Phase). */
@@ -19,6 +20,8 @@ class PhaseFieldsActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         val root = vertical()
+        val darkText = Color.rgb(20, 24, 28)
+
         root.addFull(titleText("Campos de fase de potencia"))
         root.addFull(
             bodyText(
@@ -32,35 +35,51 @@ class PhaseFieldsActivity : Activity() {
         root.addFull(sectionText("Gráficos de bielas"))
         root.addFull(
             optionBlock(
-                label = "Gráficos de bielas (I / D)",
+                label = "Gráficos de bielas",
                 help = "Muestra los círculos izquierdo y derecho con el arco exterior de fase (FP) y el arco interior de pico (P) en tiempo real.",
                 initial = prefs.showCranks,
                 onChanged = { prefs.showCranks = it },
             ),
         )
 
-        root.addFull(subSectionText("Centro del círculo de biela"))
+        root.addFull(subSectionText("1. Izquierda / Derecha"))
+        root.addFull(
+            optionBlock(
+                label = "Mostrar Izquierda / Derecha (Sí / No)",
+                help = "Activa o desactiva la etiqueta I / D en el centro de los círculos cuando no uses otro modo.",
+                initial = prefs.showLeftRightLabels,
+                onChanged = {
+                    prefs.showLeftRightLabels = it
+                    if (it) {
+                        prefs.crankCenterMode = CrankCenterMode.LEFT_RIGHT
+                    }
+                    recreate()
+                },
+            ),
+        )
+
+        root.addFull(subSectionText("2. Potencia y 3. Equilibrio / Balance"))
         root.addFull(
             bodyText(
-                "Elige si quieres ver la letra I/D o la potencia de cada pierna (en W, % de FTP o zona Z1–Z7 " +
-                    "calculada sobre el 50 % del FTP). En los modos de potencia se colorea todo el círculo " +
-                    "interior con la zona de Karoo.",
+                "• Potencia: izquierda = potencia instantánea (W) con color de su zona Karoo; derecha = potencia media (W) con color de su zona Karoo.\n" +
+                    "• Equilibrio / Balance: muestra el reparto de fuerza/potencia entre pierna izquierda y derecha (%).",
                 quiet = true,
             ),
         )
 
-        val modeLabels = listOf(
-            CrankInnerMode.LABEL to "Letra I / D (clásico)",
-            CrankInnerMode.WATTS to "Potencia en vatios (W)",
-            CrankInnerMode.FTP_PCT to "% de FTP (ref. 50 % FTP/pierna)",
-            CrankInnerMode.ZONE to "Zona Z1–Z7 (ref. 50 % FTP/pierna)",
+        val modeOptions = listOf(
+            CrankCenterMode.LEFT_RIGHT to "Izquierda / Derecha (I / D)",
+            CrankCenterMode.POWER to "Potencia (Izq: instantánea · Der: media)",
+            CrankCenterMode.BALANCE to "Equilibrio / Balance (Izq / Der %)",
         )
-        modeLabels.forEach { (mode, text) ->
+        modeOptions.forEach { (mode, title) ->
+            val selected = prefs.crankCenterMode == mode
             val btn = Button(this).apply {
-                this.text = if (prefs.crankInnerMode == mode) "✓ $text" else text
+                text = if (selected) "✓ $title" else title
                 textSize = 14f
+                setTextColor(darkText)
                 setOnClickListener {
-                    prefs.crankInnerMode = mode
+                    prefs.crankCenterMode = mode
                     recreate()
                 }
             }
@@ -72,16 +91,19 @@ class PhaseFieldsActivity : Activity() {
             setPadding(0, dpi(6), 0, dpi(8))
             val minusBtn = Button(this@PhaseFieldsActivity).apply {
                 text = "-5 W"
+                setTextColor(darkText)
                 setOnClickListener {
                     prefs.ftpWatts = (prefs.ftpWatts - 5).coerceAtLeast(50)
                     recreate()
                 }
             }
-            val labelTv = bodyText("FTP: ${prefs.ftpWatts} W (${prefs.ftpWatts / 2} W/pierna)").apply {
+            val labelTv = bodyText("FTP para colores de zona: ${prefs.ftpWatts} W").apply {
+                setTextColor(darkText)
                 setPadding(dpi(10), dpi(10), dpi(10), 0)
             }
             val plusBtn = Button(this@PhaseFieldsActivity).apply {
                 text = "+5 W"
+                setTextColor(darkText)
                 setOnClickListener {
                     prefs.ftpWatts = (prefs.ftpWatts + 5).coerceAtMost(600)
                     recreate()
@@ -173,6 +195,7 @@ class PhaseFieldsActivity : Activity() {
     private fun subSectionText(title: String): TextView = bodyText(title).apply {
         textSize = 16f
         setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        setTextColor(Color.rgb(20, 24, 28))
         setPadding(0, dpi(10), 0, dpi(2))
     }
 
@@ -187,7 +210,7 @@ class PhaseFieldsActivity : Activity() {
         val cb = CheckBox(this@PhaseFieldsActivity).apply {
             text = label
             textSize = 15f
-            setTextColor(uiTheme().text)
+            setTextColor(Color.rgb(20, 24, 28))
             isChecked = initial
             setOnCheckedChangeListener { _, checked -> onChanged(checked) }
         }

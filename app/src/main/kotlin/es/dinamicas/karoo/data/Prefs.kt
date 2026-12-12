@@ -3,18 +3,18 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Qué se muestra en el centro de cada biela en el gráfico de Fase de Potencia. */
-enum class CrankInnerMode {
-    LABEL,    // "I" / "D" (comportamiento clásico)
-    WATTS,    // Potencia en vatios (W) por pierna
-    FTP_PCT,  // % respecto al 50 % del FTP por pierna
-    ZONE,     // Zona Z1..Z7 respecto al 50 % del FTP por pierna
+/** Modo principal del centro de los círculos en la pantalla de Fase de Potencia. */
+enum class CrankCenterMode {
+    LEFT_RIGHT, // Muestra "I" y "D"
+    POWER,      // Izq: potencia instantánea (W) | Der: potencia media (W), cada uno con su color de zona Karoo
+    BALANCE,    // Equilibrio / balance entre pierna izquierda y derecha (%)
 }
 
 /** Configuración granular de qué textos y gráficos se muestran en el campo de Fase de Potencia. */
 data class PhaseDisplayConfig(
     val showCranks: Boolean = true,
-    val crankInnerMode: CrankInnerMode = CrankInnerMode.LABEL,
+    val showLeftRightLabels: Boolean = true,
+    val crankCenterMode: CrankCenterMode = CrankCenterMode.LEFT_RIGHT,
     val ftpWatts: Int = DEFAULT_FTP_WATTS,
     val showNowPp: Boolean = true,
     val showNowPpRange: Boolean = true,
@@ -85,13 +85,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_CRANKS, v).apply()
 
-    var crankInnerMode: CrankInnerMode
+    var showLeftRightLabels: Boolean
+        get() = sp.getBoolean(KEY_SHOW_LR_LABELS, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_LR_LABELS, v).apply()
+
+    var crankCenterMode: CrankCenterMode
         get() {
-            val raw = sp.getString(KEY_CRANK_INNER_MODE, CrankInnerMode.LABEL.name)
-            return runCatching { CrankInnerMode.valueOf(raw ?: CrankInnerMode.LABEL.name) }
-                .getOrDefault(CrankInnerMode.LABEL)
+            val raw = sp.getString(KEY_CRANK_CENTER_MODE, CrankCenterMode.LEFT_RIGHT.name)
+            return runCatching { CrankCenterMode.valueOf(raw ?: CrankCenterMode.LEFT_RIGHT.name) }
+                .getOrDefault(CrankCenterMode.LEFT_RIGHT)
         }
-        set(v) = sp.edit().putString(KEY_CRANK_INNER_MODE, v.name).apply()
+        set(v) = sp.edit().putString(KEY_CRANK_CENTER_MODE, v.name).apply()
 
     var ftpWatts: Int
         get() = sp.getInt(KEY_FTP_WATTS, PhaseDisplayConfig.DEFAULT_FTP_WATTS).coerceIn(50, 600)
@@ -155,7 +159,8 @@ class Prefs(context: Context) {
 
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showCranks = showCranks,
-        crankInnerMode = crankInnerMode,
+        showLeftRightLabels = showLeftRightLabels,
+        crankCenterMode = crankCenterMode,
         ftpWatts = ftpWatts,
         showNowPp = showNowPp,
         showNowPpRange = showNowPpRange,
@@ -182,7 +187,8 @@ class Prefs(context: Context) {
         private const val KEY_CURRENT = "current_ride"
 
         private const val KEY_SHOW_CRANKS = "phase_show_cranks"
-        private const val KEY_CRANK_INNER_MODE = "phase_crank_inner_mode"
+        private const val KEY_SHOW_LR_LABELS = "phase_show_lr_labels"
+        private const val KEY_CRANK_CENTER_MODE = "phase_crank_center_mode"
         private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
         private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"

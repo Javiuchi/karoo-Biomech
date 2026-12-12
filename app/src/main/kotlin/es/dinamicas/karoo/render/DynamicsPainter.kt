@@ -1,4 +1,4 @@
-// v2.12 - círculo interior de biela coloreado por zona de Karoo (W / % FTP / Zona) o etiqueta I/D
+// v2.13 - Potencia (instantánea izq / media der con color de zona Karoo) y Equilibrio/Balance
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -12,7 +12,7 @@ import android.graphics.Typeface
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
-import es.dinamicas.karoo.data.CrankInnerMode
+import es.dinamicas.karoo.data.CrankCenterMode
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.SegmentSummary
@@ -58,37 +58,26 @@ object DynamicsPainter {
     private val condensedBold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     private val dashEffect = DashPathEffect(floatArrayOf(6f, 6f), 0f)
 
-    private data class LegZoneStyle(
+    private data class ZoneStyle(
         val zoneLabel: String,
         val fillColor: Int,
         val textColor: Int,
     )
 
-    private fun karooLegZoneStyle(powerW: Double?, ftpWatts: Int): LegZoneStyle? {
+    /** Color oficial de zonas de potencia de Hammerhead Karoo calculado sobre el FTP. */
+    private fun karooPowerZoneStyle(powerW: Double?, ftpWatts: Int): ZoneStyle? {
         val p = powerW ?: return null
         if (p <= 0.0) return null
-        val legRefW = max(1.0, ftpWatts * 0.5)
-        val pct = (p / legRefW) * 100.0
+        val pct = (p / max(1.0, ftpWatts.toDouble())) * 100.0
         return when {
-            pct <= 55.0 -> LegZoneStyle("Z1", Color.rgb(184, 192, 204), Color.rgb(15, 18, 22))
-            pct <= 75.0 -> LegZoneStyle("Z2", Color.rgb(37, 99, 235), Color.WHITE)
-            pct <= 90.0 -> LegZoneStyle("Z3", Color.rgb(22, 163, 74), Color.WHITE)
-            pct <= 105.0 -> LegZoneStyle("Z4", Color.rgb(234, 179, 8), Color.rgb(15, 18, 22))
-            pct <= 120.0 -> LegZoneStyle("Z5", Color.rgb(249, 115, 22), Color.WHITE)
-            pct <= 150.0 -> LegZoneStyle("Z6", Color.rgb(220, 38, 38), Color.WHITE)
-            else -> LegZoneStyle("Z7", Color.rgb(124, 58, 237), Color.WHITE)
+            pct <= 55.0 -> ZoneStyle("Z1", Color.rgb(184, 192, 204), Color.rgb(15, 18, 22))
+            pct <= 75.0 -> ZoneStyle("Z2", Color.rgb(37, 99, 235), Color.WHITE)
+            pct <= 90.0 -> ZoneStyle("Z3", Color.rgb(22, 163, 74), Color.WHITE)
+            pct <= 105.0 -> ZoneStyle("Z4", Color.rgb(234, 179, 8), Color.rgb(15, 18, 22))
+            pct <= 120.0 -> ZoneStyle("Z5", Color.rgb(249, 115, 22), Color.WHITE)
+            pct <= 150.0 -> ZoneStyle("Z6", Color.rgb(220, 38, 38), Color.WHITE)
+            else -> ZoneStyle("Z7", Color.rgb(124, 58, 237), Color.WHITE)
         }
-    }
-
-    private fun legPowerWatts(snapshot: Snapshot, isLeft: Boolean): Double? {
-        val total = snapshot.powerW?.takeIf { it > 0 }?.toDouble() ?: return null
-        val balRight = snapshot.balanceRightPct?.coerceIn(0, 100)
-        val sharePct = if (balRight != null) {
-            if (isLeft) (100 - balRight) / 100.0 else balRight / 100.0
-        } else {
-            0.5
-        }
-        return total * sharePct
     }
 
     private fun makeTextPaint(
@@ -222,22 +211,18 @@ object DynamicsPainter {
         maxTextWidth: Float = r * 2.8f,
         ppWarning: Boolean = false,
         pppWarning: Boolean = false,
-        innerMode: CrankInnerMode = CrankInnerMode.LABEL,
-        legPowerW: Double? = null,
-        ftpWatts: Int = PhaseDisplayConfig.DEFAULT_FTP_WATTS,
+        innerFillColor: Int? = null,
+        innerTextColor: Int? = null,
+        innerCustomText: String? = null,
     ) {
         val safeR = max(10f, r)
         val trackW = max(2f, safeR * 0.11f)
         val ri = safeR * 0.65f
         val innerTrackW = max(1.8f, safeR * 0.09f)
 
-        val zoneStyle = if (innerMode != CrankInnerMode.LABEL) {
-            karooLegZoneStyle(legPowerW, ftpWatts)
-        } else null
-
         val innerFillR = max(2f, ri - innerTrackW * 0.5f)
-        if (zoneStyle != null) {
-            c.drawCircle(cx, cy, innerFillR, makeFillPaint(zoneStyle.fillColor, alpha = 255))
+        if (innerFillColor != null) {
+            c.drawCircle(cx, cy, innerFillR, makeFillPaint(innerFillColor, alpha = 255))
         }
 
         c.drawCircle(cx, cy, safeR, makeStrokePaint(theme.grid, trackW))
@@ -293,29 +278,22 @@ object DynamicsPainter {
             )
         }
 
-        val innerText = when (innerMode) {
-            CrankInnerMode.LABEL -> label
-            CrankInnerMode.WATTS -> legPowerW?.takeIf { it > 0.0 }?.let { "${it.roundToInt()}W" } ?: label
-            CrankInnerMode.FTP_PCT -> legPowerW?.takeIf { it > 0.0 }?.let {
-                val pct = ((it / max(1.0, ftpWatts * 0.5)) * 100.0).roundToInt()
-                "$pct%"
-            } ?: label
-            CrankInnerMode.ZONE -> zoneStyle?.zoneLabel ?: label
+        val textToDraw = innerCustomText ?: label
+        if (textToDraw.isNotEmpty()) {
+            val textColor = innerTextColor ?: theme.text
+            val maxInnerW = innerFillR * 1.65f
+            val baseInnerSize = max(12f, min(ri * 0.64f, textPx * 0.86f))
+            val fittedInnerSize = fitTextSize(
+                desiredPx = baseInnerSize,
+                minPx = 10.5f,
+                text = textToDraw,
+                maxWidth = maxInnerW,
+                bold = true,
+                condensed = textToDraw.length >= 4,
+            )
+            val lp = makeTextPaint(textColor, fittedInnerSize, bold = true, condensed = textToDraw.length >= 4)
+            c.drawText(textToDraw, cx, cy + lp.textSize * 0.35f, lp)
         }
-
-        val innerTextColor = zoneStyle?.textColor ?: theme.text
-        val maxInnerW = innerFillR * 1.65f
-        val baseInnerSize = max(12f, min(ri * 0.64f, textPx * 0.86f))
-        val fittedInnerSize = fitTextSize(
-            desiredPx = baseInnerSize,
-            minPx = 10.5f,
-            text = innerText,
-            maxWidth = maxInnerW,
-            bold = true,
-            condensed = innerText.length >= 4,
-        )
-        val lp = makeTextPaint(innerTextColor, fittedInnerSize, bold = true, condensed = innerText.length >= 4)
-        c.drawText(innerText, cx, cy + lp.textSize * 0.35f, lp)
 
         if (showAngles) {
             val angles = anglesText(pp)
@@ -338,13 +316,6 @@ object DynamicsPainter {
         val isSubRange: Boolean,
     )
 
-    /**
-     * Campo de fase de potencia configurable:
-     * - Si el espacio es reducido (como en cajas de 4 filas con datos) o se ocultan los gráficos,
-     *   muestra los datos instantáneos arriba, una línea divisoria y los datos medios abajo sin
-     *   aplastar los círculos.
-     * - En pantalla completa (6 filas) aprovecha la altura para dibujar círculos I y D grandes y claros.
-     */
     fun drawPhaseField(
         c: Canvas,
         area: RectF,
@@ -634,7 +605,6 @@ object DynamicsPainter {
             return
         }
 
-        // Tope de radio lateral/central para que siempre quede margen de aire a ambos lados y entre I y D.
         val sideMargin = max(6f, halfW * 0.08f)
         val maxRadiusByWidth = max(minMeaningfulRadius, halfW - sideMargin)
         val r = max(minMeaningfulRadius, min(maxRadiusByWidth, min(halfW * 0.41f, availH * 0.48f)))
@@ -662,8 +632,49 @@ object DynamicsPainter {
             drawLineList(topLines, topStartY, nowMainSize, nowSubSize)
         }
 
-        val leftPowerW = legPowerWatts(nowSnap, isLeft = true)
-        val rightPowerW = legPowerWatts(nowSnap, isLeft = false)
+        val nowPowerW = nowSnap.powerW?.takeIf { it > 0 }?.toDouble()
+        val avgPowerW = ride?.avgPower?.takeIf { it > 0.0 }
+        val balRight = nowSnap.balanceRightPct?.coerceIn(0, 100)
+        val balLeft = balRight?.let { 100 - it }
+
+        val nowZone = karooPowerZoneStyle(nowPowerW, config.ftpWatts)
+        val avgZone = karooPowerZoneStyle(avgPowerW, config.ftpWatts)
+
+        val (leftFill, leftTextColor, leftInnerText) = when (config.crankCenterMode) {
+            CrankCenterMode.LEFT_RIGHT -> Triple(
+                null,
+                theme.text,
+                if (config.showLeftRightLabels) "I" else "",
+            )
+            CrankCenterMode.POWER -> Triple(
+                nowZone?.fillColor,
+                nowZone?.textColor ?: theme.text,
+                nowPowerW?.let { "${it.roundToInt()}W" } ?: (if (config.showLeftRightLabels) "I" else "—"),
+            )
+            CrankCenterMode.BALANCE -> Triple(
+                null,
+                theme.phase,
+                balLeft?.let { "$it%" } ?: (if (config.showLeftRightLabels) "I" else "—"),
+            )
+        }
+
+        val (rightFill, rightTextColor, rightInnerText) = when (config.crankCenterMode) {
+            CrankCenterMode.LEFT_RIGHT -> Triple(
+                null,
+                theme.text,
+                if (config.showLeftRightLabels) "D" else "",
+            )
+            CrankCenterMode.POWER -> Triple(
+                avgZone?.fillColor,
+                avgZone?.textColor ?: theme.text,
+                avgPowerW?.let { "${it.roundToInt()}W" } ?: (if (config.showLeftRightLabels) "D" else "—"),
+            )
+            CrankCenterMode.BALANCE -> Triple(
+                null,
+                theme.peak,
+                balRight?.let { "$it%" } ?: (if (config.showLeftRightLabels) "D" else "—"),
+            )
+        }
 
         drawSingleCrankSlot(
             c,
@@ -682,9 +693,9 @@ object DynamicsPainter {
             showAngles = false,
             ppWarning = ppLeftWarn,
             pppWarning = pppLeftWarn,
-            innerMode = config.crankInnerMode,
-            legPowerW = leftPowerW,
-            ftpWatts = config.ftpWatts,
+            innerFillColor = leftFill,
+            innerTextColor = leftTextColor,
+            innerCustomText = leftInnerText,
         )
         drawSingleCrankSlot(
             c,
@@ -703,9 +714,9 @@ object DynamicsPainter {
             showAngles = false,
             ppWarning = ppRightWarn,
             pppWarning = pppRightWarn,
-            innerMode = config.crankInnerMode,
-            legPowerW = rightPowerW,
-            ftpWatts = config.ftpWatts,
+            innerFillColor = rightFill,
+            innerTextColor = rightTextColor,
+            innerCustomText = rightInnerText,
         )
 
         if (hasBot) {
@@ -715,8 +726,6 @@ object DynamicsPainter {
 
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
-     * Etiquetas superiores muy próximas al gráfico sin tocarlo, textos inferiores separados del gráfico
-     * con margen de respiro respecto al borde inferior y colores diferenciados entre instante y media.
      */
     fun drawPedal(
         c: Canvas,
@@ -932,10 +941,6 @@ object DynamicsPainter {
         }
     }
 
-    /**
-     * Silueta minimalista de ciclista sobre bicicleta de carretera (manillar curvo, ruedas, cuadro
-     * y postura sentada o levantada sobre los pedales).
-     */
     private fun drawRoadCyclistIcon(
         c: Canvas,
         iconRect: RectF,
@@ -959,11 +964,9 @@ object DynamicsPainter {
         val riderPaint = makeStrokePaint(color, strokeW * 1.25f)
         val headFill = makeFillPaint(color)
 
-        // Ruedas trasera y delantera
         c.drawCircle(rearX, wheelCy, wheelR, wheelPaint)
         c.drawCircle(frontX, wheelCy, wheelR, wheelPaint)
 
-        // Eje de pedalier y cuadro de carretera
         val bbX = (rearX + frontX) * 0.52f
         val bbY = wheelCy + wheelR * 0.08f
         val seatPostTopX = rearX + (frontX - rearX) * 0.28f
@@ -982,7 +985,6 @@ object DynamicsPainter {
         }
         c.drawPath(framePath, bikePaint)
 
-        // Sillín y manillar drop de carretera
         c.drawLine(seatPostTopX - w * 0.055f, seatPostTopY, seatPostTopX + w * 0.055f, seatPostTopY, bikePaint)
         val dropPath = Path().apply {
             moveTo(headTubeTopX, headTubeTopY)
@@ -996,7 +998,6 @@ object DynamicsPainter {
         }
         c.drawPath(dropPath, bikePaint)
 
-        // Ciclista: sentado sobre el sillín o levantado hacia delante sobre los pedales
         val hipX = if (standing) seatPostTopX + w * 0.06f else seatPostTopX - w * 0.02f
         val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
         val shoulderX = if (standing) headTubeTopX - w * 0.03f else headTubeTopX - w * 0.07f
@@ -1055,7 +1056,6 @@ object DynamicsPainter {
         val h = rect.height()
         val compactBox = h < textPx * 5.2f
 
-        // Franja superior de dos líneas de alto: postura a la izquierda/centro y bicicleta a la derecha
         val postureSize = fitTextSize(
             desiredPx = min(h * 0.18f, max(13f, textPx * 0.66f)),
             minPx = 11.5f,
@@ -1068,14 +1068,12 @@ object DynamicsPainter {
         val iconH = min(twoLineBandH * 0.78f, if (compactBox) 30f else 44f)
         val iconW = min(contentW * 0.27f, iconH * 1.42f)
 
-        // Barra única de reparto acumulado (Sentado vs. De pie) con margen claro bajo la franja de dos líneas
         val barH = if (hasSessionData) max(7f, min(if (compactBox) 10f else 14f, h * 0.082f)) else 0f
         val barGapTop = if (compactBox) max(6f, h * 0.035f) else max(5f, h * 0.025f)
         val barGapBot = if (hasSessionData) {
             if (compactBox) max(3f, h * 0.018f) else max(4f, h * 0.03f)
         } else 0f
 
-        // Bloque inferior de métricas adaptado a cajas compactas o amplias sin perder la línea inferior
         val topPad = if (compactBox) max(2f, h * 0.012f) else max(4f, h * 0.025f)
         val botPad = if (compactBox) max(2f, h * 0.012f) else max(3f, h * 0.02f)
         val metricsAreaH = max(28f, h - (topPad + twoLineBandH + barGapTop + barH + barGapBot + botPad))
@@ -1127,7 +1125,6 @@ object DynamicsPainter {
 
         var cursorY = rect.top + topPad
 
-        // 1. Franja de dos líneas: postura actual y bicicleta enmarcada a la derecha
         val bandRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + twoLineBandH)
         val textZoneRight = bandRect.right - iconW - max(6f, contentW * 0.02f)
         val textZoneCenterX = (bandRect.left + textZoneRight) * 0.5f
@@ -1147,7 +1144,6 @@ object DynamicsPainter {
         drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
         cursorY += twoLineBandH + barGapTop
 
-        // 2. Barra única de proporción acumulada (Sentado en theme.seated / De pie en theme.standing)
         if (hasSessionData && barH > 0f) {
             val barRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + barH)
             val cornerR = barH * 0.45f
@@ -1181,7 +1177,6 @@ object DynamicsPainter {
             cursorY = barRect.bottom + barGapBot
         }
 
-        // 3. Columnas Sentado / De pie distribuidas dinámicamente en el alto restante para que nada se pierda
         val leftCenterX = rect.left + padX + colW * 0.5f
         val rightCenterX = rect.right - padX - colW * 0.5f
         val sepX = leftCenterX + colW * 0.5f + colGap * 0.5f
@@ -1450,9 +1445,9 @@ object DynamicsPainter {
         showAngles: Boolean,
         ppWarning: Boolean = false,
         pppWarning: Boolean = false,
-        innerMode: CrankInnerMode = CrankInnerMode.LABEL,
-        legPowerW: Double? = null,
-        ftpWatts: Int = PhaseDisplayConfig.DEFAULT_FTP_WATTS,
+        innerFillColor: Int? = null,
+        innerTextColor: Int? = null,
+        innerCustomText: String? = null,
     ) {
         c.save()
         c.clipRect(slotLeft, slotTop, slotLeft + slotW, slotTop + slotH)
@@ -1470,9 +1465,9 @@ object DynamicsPainter {
             maxTextWidth = slotW * 0.92f,
             ppWarning = ppWarning,
             pppWarning = pppWarning,
-            innerMode = innerMode,
-            legPowerW = legPowerW,
-            ftpWatts = ftpWatts,
+            innerFillColor = innerFillColor,
+            innerTextColor = innerTextColor,
+            innerCustomText = innerCustomText,
         )
         c.restore()
     }
