@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         val headerCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("KAROO BIOMECH"))
             status = bodyText("", quiet = true).apply {
-                setPadding(0, dpI(2), 0, 0)
+                setPadding(0, dpi(2), 0, 0)
             }
             addFull(status)
         }
@@ -46,8 +46,8 @@ class MainActivity : Activity() {
         val menuCard = cardContainer(accentBorder = false)
         menuCard.addFull(sectionText("AJUSTES Y CAMPOS"))
 
-        val btnH = dpI(68)
-        val gap = dpI(6)
+        val btnH = dpi(68)
+        val gap = dpi(6)
 
         fun equalMenuButton(label: String, accent: Int = Color.rgb(0, 229, 255), onClick: () -> Unit): Button =
             modernButton(text = label, selected = false, accent = accent, onClick = onClick).apply {
@@ -58,7 +58,7 @@ class MainActivity : Activity() {
                 maxLines = 2
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                setPadding(dpI(6), dpI(4), dpI(6), dpI(4))
+                setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
             }
 
         val row1 = LinearLayout(this).apply {
@@ -119,9 +119,9 @@ class MainActivity : Activity() {
 
         liveCard = cardContainer(accentBorder = true).apply {
             visibility = LinearLayout.GONE
-            setPadding(dpI(4), dpI(4), dpI(4), dpI(4))
+            setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
             live = LiveFieldView(this@MainActivity)
-            addFull(live, dpI(300))
+            addFull(live, dpi(300))
         }
         root.addCard(liveCard, bottomMarginDp = 10)
 
@@ -135,8 +135,8 @@ class MainActivity : Activity() {
                     "• p10, E0, E1, E2, otr: contadores de páginas/eventos ANT+ recibidos.",
                 quiet = true,
             ).apply {
-                setPadding(0, dpI(2), 0, dpI(4))
-                setLineSpacing(dpI(2).toFloat(), 1.15f)
+                setPadding(0, dpi(2), 0, dpi(4))
+                setLineSpacing(dpi(2).toFloat(), 1.15f)
             }
             addFull(liveHelp)
         }

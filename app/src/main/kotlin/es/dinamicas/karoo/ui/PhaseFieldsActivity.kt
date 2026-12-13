@@ -13,12 +13,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.BalanceDisplayMode
 import es.dinamicas.karoo.data.CrankCenterMode
-import es.dinamicas.karoo.data.HeaderSpeedMode
 import es.dinamicas.karoo.data.PowerDialMode
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
 
-/** Configuración de cabecera de velocidad, diales interiores, auto-loop y líneas de fase. */
+/** Configuración de diales interiores, auto-loop y líneas de fase. */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -47,92 +46,13 @@ class PhaseFieldsActivity : Activity() {
             addFull(titleText("CICLO DINÁMICO"))
             addFull(
                 bodyText(
-                    "Configura la cabecera de velocidad / media, el modo interior de los círculos, " +
-                        "los intervalos de auto-loop y qué líneas de fase o pico aparecen.",
+                    "Configura el modo interior de los círculos, los intervalos de auto-loop " +
+                        "y qué líneas de fase o pico aparecen.",
                     quiet = true,
                 ),
             )
         }
         root.addCard(topCard)
-
-        val speedCard = cardContainer(accentBorder = false)
-        speedCard.addFull(sectionText("CABECERA · VELOCIDAD Y MEDIA"))
-        speedCard.addFull(
-            bodyText(
-                "En auto-loop asimétrico, la velocidad instantánea permanece la mayor parte del tiempo " +
-                    "y la velocidad media asoma periódicamente.",
-                quiet = true,
-            ).apply { setPadding(0, 0, 0, dpI(6)) },
-        )
-
-        val speedRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dpI(2), 0, dpI(6))
-        }
-        val speedModes = listOf(
-            HeaderSpeedMode.SPEED_ONLY to "Velocidad",
-            HeaderSpeedMode.AVG_SPEED_ONLY to "Vel. media",
-            HeaderSpeedMode.AUTO_LOOP to "Auto-loop",
-        )
-        speedModes.forEachIndexed { idx, (mode, shortLabel) ->
-            val btn = modernButton(
-                text = shortLabel,
-                selected = prefs.headerSpeedMode == mode,
-                accent = cyan,
-            ) {
-                prefs.headerSpeedMode = mode
-                refreshKeepingScroll()
-            }.apply {
-                minWidth = 0
-                minimumWidth = 0
-                maxLines = 1
-                gravity = Gravity.CENTER
-                setPadding(dpI(4), dpI(8), dpI(4), dpI(8))
-            }
-            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx > 0) leftMargin = dpI(4)
-                if (idx < speedModes.lastIndex) rightMargin = dpI(4)
-            }
-            speedRow.addView(btn, lp)
-        }
-        speedCard.addFull(speedRow)
-
-        if (prefs.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
-            speedCard.addFull(
-                stepperCard(
-                    title = "Ciclo total (Vel + Media): ${prefs.headerSpeedCycleSeconds} s",
-                    subtitle = "Mostrando media ${prefs.headerSpeedAvgSeconds} s cada ${prefs.headerSpeedCycleSeconds} s",
-                    onMinus = {
-                        prefs.headerSpeedCycleSeconds = (prefs.headerSpeedCycleSeconds - 5).coerceAtLeast(10)
-                        if (prefs.headerSpeedAvgSeconds > prefs.headerSpeedCycleSeconds - 2) {
-                            prefs.headerSpeedAvgSeconds = (prefs.headerSpeedCycleSeconds - 2).coerceAtLeast(2)
-                        }
-                        refreshKeepingScroll()
-                    },
-                    onPlus = {
-                        prefs.headerSpeedCycleSeconds = (prefs.headerSpeedCycleSeconds + 5).coerceAtMost(300)
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-            speedCard.addFull(
-                stepperCard(
-                    title = "Duración de Vel. media: ${prefs.headerSpeedAvgSeconds} s",
-                    subtitle = "Tiempo visible de la media dentro de cada ciclo",
-                    onMinus = {
-                        prefs.headerSpeedAvgSeconds = (prefs.headerSpeedAvgSeconds - 1).coerceAtLeast(2)
-                        refreshKeepingScroll()
-                    },
-                    onPlus = {
-                        val maxAvg = max(2, prefs.headerSpeedCycleSeconds - 2)
-                        prefs.headerSpeedAvgSeconds = (prefs.headerSpeedAvgSeconds + 1).coerceAtMost(maxAvg)
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-        }
-        root.addCard(speedCard)
 
         val cranksCard = cardContainer(accentBorder = false)
         cranksCard.addFull(sectionText("DIALES DE BIELA (I / D)"))
@@ -190,7 +110,7 @@ class PhaseFieldsActivity : Activity() {
             cranksCard.addFull(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, dpI(2), 0, dpI(4))
+                    setPadding(0, dpi(2), 0, dpi(4))
                     addView(btn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 },
             )
@@ -208,7 +128,7 @@ class PhaseFieldsActivity : Activity() {
                 cranksCard.addFull(
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpI(2), 0, dpI(4))
+                        setPadding(0, dpi(2), 0, dpi(4))
                         addView(
                             modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
                                 prefs.powerAutoLoop = false
@@ -244,7 +164,7 @@ class PhaseFieldsActivity : Activity() {
                 cranksCard.addFull(
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpI(2), 0, dpI(4))
+                        setPadding(0, dpi(2), 0, dpi(4))
                         addView(
                             modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
                                 prefs.balanceAutoLoop = false
@@ -339,20 +259,20 @@ class PhaseFieldsActivity : Activity() {
         val night = isNight()
         val boxBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dpF(8f)
+            cornerRadius = dp(8f)
             setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(224, 230, 238))
-            setStroke(max(1, dpI(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
+            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = boxBg
-            setPadding(dpI(8), dpI(6), dpI(8), dpI(8))
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(8))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dpI(4)
-                bottomMargin = dpI(4)
+                topMargin = dpi(4)
+                bottomMargin = dpi(4)
             }
             layoutParams = lp
 
@@ -366,7 +286,7 @@ class PhaseFieldsActivity : Activity() {
                 bodyText(subtitle, quiet = true).apply {
                     textSize = 12.5f
                     gravity = Gravity.CENTER
-                    setPadding(0, 0, 0, dpI(6))
+                    setPadding(0, 0, 0, dpi(6))
                 },
             )
             val row = LinearLayout(this@PhaseFieldsActivity).apply {
@@ -379,7 +299,7 @@ class PhaseFieldsActivity : Activity() {
                     minWidth = 0
                     minimumWidth = 0
                 },
-                LinearLayout.LayoutParams(0, dpI(42), 1f).apply { rightMargin = dpI(6) },
+                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { rightMargin = dpi(6) },
             )
             row.addView(
                 modernButton("+", selected = false, accent = Color.rgb(0, 229, 255), onClick = onPlus).apply {
@@ -387,7 +307,7 @@ class PhaseFieldsActivity : Activity() {
                     minWidth = 0
                     minimumWidth = 0
                 },
-                LinearLayout.LayoutParams(0, dpI(42), 1f).apply { leftMargin = dpI(6) },
+                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { leftMargin = dpi(6) },
             )
             addView(row)
         }
@@ -398,7 +318,7 @@ class PhaseFieldsActivity : Activity() {
         textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
-        setPadding(0, dpI(8), 0, dpI(2))
+        setPadding(0, dpi(8), 0, dpi(2))
     }
 
     private fun optionBlock(
@@ -409,7 +329,7 @@ class PhaseFieldsActivity : Activity() {
         onChanged: (Boolean) -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dpI(4), 0, dpI(6))
+        setPadding(0, dpi(4), 0, dpi(6))
         val cb = styledCheckBox(
             label = label,
             initial = initial,
@@ -418,7 +338,7 @@ class PhaseFieldsActivity : Activity() {
         )
         val desc = bodyText(help, quiet = true).apply {
             textSize = 13f
-            setPadding(dpI(30), dpI(1), 0, dpI(2))
+            setPadding(dpi(30), dpi(1), 0, dpi(2))
         }
         addView(cb)
         addView(desc)
