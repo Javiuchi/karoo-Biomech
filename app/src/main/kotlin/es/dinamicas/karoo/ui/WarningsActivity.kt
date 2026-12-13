@@ -2,6 +2,7 @@ package es.dinamicas.karoo.ui
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -101,14 +102,17 @@ class WarningsActivity : Activity() {
         val t = prefs.warningThresholds()
         val root = vertical()
 
-        root.addFull(titleText("Umbrales y alertas"))
-        root.addFull(
-            bodyText(
-                "Pulsa en una métrica para ajustar sus umbrales, activar o desactivar el pitido " +
-                    "y escuchar el tono seleccionado.",
-                quiet = true,
-            ),
-        )
+        val headerCard = cardContainer(accentBorder = true).apply {
+            addFull(titleText("UMBRALES Y ALERTAS"))
+            addFull(
+                bodyText(
+                    "Pulsa en una métrica para ajustar sus umbrales, activar o desactivar el pitido " +
+                        "y escuchar el tono seleccionado.",
+                    quiet = true,
+                ),
+            )
+        }
+        root.addCard(headerCard)
 
         addGroupBlock(
             root = root,
@@ -151,6 +155,7 @@ class WarningsActivity : Activity() {
             box.addFull(
                 alertToggleButton(
                     label = if (t.beepPcoEnabled) "Pitido PCO: ACTIVADO (ON)" else "Pitido PCO: DESACTIVADO (OFF)",
+                    active = t.beepPcoEnabled,
                 ) {
                     prefs.beepPcoEnabled = !prefs.beepPcoEnabled
                     refreshKeepingScroll()
@@ -218,6 +223,7 @@ class WarningsActivity : Activity() {
             box.addFull(
                 alertToggleButton(
                     label = if (t.beepArcPpEnabled) "Pitido FP: ACTIVADO (ON)" else "Pitido FP: DESACTIVADO (OFF)",
+                    active = t.beepArcPpEnabled,
                 ) {
                     prefs.beepArcPpEnabled = !prefs.beepArcPpEnabled
                     refreshKeepingScroll()
@@ -226,6 +232,7 @@ class WarningsActivity : Activity() {
             box.addFull(
                 alertToggleButton(
                     label = if (t.beepArcPppEnabled) "Pitido Pico P: ACTIVADO (ON)" else "Pitido Pico P: DESACTIVADO (OFF)",
+                    active = t.beepArcPppEnabled,
                 ) {
                     prefs.beepArcPppEnabled = !prefs.beepArcPppEnabled
                     refreshKeepingScroll()
@@ -271,6 +278,7 @@ class WarningsActivity : Activity() {
             box.addFull(
                 alertToggleButton(
                     label = if (t.beepBalanceEnabled) "Pitido Balance: ACTIVADO (ON)" else "Pitido Balance: DESACTIVADO (OFF)",
+                    active = t.beepBalanceEnabled,
                 ) {
                     prefs.beepBalanceEnabled = !prefs.beepBalanceEnabled
                     refreshKeepingScroll()
@@ -330,6 +338,7 @@ class WarningsActivity : Activity() {
             box.addFull(
                 alertToggleButton(
                     label = if (t.beepCadenceEnabled) "Pitido Cadencia: ACTIVADO (ON)" else "Pitido Cadencia: DESACTIVADO (OFF)",
+                    active = t.beepCadenceEnabled,
                 ) {
                     prefs.beepCadenceEnabled = !prefs.beepCadenceEnabled
                     refreshKeepingScroll()
@@ -349,6 +358,7 @@ class WarningsActivity : Activity() {
         }
 
         scrollView.removeAllViews()
+        scrollView.setBackgroundColor(uiTheme().background)
         scrollView.addView(root)
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
@@ -368,72 +378,90 @@ class WarningsActivity : Activity() {
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedGroup == group
-        val headerBtn = Button(this).apply {
-            val prefix = if (isOpen) "▾ " else "▸ "
-            text = "$prefix$title\n$summary"
-            isAllCaps = false
+        val amber = Color.rgb(255, 145, 0)
+        val groupCard = cardContainer(accentBorder = isOpen)
+
+        val headerBtn = modernButton(
+            text = "${if (isOpen) "▾ " else "▸ "}$title\n$summary",
+            selected = isOpen,
+            accent = amber,
+        ) {
+            expandedGroup = if (expandedGroup == group) null else group
+            refreshKeepingScroll()
+        }.apply {
             textSize = 14f
             maxLines = 3
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             minHeight = dpi(56)
-            setTextColor(Color.BLACK)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
-            setOnClickListener {
-                expandedGroup = if (expandedGroup == group) null else group
-                refreshKeepingScroll()
-            }
         }
-        root.addFull(headerBtn)
+        groupCard.addFull(headerBtn)
 
         if (isOpen) {
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dpi(6), dpi(4), dpi(6), dpi(12))
+                setPadding(dpi(2), dpi(6), dpi(2), dpi(4))
             }
             buildContent(content)
-            root.addFull(content)
+            groupCard.addFull(content)
         }
+
+        root.addCard(groupCard)
     }
 
     private fun thresholdTitle(text: String): TextView = bodyText(text).apply {
+        typeface = Typeface.DEFAULT_BOLD
         setPadding(0, dpi(10), 0, dpi(4))
     }
 
-    private fun alertToggleButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 14f
-        maxLines = 2
-        gravity = Gravity.CENTER
-        minHeight = dpi(50)
-        setTextColor(Color.BLACK)
-        setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
-        setOnClickListener { onClick() }
-    }
+    private fun alertToggleButton(label: String, active: Boolean, onClick: () -> Unit): Button =
+        modernButton(
+            text = label,
+            selected = active,
+            accent = if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0),
+            onClick = onClick,
+        ).apply {
+            textSize = 13.5f
+            maxLines = 2
+            gravity = Gravity.CENTER
+            minHeight = dpi(48)
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+        }
 
-    private fun toneSelectorButton(label: String, active: Boolean, onClick: () -> Unit): Button = Button(this).apply {
-        text = if (active) label else "$label (Pitido OFF)"
-        isAllCaps = false
-        textSize = 14f
-        maxLines = 2
-        gravity = Gravity.CENTER
-        minHeight = dpi(54)
-        alpha = if (active) 1.0f else 0.65f
-        setTextColor(Color.BLACK)
-        setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
-        setOnClickListener { onClick() }
-    }
+    private fun toneSelectorButton(label: String, active: Boolean, onClick: () -> Unit): Button =
+        modernButton(
+            text = if (active) label else "$label (Pitido OFF)",
+            selected = false,
+            accent = Color.rgb(0, 229, 255),
+            onClick = onClick,
+        ).apply {
+            textSize = 13.5f
+            maxLines = 2
+            gravity = Gravity.CENTER
+            minHeight = dpi(50)
+            alpha = if (active) 1.0f else 0.65f
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dpi(6) }
+            layoutParams = lp
+        }
 
-    private fun equalStepButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 15f
-        maxLines = 1
-        gravity = Gravity.CENTER
-        setTextColor(Color.BLACK)
-        setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
-        setOnClickListener { onClick() }
-    }
+    private fun equalStepButton(label: String, onClick: () -> Unit): Button =
+        modernButton(
+            text = label,
+            selected = false,
+            accent = Color.rgb(0, 229, 255),
+            onClick = onClick,
+        ).apply {
+            minWidth = 0
+            minimumWidth = 0
+            textSize = 14.5f
+            maxLines = 1
+            gravity = Gravity.CENTER
+            setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+        }
 
     private fun thresholdControls(
         onMinus: () -> Unit,
@@ -444,7 +472,7 @@ class WarningsActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         val gap = dpi(4)
         val btnH = dpi(44)
-        addView(equalStepButton("-", onMinus), LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap })
+        addView(equalStepButton("−", onMinus), LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap })
         addView(equalStepButton("+", onPlus), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap; rightMargin = gap })
         addView(equalStepButton("0 (Off)", onResetZero), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap })
     }

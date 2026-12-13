@@ -16,13 +16,20 @@ enum class CrankCenterMode {
 enum class PowerDialMode {
     INSTANT_BOTH,       // 1. Potencia instantánea en ambos círculos (cada uno con su zona Karoo)
     INSTANT_AVG,        // 2. Potencia instantánea (izq) + Potencia media (der)
-    INSTANT_NORMALIZED, // 3. Potencia instantánea (izq) + Potencia normalizada (der)
+    INSTANT_NORMALIZED, // 3. Potencia instantánea (izq) + Normalizada (der)
 }
 
 /** Submodos de Equilibrio / Balance. */
 enum class BalanceDisplayMode {
     PERCENT, // Porcentaje (%) por pierna
     WATTS,   // Potencia (W) desarrollada por cada pierna
+}
+
+/** Modo de visualización de velocidad en la cabecera de Ciclo Dinámico. */
+enum class HeaderSpeedMode(val label: String) {
+    SPEED_ONLY("Velocidad"),
+    AVG_SPEED_ONLY("Velocidad media"),
+    AUTO_LOOP("Auto-loop (Vel / Media)"),
 }
 
 /** Perfiles diferenciados de pitido para distinguir cada tipo de alerta sin mirar la pantalla. */
@@ -44,6 +51,9 @@ data class PhaseDisplayConfig(
     val powerAutoLoop: Boolean = false,
     val balanceAutoLoop: Boolean = false,
     val autoLoopSeconds: Int = DEFAULT_AUTO_LOOP_SECONDS,
+    val headerSpeedMode: HeaderSpeedMode = HeaderSpeedMode.AUTO_LOOP,
+    val headerSpeedCycleSeconds: Int = DEFAULT_HEADER_SPEED_CYCLE_SECONDS,
+    val headerSpeedAvgSeconds: Int = DEFAULT_HEADER_SPEED_AVG_SECONDS,
     val ftpWatts: Int = DEFAULT_FTP_WATTS,
     val showNowPp: Boolean = true,
     val showNowPpRange: Boolean = true,
@@ -60,6 +70,8 @@ data class PhaseDisplayConfig(
     companion object {
         const val DEFAULT_FTP_WATTS = 278
         const val DEFAULT_AUTO_LOOP_SECONDS = 5
+        const val DEFAULT_HEADER_SPEED_CYCLE_SECONDS = 60
+        const val DEFAULT_HEADER_SPEED_AVG_SECONDS = 8
     }
 }
 
@@ -108,7 +120,7 @@ data class WarningThresholds(
     }
 }
 
-/** Ajustes de Caru Biomech (variante v2 independiente). */
+/** Ajustes de KAROO BIOMECH (variante v2 independiente). */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("dinamicas_v2", Context.MODE_PRIVATE)
@@ -168,6 +180,23 @@ class Prefs(context: Context) {
     var autoLoopSeconds: Int
         get() = sp.getInt(KEY_AUTO_LOOP_SECONDS, PhaseDisplayConfig.DEFAULT_AUTO_LOOP_SECONDS).coerceIn(2, 60)
         set(v) = sp.edit().putInt(KEY_AUTO_LOOP_SECONDS, v.coerceIn(2, 60)).apply()
+
+    var headerSpeedMode: HeaderSpeedMode
+        get() {
+            val raw = sp.getString(KEY_HEADER_SPEED_MODE, HeaderSpeedMode.AUTO_LOOP.name)
+            return runCatching { HeaderSpeedMode.valueOf(raw ?: HeaderSpeedMode.AUTO_LOOP.name) }
+                .getOrDefault(HeaderSpeedMode.AUTO_LOOP)
+        }
+        set(v) = sp.edit().putString(KEY_HEADER_SPEED_MODE, v.name).apply()
+
+    var headerSpeedCycleSeconds: Int
+        get() = sp.getInt(KEY_HEADER_SPEED_CYCLE_S, PhaseDisplayConfig.DEFAULT_HEADER_SPEED_CYCLE_SECONDS).coerceIn(10, 300)
+        set(v) = sp.edit().putInt(KEY_HEADER_SPEED_CYCLE_S, v.coerceIn(10, 300)).apply()
+
+    var headerSpeedAvgSeconds: Int
+        get() = sp.getInt(KEY_HEADER_SPEED_AVG_S, PhaseDisplayConfig.DEFAULT_HEADER_SPEED_AVG_SECONDS)
+            .coerceIn(2, maxOf(2, headerSpeedCycleSeconds - 2))
+        set(v) = sp.edit().putInt(KEY_HEADER_SPEED_AVG_S, v.coerceIn(2, maxOf(2, headerSpeedCycleSeconds - 2))).apply()
 
     var ftpWatts: Int
         get() = sp.getInt(KEY_FTP_WATTS, PhaseDisplayConfig.DEFAULT_FTP_WATTS).coerceIn(50, 600)
@@ -291,6 +320,9 @@ class Prefs(context: Context) {
         powerAutoLoop = powerAutoLoop,
         balanceAutoLoop = balanceAutoLoop,
         autoLoopSeconds = autoLoopSeconds,
+        headerSpeedMode = headerSpeedMode,
+        headerSpeedCycleSeconds = headerSpeedCycleSeconds,
+        headerSpeedAvgSeconds = headerSpeedAvgSeconds,
         ftpWatts = ftpWatts,
         showNowPp = showNowPp,
         showNowPpRange = showNowPpRange,
@@ -336,6 +368,9 @@ class Prefs(context: Context) {
         private const val KEY_POWER_AUTO_LOOP = "phase_power_auto_loop"
         private const val KEY_BALANCE_AUTO_LOOP = "phase_balance_auto_loop"
         private const val KEY_AUTO_LOOP_SECONDS = "phase_auto_loop_seconds"
+        private const val KEY_HEADER_SPEED_MODE = "header_speed_mode"
+        private const val KEY_HEADER_SPEED_CYCLE_S = "header_speed_cycle_s"
+        private const val KEY_HEADER_SPEED_AVG_S = "header_speed_avg_s"
         private const val KEY_FTP_WATTS = "ftp_watts"
 
         private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
