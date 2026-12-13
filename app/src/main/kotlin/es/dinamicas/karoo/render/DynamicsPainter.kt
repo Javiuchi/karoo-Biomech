@@ -445,7 +445,7 @@ object DynamicsPainter {
 
         val nowMs = System.currentTimeMillis()
         val speedNow = DynamicsHub.currentSpeedKmh(nowMs)
-        val speedAvg = DynamicsHub.averageSpeedKmh(nowMs) ?: ride?.avgSpeedKmh
+        val speedAvg = DynamicsHub.averageSpeedKmh(nowMs)
 
         val sidePanelW = if (area.width() >= 150f) min(area.width() * 0.24f, max(54f, area.width() * 0.21f)) else 0f
         val gapToPanel = if (sidePanelW > 0f) max(4f, area.width() * 0.015f) else 0f
