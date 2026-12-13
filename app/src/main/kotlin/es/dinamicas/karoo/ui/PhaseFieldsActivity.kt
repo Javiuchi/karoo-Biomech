@@ -17,10 +17,20 @@ import es.dinamicas.karoo.data.PowerDialMode
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
 
-/** Configuración de diales interiores, auto-loop y líneas de fase. */
+private enum class PhaseSection {
+    CRANKS,
+    CENTER_MODES,
+    FTP,
+    GENERAL_PP,
+    PEAK_PPP,
+}
+
+/** Configuración desplegable de diales interiores, auto-loop y líneas de fase. */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
+    private var expandedSection: PhaseSection? = null
+    private var expandedMode: CrankCenterMode? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,207 +56,375 @@ class PhaseFieldsActivity : Activity() {
             addFull(titleText("CICLO DINÁMICO"))
             addFull(
                 bodyText(
-                    "Configura el modo interior de los círculos, los intervalos de auto-loop " +
-                        "y qué líneas de fase o pico aparecen.",
+                    "Pulsa en cada apartado para desplegar u ocultar sus opciones.",
                     quiet = true,
                 ),
             )
         }
         root.addCard(topCard)
 
-        val cranksCard = cardContainer(accentBorder = false)
-        cranksCard.addFull(sectionText("DIALES DE BIELA (I / D)"))
-        cranksCard.addFull(
-            optionBlock(
-                label = "Gráficos de bielas",
-                help = "Muestra los círculos izquierdo y derecho con arco exterior de fase (FP) y arco interior de pico (P).",
-                initial = prefs.showCranks,
-                textColor = labelColor,
-                onChanged = { prefs.showCranks = it },
-            ),
-        )
-        cranksCard.addFull(subSectionText("Etiquetas laterales I / D", night, labelColor))
-        cranksCard.addFull(
-            optionBlock(
-                label = "Mostrar Izquierda / Derecha",
-                help = "Muestra I y D en el centro de los círculos cuando el modo interior está en Izquierda / Derecha.",
-                initial = prefs.showLeftRightLabels,
-                textColor = labelColor,
-                onChanged = { checked ->
-                    prefs.showLeftRightLabels = checked
-                    if (checked) {
-                        prefs.crankCenterMode = CrankCenterMode.LEFT_RIGHT
-                        prefs.powerAutoLoop = false
-                        prefs.balanceAutoLoop = false
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.CRANKS,
+            title = "Diales de biela (I / D)",
+            summary = if (prefs.showCranks) {
+                if (prefs.showLeftRightLabels) "Visibles · Etiquetas I/D ON" else "Visibles · Etiquetas I/D OFF"
+            } else {
+                "Ocultos"
+            },
+            accent = cyan,
+        ) { box ->
+            box.addFull(
+                optionBlock(
+                    label = "Gráficos de bielas",
+                    help = "Muestra los círculos izquierdo y derecho con arco exterior de fase (FP) y arco interior de pico (P).",
+                    initial = prefs.showCranks,
+                    textColor = labelColor,
+                    onChanged = {
+                        prefs.showCranks = it
                         refreshKeepingScroll()
+                    },
+                ),
+            )
+            box.addFull(
+                optionBlock(
+                    label = "Mostrar Izquierda / Derecha",
+                    help = "Muestra I y D en el centro de los círculos cuando el modo interior está en Izquierda / Derecha.",
+                    initial = prefs.showLeftRightLabels,
+                    textColor = labelColor,
+                    onChanged = { checked ->
+                        prefs.showLeftRightLabels = checked
+                        if (checked) {
+                            prefs.crankCenterMode = CrankCenterMode.LEFT_RIGHT
+                            prefs.powerAutoLoop = false
+                            prefs.balanceAutoLoop = false
+                        }
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
+        }
+
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.CENTER_MODES,
+            title = "Modo interior de círculos",
+            summary = centerModeSummary(),
+            accent = amber,
+        ) { box ->
+            val mainModes = listOf(
+                CrankCenterMode.LEFT_RIGHT to "Izquierda / Derecha (I / D)",
+                CrankCenterMode.POWER to "Potencia (zonas Karoo)",
+                CrankCenterMode.BALANCE to "Equilibrio / Balance",
+                CrankCenterMode.PCO to "PCO (mm por pierna)",
+                CrankCenterMode.CADENCE to "Cadencia (Inst. izq. / Med. der.)",
+            )
+            mainModes.forEach { (mode, title) ->
+                val isSelected = prefs.crankCenterMode == mode
+                val isExpanded = expandedMode == mode
+                val itemCard = innerAccordionCard(expanded = isExpanded, accent = cyan)
+
+                val btn = modernButton(
+                    text = "${if (isExpanded) "▾ " else "▸ "}${if (isSelected) "✓ " else ""}$title",
+                    selected = isSelected || isExpanded,
+                    accent = if (isSelected) cyan else amber,
+                ) {
+                    prefs.crankCenterMode = mode
+                    if (mode != CrankCenterMode.LEFT_RIGHT) prefs.showLeftRightLabels = false
+                    if (mode != CrankCenterMode.POWER) prefs.powerAutoLoop = false
+                    if (mode != CrankCenterMode.BALANCE) prefs.balanceAutoLoop = false
+                    expandedMode = if (expandedMode == mode) null else mode
+                    refreshKeepingScroll()
+                }.apply {
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                }
+                itemCard.addFull(btn)
+
+                if (isExpanded) {
+                    val detailBox = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dpi(4), dpi(6), dpi(4), dpi(2))
                     }
-                },
-            ),
-        )
+                    when (mode) {
+                        CrankCenterMode.LEFT_RIGHT -> {
+                            detailBox.addFull(
+                                optionBlock(
+                                    label = "Mostrar etiquetas I / D",
+                                    help = "Muestra las letras I y D dentro de cada círculo.",
+                                    initial = prefs.showLeftRightLabels,
+                                    textColor = labelColor,
+                                    onChanged = {
+                                        prefs.showLeftRightLabels = it
+                                        refreshKeepingScroll()
+                                    },
+                                ),
+                            )
+                        }
+                        CrankCenterMode.POWER -> {
+                            detailBox.addFull(subSectionText("Submodo de Potencia", night, labelColor))
+                            val powerModes = listOf(
+                                PowerDialMode.INSTANT_BOTH to "1. Potencia instantánea en ambos",
+                                PowerDialMode.INSTANT_AVG to "2. Instantánea (izq.) + Media (der.)",
+                                PowerDialMode.INSTANT_NORMALIZED to "3. Instantánea (izq.) + Normalizada (der.)",
+                            )
+                            powerModes.forEach { (pMode, label) ->
+                                val sel = prefs.powerDialMode == pMode && !prefs.powerAutoLoop
+                                detailBox.addFull(
+                                    LinearLayout(this).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        setPadding(0, dpi(2), 0, dpi(4))
+                                        addView(
+                                            modernButton(
+                                                text = if (sel) "✓ $label" else label,
+                                                selected = sel,
+                                                accent = amber,
+                                            ) {
+                                                prefs.powerAutoLoop = false
+                                                prefs.powerDialMode = pMode
+                                                refreshKeepingScroll()
+                                            }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
+                                        )
+                                    },
+                                )
+                            }
+                            detailBox.addFull(
+                                optionBlock(
+                                    label = "Auto-loop en Potencia",
+                                    help = "Rota automáticamente cada X segundos entre los 3 submodos de potencia.",
+                                    initial = prefs.powerAutoLoop,
+                                    textColor = labelColor,
+                                    onChanged = {
+                                        prefs.powerAutoLoop = it
+                                        refreshKeepingScroll()
+                                    },
+                                ),
+                            )
+                            if (prefs.powerAutoLoop) {
+                                detailBox.addFull(autoLoopStepper())
+                            }
+                        }
+                        CrankCenterMode.BALANCE -> {
+                            detailBox.addFull(subSectionText("Submodo de Equilibrio / Balance", night, labelColor))
+                            val balModes = listOf(
+                                BalanceDisplayMode.PERCENT to "Porcentaje (%) por pierna",
+                                BalanceDisplayMode.WATTS to "Potencia (W) por pierna",
+                            )
+                            balModes.forEach { (bMode, label) ->
+                                val sel = prefs.balanceDisplayMode == bMode && !prefs.balanceAutoLoop
+                                detailBox.addFull(
+                                    LinearLayout(this).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        setPadding(0, dpi(2), 0, dpi(4))
+                                        addView(
+                                            modernButton(
+                                                text = if (sel) "✓ $label" else label,
+                                                selected = sel,
+                                                accent = amber,
+                                            ) {
+                                                prefs.balanceAutoLoop = false
+                                                prefs.balanceDisplayMode = bMode
+                                                refreshKeepingScroll()
+                                            }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
+                                        )
+                                    },
+                                )
+                            }
+                            detailBox.addFull(
+                                optionBlock(
+                                    label = "Auto-loop en Balance",
+                                    help = "Alterna automáticamente cada X segundos entre % por pierna y W por pierna.",
+                                    initial = prefs.balanceAutoLoop,
+                                    textColor = labelColor,
+                                    onChanged = {
+                                        prefs.balanceAutoLoop = it
+                                        refreshKeepingScroll()
+                                    },
+                                ),
+                            )
+                            if (prefs.balanceAutoLoop) {
+                                detailBox.addFull(autoLoopStepper())
+                            }
+                        }
+                        CrankCenterMode.PCO -> {
+                            detailBox.addFull(
+                                bodyText(
+                                    "Muestra el PCO instantáneo en mm dentro de cada círculo con aviso en rojo si supera el umbral.",
+                                    quiet = true,
+                                ),
+                            )
+                        }
+                        CrankCenterMode.CADENCE -> {
+                            detailBox.addFull(
+                                bodyText(
+                                    "Muestra la cadencia instantánea a la izquierda y la cadencia media a la derecha.",
+                                    quiet = true,
+                                ),
+                            )
+                        }
+                    }
+                    itemCard.addFull(detailBox)
+                }
 
-        cranksCard.addFull(subSectionText("Modo interior de círculos", night, labelColor))
-        val mainModes = listOf(
-            CrankCenterMode.LEFT_RIGHT to "Izquierda / Derecha (I / D)",
-            CrankCenterMode.POWER to "Potencia (zonas Karoo)",
-            CrankCenterMode.BALANCE to "Equilibrio / Balance",
-            CrankCenterMode.PCO to "PCO (mm por pierna)",
-            CrankCenterMode.CADENCE to "Cadencia (Inst. izq. / Med. der.)",
-        )
-        mainModes.forEach { (mode, title) ->
-            val active = prefs.crankCenterMode == mode
-            val btn = modernButton(
-                text = if (active) "✓ $title" else title,
-                selected = active,
-                accent = cyan,
-            ) {
-                prefs.crankCenterMode = mode
-                if (mode != CrankCenterMode.LEFT_RIGHT) prefs.showLeftRightLabels = false
-                if (mode != CrankCenterMode.POWER) prefs.powerAutoLoop = false
-                if (mode != CrankCenterMode.BALANCE) prefs.balanceAutoLoop = false
-                refreshKeepingScroll()
-            }.apply {
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                box.addCard(itemCard, bottomMarginDp = 6)
             }
-            cranksCard.addFull(
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(0, dpi(2), 0, dpi(4))
-                    addView(btn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                },
-            )
         }
 
-        if (prefs.crankCenterMode == CrankCenterMode.POWER) {
-            cranksCard.addFull(subSectionText("Submodo de Potencia", night, labelColor))
-            val powerModes = listOf(
-                PowerDialMode.INSTANT_BOTH to "1. Potencia instantánea en ambos",
-                PowerDialMode.INSTANT_AVG to "2. Instantánea (izq.) + Media (der.)",
-                PowerDialMode.INSTANT_NORMALIZED to "3. Instantánea (izq.) + Normalizada (der.)",
-            )
-            powerModes.forEach { (pMode, label) ->
-                val sel = prefs.powerDialMode == pMode && !prefs.powerAutoLoop
-                cranksCard.addFull(
-                    LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpi(2), 0, dpi(4))
-                        addView(
-                            modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
-                                prefs.powerAutoLoop = false
-                                prefs.powerDialMode = pMode
-                                refreshKeepingScroll()
-                            }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
-                        )
-                    },
-                )
-            }
-            cranksCard.addFull(
-                optionBlock(
-                    label = "Auto-loop en Potencia",
-                    help = "Rota automáticamente cada X segundos entre los 3 submodos de potencia.",
-                    initial = prefs.powerAutoLoop,
-                    textColor = labelColor,
-                    onChanged = {
-                        prefs.powerAutoLoop = it
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-        }
-
-        if (prefs.crankCenterMode == CrankCenterMode.BALANCE) {
-            cranksCard.addFull(subSectionText("Submodo de Equilibrio / Balance", night, labelColor))
-            val balModes = listOf(
-                BalanceDisplayMode.PERCENT to "Porcentaje (%) por pierna",
-                BalanceDisplayMode.WATTS to "Potencia (W) por pierna",
-            )
-            balModes.forEach { (bMode, label) ->
-                val sel = prefs.balanceDisplayMode == bMode && !prefs.balanceAutoLoop
-                cranksCard.addFull(
-                    LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpi(2), 0, dpi(4))
-                        addView(
-                            modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
-                                prefs.balanceAutoLoop = false
-                                prefs.balanceDisplayMode = bMode
-                                refreshKeepingScroll()
-                            }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
-                        )
-                    },
-                )
-            }
-            cranksCard.addFull(
-                optionBlock(
-                    label = "Auto-loop en Balance",
-                    help = "Alterna automáticamente cada X segundos entre % por pierna y W por pierna.",
-                    initial = prefs.balanceAutoLoop,
-                    textColor = labelColor,
-                    onChanged = {
-                        prefs.balanceAutoLoop = it
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-        }
-
-        if (prefs.powerAutoLoop || prefs.balanceAutoLoop) {
-            cranksCard.addFull(
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.FTP,
+            title = "FTP de referencia",
+            summary = "${prefs.ftpWatts} W · Zonas Z1–Z7",
+            accent = cyan,
+        ) { box ->
+            box.addFull(
                 stepperCard(
-                    title = "Intervalo auto-loop diales: ${prefs.autoLoopSeconds} s",
-                    subtitle = "Tiempo entre rotaciones de potencia o balance",
+                    title = "FTP de referencia: ${prefs.ftpWatts} W",
+                    subtitle = "Base para calcular zonas Z1–Z7 en los círculos",
                     onMinus = {
-                        prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceAtLeast(2)
+                        prefs.ftpWatts = (prefs.ftpWatts - 1).coerceAtLeast(50)
                         refreshKeepingScroll()
                     },
                     onPlus = {
-                        prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceAtMost(60)
+                        prefs.ftpWatts = (prefs.ftpWatts + 1).coerceAtMost(600)
                         refreshKeepingScroll()
                     },
                 ),
             )
         }
 
-        cranksCard.addFull(
-            stepperCard(
-                title = "FTP de referencia: ${prefs.ftpWatts} W",
-                subtitle = "Base para calcular zonas Z1–Z7 en los círculos",
-                onMinus = {
-                    prefs.ftpWatts = (prefs.ftpWatts - 1).coerceAtLeast(50)
-                    refreshKeepingScroll()
-                },
-                onPlus = {
-                    prefs.ftpWatts = (prefs.ftpWatts + 1).coerceAtMost(600)
-                    refreshKeepingScroll()
-                },
-            ),
-        )
-        root.addCard(cranksCard)
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.GENERAL_PP,
+            title = "Fase de potencia general (FP)",
+            summary = generalPhaseSummary(),
+            accent = cyan,
+        ) { box ->
+            box.addFull(subSectionText("Datos instantáneos", night, labelColor))
+            box.addFull(optionBlock("FP instantánea", "Grados de arco FP actual (I y D).", prefs.showNowPp, labelColor) { prefs.showNowPp = it })
+            box.addFull(optionBlock("Rango angular de FP instantánea", "Ángulo de inicio y fin de FP actual.", prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it })
+            box.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
+            box.addFull(optionBlock("Media FP", "Grados medios de FP en la sesión.", prefs.showAvgPp, labelColor) { prefs.showAvgPp = it })
+            box.addFull(optionBlock("Rango angular de media FP", "Rango angular medio acumulado de FP.", prefs.showAvgPpRange, labelColor) { prefs.showAvgPpRange = it })
+        }
 
-        val ppCard = cardContainer(accentBorder = false)
-        ppCard.addFull(sectionText("FASE DE POTENCIA GENERAL (FP)"))
-        ppCard.addFull(subSectionText("Datos instantáneos", night, labelColor))
-        ppCard.addFull(optionBlock("FP instantánea", "Grados de arco FP actual (I y D).", prefs.showNowPp, labelColor) { prefs.showNowPp = it })
-        ppCard.addFull(optionBlock("Rango angular de FP instantánea", "Ángulo de inicio y fin de FP actual.", prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it })
-        ppCard.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
-        ppCard.addFull(optionBlock("Media FP", "Grados medios de FP en la sesión.", prefs.showAvgPp, labelColor) { prefs.showAvgPp = it })
-        ppCard.addFull(optionBlock("Rango angular de media FP", "Rango angular medio acumulado de FP.", prefs.showAvgPpRange, labelColor) { prefs.showAvgPpRange = it })
-        root.addCard(ppCard)
-
-        val pppCard = cardContainer(accentBorder = false)
-        pppCard.addFull(sectionText("FASE DE POTENCIA PICO (P)"))
-        pppCard.addFull(subSectionText("Datos instantáneos", night, labelColor))
-        pppCard.addFull(optionBlock("Pico P instantáneo", "Grados de arco de pico actuales.", prefs.showNowPpp, labelColor) { prefs.showNowPpp = it })
-        pppCard.addFull(optionBlock("Rango angular de pico P instantáneo", "Ángulo de inicio y fin de pico actual.", prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it })
-        pppCard.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
-        pppCard.addFull(optionBlock("Media pico P", "Grados medios de pico en la sesión.", prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it })
-        pppCard.addFull(optionBlock("Rango angular de media pico P", "Rango angular medio acumulado de pico.", prefs.showAvgPppRange, labelColor) { prefs.showAvgPppRange = it })
-        root.addCard(pppCard, bottomMarginDp = 8)
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.PEAK_PPP,
+            title = "Fase de potencia pico (P)",
+            summary = peakPhaseSummary(),
+            accent = amber,
+        ) { box ->
+            box.addFull(subSectionText("Datos instantáneos", night, labelColor))
+            box.addFull(optionBlock("Pico P instantáneo", "Grados de arco de pico actuales.", prefs.showNowPpp, labelColor) { prefs.showNowPpp = it })
+            box.addFull(optionBlock("Rango angular de pico P instantáneo", "Ángulo de inicio y fin de pico actual.", prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it })
+            box.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
+            box.addFull(optionBlock("Media pico P", "Grados medios de pico en la sesión.", prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it })
+            box.addFull(optionBlock("Rango angular de media pico P", "Rango angular medio acumulado de pico.", prefs.showAvgPppRange, labelColor) { prefs.showAvgPppRange = it })
+        }
 
         scrollView.removeAllViews()
         scrollView.setBackgroundColor(uiTheme().background)
         scrollView.addView(root)
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+    }
+
+    private fun centerModeSummary(): String = when (prefs.crankCenterMode) {
+        CrankCenterMode.LEFT_RIGHT -> "I / D"
+        CrankCenterMode.POWER -> if (prefs.powerAutoLoop) "Potencia · Auto-loop ${prefs.autoLoopSeconds}s" else "Potencia · ${prefs.powerDialMode.name}"
+        CrankCenterMode.BALANCE -> if (prefs.balanceAutoLoop) "Balance · Auto-loop ${prefs.autoLoopSeconds}s" else "Balance · ${prefs.balanceDisplayMode.name}"
+        CrankCenterMode.PCO -> "PCO (mm)"
+        CrankCenterMode.CADENCE -> "Cadencia (rpm)"
+    }
+
+    private fun generalPhaseSummary(): String {
+        val active = listOfNotNull(
+            if (prefs.showNowPp) "FP" else null,
+            if (prefs.showNowPpRange) "Rng" else null,
+            if (prefs.showAvgPp) "Med" else null,
+            if (prefs.showAvgPpRange) "MedRng" else null,
+        )
+        return if (active.isEmpty()) "Todo oculto" else active.joinToString(" · ")
+    }
+
+    private fun peakPhaseSummary(): String {
+        val active = listOfNotNull(
+            if (prefs.showNowPpp) "Pico" else null,
+            if (prefs.showNowPppRange) "Rng" else null,
+            if (prefs.showAvgPpp) "Med" else null,
+            if (prefs.showAvgPppRange) "MedRng" else null,
+        )
+        return if (active.isEmpty()) "Todo oculto" else active.joinToString(" · ")
+    }
+
+    private fun autoLoopStepper(): LinearLayout = stepperCard(
+        title = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s",
+        subtitle = "Tiempo entre rotaciones automáticas",
+        onMinus = {
+            prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceAtLeast(2)
+            refreshKeepingScroll()
+        },
+        onPlus = {
+            prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceAtMost(60)
+            refreshKeepingScroll()
+        },
+    )
+
+    private fun addSectionBlock(
+        root: LinearLayout,
+        section: PhaseSection,
+        title: String,
+        summary: String,
+        accent: Int,
+        buildContent: (LinearLayout) -> Unit,
+    ) {
+        val isOpen = expandedSection == section
+        val secCard = cardContainer(accentBorder = isOpen)
+
+        val headerBtn = modernButton(
+            text = "${if (isOpen) "▾ " else "▸ "}$title\n$summary",
+            selected = isOpen,
+            accent = accent,
+        ) {
+            expandedSection = if (expandedSection == section) null else section
+            refreshKeepingScroll()
+        }.apply {
+            textSize = 14f
+            maxLines = 3
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = dpi(56)
+            setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+        }
+        secCard.addFull(headerBtn)
+
+        if (isOpen) {
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dpi(2), dpi(6), dpi(2), dpi(2))
+            }
+            buildContent(content)
+            secCard.addFull(content)
+        }
+
+        root.addCard(secCard)
+    }
+
+    private fun innerAccordionCard(expanded: Boolean, accent: Int): LinearLayout {
+        val night = isNight()
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8f)
+            setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(224, 230, 238))
+            setStroke(
+                max(1, dpi(1)),
+                if (expanded) accent else if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204),
+            )
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bg
+            setPadding(dpi(6), dpi(6), dpi(6), dpi(6))
         }
     }
 
@@ -318,7 +496,7 @@ class PhaseFieldsActivity : Activity() {
         textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
-        setPadding(0, dpi(8), 0, dpi(2))
+        setPadding(0, dpi(6), 0, dpi(2))
     }
 
     private fun optionBlock(
