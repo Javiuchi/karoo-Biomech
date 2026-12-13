@@ -234,11 +234,11 @@ class PhaseFieldsActivity : Activity() {
                 setPadding(0, dpi(6), 0, dpi(8))
                 addView(
                     Button(this@PhaseFieldsActivity).apply {
-                        text = "-5 W"
+                        text = "-1 W"
                         isAllCaps = false
                         setTextColor(buttonTextColor)
                         setOnClickListener {
-                            prefs.ftpWatts = (prefs.ftpWatts - 5).coerceAtLeast(50)
+                            prefs.ftpWatts = (prefs.ftpWatts - 1).coerceAtLeast(50)
                             ftpLabel.text = "FTP para zonas: ${prefs.ftpWatts} W"
                         }
                     },
@@ -250,11 +250,11 @@ class PhaseFieldsActivity : Activity() {
                 )
                 addView(
                     Button(this@PhaseFieldsActivity).apply {
-                        text = "+5 W"
+                        text = "+1 W"
                         isAllCaps = false
                         setTextColor(buttonTextColor)
                         setOnClickListener {
-                            prefs.ftpWatts = (prefs.ftpWatts + 5).coerceAtMost(600)
+                            prefs.ftpWatts = (prefs.ftpWatts + 1).coerceAtMost(600)
                             ftpLabel.text = "FTP para zonas: ${prefs.ftpWatts} W"
                         }
                     },

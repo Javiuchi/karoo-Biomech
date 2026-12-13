@@ -32,7 +32,7 @@ import timber.log.Timber
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-/** Servicio principal de Caru Biomech para Hammerhead Karoo[cite: 5]. */
+/** Servicio principal de Caru Biomech para Hammerhead Karoo. */
 class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME) {
 
     private lateinit var karooSystem: KarooSystemService
@@ -219,6 +219,17 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             )
         if ((ppOut || pppOut) && t.beepArcTone != AlertToneProfile.OFF) {
             emitBeep(t.beepArcTone, "ARCO")
+            lastBeepMs = now
+            return
+        }
+
+        val cad = snap.cadenceRpm
+        val cadOut = cad != null && cad > 0 && (
+            (t.cadenceMinRpm > 0 && cad < t.cadenceMinRpm) ||
+                (t.cadenceMaxRpm > 0 && cad > t.cadenceMaxRpm)
+            )
+        if (cadOut && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF) {
+            emitBeep(t.beepCadenceTone, "CADENCIA")
             lastBeepMs = now
         }
     }

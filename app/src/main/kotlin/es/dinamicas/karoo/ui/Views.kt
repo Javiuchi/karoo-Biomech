@@ -48,9 +48,9 @@ private fun underlined(text: String, night: Boolean): CharSequence {
 }
 
 private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
-    val boxSize = dpi(22)
-    val strokeW = max(2, dpi(2))
-    val radius = dp(3f)
+    val boxSize = dpi(15)
+    val strokeW = max(2, dpi(1))
+    val radius = dp(2.5f)
 
     val box = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -71,7 +71,7 @@ private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             style = Paint.Style.STROKE
-            strokeWidth = max(2.5f, dp(2.4f))
+            strokeWidth = max(2f, dp(1.8f))
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
@@ -81,9 +81,9 @@ private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
             val w = b.width().toFloat()
             val h = b.height().toFloat()
             val p = Path().apply {
-                moveTo(b.left + w * 0.24f, b.top + h * 0.52f)
-                lineTo(b.left + w * 0.44f, b.top + h * 0.72f)
-                lineTo(b.left + w * 0.78f, b.top + h * 0.30f)
+                moveTo(b.left + w * 0.22f, b.top + h * 0.52f)
+                lineTo(b.left + w * 0.43f, b.top + h * 0.74f)
+                lineTo(b.left + w * 0.80f, b.top + h * 0.28f)
             }
             canvas.drawPath(p, paint)
         }
@@ -117,6 +117,8 @@ fun Context.styledCheckBox(
     text = label
     textSize = 15f
     setTextColor(textColor)
+    gravity = Gravity.CENTER_VERTICAL
+    compoundDrawablePadding = dpi(10)
     isChecked = initial
     if (isNight()) {
         val states = StateListDrawable().apply {
