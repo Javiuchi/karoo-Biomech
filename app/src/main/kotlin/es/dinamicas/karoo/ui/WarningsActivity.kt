@@ -392,15 +392,15 @@ class WarningsActivity : Activity() {
             textSize = 14f
             maxLines = 3
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = dpi(56)
-            setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+            minHeight = dpI(56)
+            setPadding(dpI(10), dpI(8), dpI(10), dpI(8))
         }
         groupCard.addFull(headerBtn)
 
         if (isOpen) {
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dpi(2), dpi(6), dpi(2), dpi(4))
+                setPadding(dpI(2), dpI(6), dpI(2), dpI(4))
             }
             buildContent(content)
             groupCard.addFull(content)
@@ -411,7 +411,7 @@ class WarningsActivity : Activity() {
 
     private fun thresholdTitle(text: String): TextView = bodyText(text).apply {
         typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dpi(10), 0, dpi(4))
+        setPadding(0, dpI(10), 0, dpI(4))
     }
 
     private fun alertToggleButton(label: String, active: Boolean, onClick: () -> Unit): Button =
@@ -424,8 +424,8 @@ class WarningsActivity : Activity() {
             textSize = 13.5f
             maxLines = 2
             gravity = Gravity.CENTER
-            minHeight = dpi(48)
-            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            minHeight = dpI(48)
+            setPadding(dpI(8), dpI(6), dpI(8), dpI(6))
         }
 
     private fun toneSelectorButton(label: String, active: Boolean, onClick: () -> Unit): Button =
@@ -438,13 +438,13 @@ class WarningsActivity : Activity() {
             textSize = 13.5f
             maxLines = 2
             gravity = Gravity.CENTER
-            minHeight = dpi(50)
+            minHeight = dpI(50)
             alpha = if (active) 1.0f else 0.65f
-            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            setPadding(dpI(8), dpI(6), dpI(8), dpI(6))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dpi(6) }
+            ).apply { topMargin = dpI(6) }
             layoutParams = lp
         }
 
@@ -460,7 +460,7 @@ class WarningsActivity : Activity() {
             textSize = 14.5f
             maxLines = 1
             gravity = Gravity.CENTER
-            setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+            setPadding(dpI(4), dpI(4), dpI(4), dpI(4))
         }
 
     private fun thresholdControls(
@@ -470,8 +470,8 @@ class WarningsActivity : Activity() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        val gap = dpi(4)
-        val btnH = dpi(44)
+        val gap = dpI(4)
+        val btnH = dpI(44)
         addView(equalStepButton("−", onMinus), LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap })
         addView(equalStepButton("+", onPlus), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap; rightMargin = gap })
         addView(equalStepButton("0 (Off)", onResetZero), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap })

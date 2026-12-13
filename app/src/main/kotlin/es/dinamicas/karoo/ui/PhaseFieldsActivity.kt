@@ -16,6 +16,7 @@ import es.dinamicas.karoo.data.CrankCenterMode
 import es.dinamicas.karoo.data.HeaderSpeedMode
 import es.dinamicas.karoo.data.PowerDialMode
 import es.dinamicas.karoo.data.Prefs
+import kotlin.math.max
 
 /** Configuración de cabecera de velocidad, diales interiores, auto-loop y líneas de fase. */
 class PhaseFieldsActivity : Activity() {
@@ -61,13 +62,13 @@ class PhaseFieldsActivity : Activity() {
                 "En auto-loop asimétrico, la velocidad instantánea permanece la mayor parte del tiempo " +
                     "y la velocidad media asoma periódicamente.",
                 quiet = true,
-            ).apply { setPadding(0, 0, 0, dpi(6)) },
+            ).apply { setPadding(0, 0, 0, dpI(6)) },
         )
 
         val speedRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dpi(2), 0, dpi(6))
+            setPadding(0, dpI(2), 0, dpI(6))
         }
         val speedModes = listOf(
             HeaderSpeedMode.SPEED_ONLY to "Velocidad",
@@ -87,11 +88,11 @@ class PhaseFieldsActivity : Activity() {
                 minimumWidth = 0
                 maxLines = 1
                 gravity = Gravity.CENTER
-                setPadding(dpi(4), dpi(8), dpi(4), dpi(8))
+                setPadding(dpI(4), dpI(8), dpI(4), dpI(8))
             }
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx > 0) leftMargin = dpi(4)
-                if (idx < speedModes.lastIndex) rightMargin = dpi(4)
+                if (idx > 0) leftMargin = dpI(4)
+                if (idx < speedModes.lastIndex) rightMargin = dpI(4)
             }
             speedRow.addView(btn, lp)
         }
@@ -124,7 +125,7 @@ class PhaseFieldsActivity : Activity() {
                         refreshKeepingScroll()
                     },
                     onPlus = {
-                        val maxAvg = maxOf(2, prefs.headerSpeedCycleSeconds - 2)
+                        val maxAvg = max(2, prefs.headerSpeedCycleSeconds - 2)
                         prefs.headerSpeedAvgSeconds = (prefs.headerSpeedAvgSeconds + 1).coerceAtMost(maxAvg)
                         refreshKeepingScroll()
                     },
@@ -189,7 +190,7 @@ class PhaseFieldsActivity : Activity() {
             cranksCard.addFull(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, dpi(2), 0, dpi(4))
+                    setPadding(0, dpI(2), 0, dpI(4))
                     addView(btn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 },
             )
@@ -207,7 +208,7 @@ class PhaseFieldsActivity : Activity() {
                 cranksCard.addFull(
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpi(2), 0, dpi(4))
+                        setPadding(0, dpI(2), 0, dpI(4))
                         addView(
                             modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
                                 prefs.powerAutoLoop = false
@@ -243,7 +244,7 @@ class PhaseFieldsActivity : Activity() {
                 cranksCard.addFull(
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
-                        setPadding(0, dpi(2), 0, dpi(4))
+                        setPadding(0, dpI(2), 0, dpI(4))
                         addView(
                             modernButton(text = if (sel) "✓ $label" else label, selected = sel, accent = amber) {
                                 prefs.balanceAutoLoop = false
@@ -316,7 +317,7 @@ class PhaseFieldsActivity : Activity() {
         pppCard.addFull(subSectionText("Datos instantáneos", night, labelColor))
         pppCard.addFull(optionBlock("Pico P instantáneo", "Grados de arco de pico actuales.", prefs.showNowPpp, labelColor) { prefs.showNowPpp = it })
         pppCard.addFull(optionBlock("Rango angular de pico P instantáneo", "Ángulo de inicio y fin de pico actual.", prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it })
-        ppCard.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
+        pppCard.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
         pppCard.addFull(optionBlock("Media pico P", "Grados medios de pico en la sesión.", prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it })
         pppCard.addFull(optionBlock("Rango angular de media pico P", "Rango angular medio acumulado de pico.", prefs.showAvgPppRange, labelColor) { prefs.showAvgPppRange = it })
         root.addCard(pppCard, bottomMarginDp = 8)
@@ -338,20 +339,20 @@ class PhaseFieldsActivity : Activity() {
         val night = isNight()
         val boxBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(8f)
+            cornerRadius = dpF(8f)
             setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(224, 230, 238))
-            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
+            setStroke(max(1, dpI(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = boxBg
-            setPadding(dpi(8), dpi(6), dpi(8), dpi(8))
+            setPadding(dpI(8), dpI(6), dpI(8), dpI(8))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dpi(4)
-                bottomMargin = dpi(4)
+                topMargin = dpI(4)
+                bottomMargin = dpI(4)
             }
             layoutParams = lp
 
@@ -365,7 +366,7 @@ class PhaseFieldsActivity : Activity() {
                 bodyText(subtitle, quiet = true).apply {
                     textSize = 12.5f
                     gravity = Gravity.CENTER
-                    setPadding(0, 0, 0, dpi(6))
+                    setPadding(0, 0, 0, dpI(6))
                 },
             )
             val row = LinearLayout(this@PhaseFieldsActivity).apply {
@@ -378,7 +379,7 @@ class PhaseFieldsActivity : Activity() {
                     minWidth = 0
                     minimumWidth = 0
                 },
-                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { rightMargin = dpi(6) },
+                LinearLayout.LayoutParams(0, dpI(42), 1f).apply { rightMargin = dpI(6) },
             )
             row.addView(
                 modernButton("+", selected = false, accent = Color.rgb(0, 229, 255), onClick = onPlus).apply {
@@ -386,7 +387,7 @@ class PhaseFieldsActivity : Activity() {
                     minWidth = 0
                     minimumWidth = 0
                 },
-                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { leftMargin = dpi(6) },
+                LinearLayout.LayoutParams(0, dpI(42), 1f).apply { leftMargin = dpI(6) },
             )
             addView(row)
         }
@@ -397,7 +398,7 @@ class PhaseFieldsActivity : Activity() {
         textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
-        setPadding(0, dpi(8), 0, dpi(2))
+        setPadding(0, dpI(8), 0, dpI(2))
     }
 
     private fun optionBlock(
@@ -408,7 +409,7 @@ class PhaseFieldsActivity : Activity() {
         onChanged: (Boolean) -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(4), 0, dpi(6))
+        setPadding(0, dpI(4), 0, dpI(6))
         val cb = styledCheckBox(
             label = label,
             initial = initial,
@@ -417,7 +418,7 @@ class PhaseFieldsActivity : Activity() {
         )
         val desc = bodyText(help, quiet = true).apply {
             textSize = 13f
-            setPadding(dpi(30), dpi(1), 0, dpi(2))
+            setPadding(dpI(30), dpI(1), 0, dpI(2))
         }
         addView(cb)
         addView(desc)

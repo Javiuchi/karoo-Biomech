@@ -69,7 +69,6 @@ object DynamicsPainter {
     private val reuseFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
-    private val reuseRectF = RectF()
     private val reuseArcRectF = RectF()
     private val reuseCardRectF = RectF()
     private val reuseBadgeRectF = RectF()
@@ -170,7 +169,6 @@ object DynamicsPainter {
         config: PhaseDisplayConfig,
         nowMs: Long,
     ): HeaderSpeedDisplay {
-        // Gancho seguro: si más adelante se añaden campos de velocidad a LiveState/Snapshot, se leen aquí.
         val speedKmh: Double? = null
         val avgSpeedKmh: Double? = null
 
@@ -1275,7 +1273,7 @@ object DynamicsPainter {
 
         var pillRightX = w * 0.97f
         var pillLeftX = pillRightX
-        var pillTopY = max(2f, baseTitleSize * 0.15f)
+        val pillTopY = max(2f, baseTitleSize * 0.15f)
         var pillBottomY = pillTopY + baseTitleSize * 1.75f
 
         if (showSpeedPill && speedDisplay != null) {
