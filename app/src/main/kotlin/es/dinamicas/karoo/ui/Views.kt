@@ -35,8 +35,8 @@ import es.dinamicas.karoo.render.Theme
 import kotlin.math.max
 import kotlin.math.min
 
-fun Context.dpF(v: Float): Float = v * resources.displayMetrics.density
-fun Context.dpI(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+fun Context.dp(v: Float): Float = v * resources.displayMetrics.density
+fun Context.dpi(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 fun Context.isNight(): Boolean =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 fun Context.uiTheme(): Theme = Theme(isNight())
@@ -59,9 +59,9 @@ private fun underlined(text: String, night: Boolean): CharSequence {
 }
 
 private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
-    val boxSize = dpI(16)
-    val strokeW = max(2, dpI(1))
-    val radius = dpF(3f)
+    val boxSize = dpi(16)
+    val strokeW = max(2, dpi(1))
+    val radius = dp(3f)
 
     val box = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -82,7 +82,7 @@ private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             style = Paint.Style.STROKE
-            strokeWidth = max(2f, dpF(1.8f))
+            strokeWidth = max(2f, dp(1.8f))
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
@@ -132,8 +132,8 @@ fun Context.styledCheckBox(
     ellipsize = TextUtils.TruncateAt.END
     setTextColor(textColor)
     gravity = Gravity.CENTER_VERTICAL
-    compoundDrawablePadding = dpI(14)
-    setPadding(dpI(4), dpI(6), dpI(4), dpI(6))
+    compoundDrawablePadding = dpi(14)
+    setPadding(dpi(4), dpi(6), dpi(4), dpi(6))
     isChecked = initial
     if (isNight()) {
         val states = StateListDrawable().apply {
@@ -152,10 +152,10 @@ fun Context.cardContainer(
     val night = isNight()
     val bg = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = dpF(10f)
+        cornerRadius = dp(10f)
         setColor(if (night) cardDarkBg else cardLightBg)
         setStroke(
-            max(1, dpI(1)),
+            max(1, dpi(1)),
             if (night) {
                 if (accentBorder) accentCyan else cardDarkBorder
             } else {
@@ -166,7 +166,7 @@ fun Context.cardContainer(
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = bg
-        setPadding(dpI(10), dpI(8), dpI(10), dpI(10))
+        setPadding(dpi(10), dpi(8), dpi(10), dpi(10))
     }
 }
 
@@ -179,16 +179,16 @@ fun Context.modernButton(
     val night = isNight()
     val bg = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = dpF(8f)
+        cornerRadius = dp(8f)
         if (night) {
             setColor(if (selected) activeChipBg else inactiveChipBg)
             setStroke(
-                if (selected) max(2, dpI(2)) else max(1, dpI(1)),
+                if (selected) max(2, dpi(2)) else max(1, dpi(1)),
                 if (selected) accent else cardDarkBorder,
             )
         } else {
             setColor(if (selected) accent else cardLightBg)
-            setStroke(max(1, dpI(1)), if (selected) accent else cardLightBorder)
+            setStroke(max(1, dpi(1)), if (selected) accent else cardLightBorder)
         }
     }
     return Button(this).apply {
@@ -205,7 +205,7 @@ fun Context.modernButton(
                 else -> uiTheme().text
             },
         )
-        setPadding(dpI(10), dpI(8), dpI(10), dpI(8))
+        setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
         setOnClickListener { onClick() }
     }
 }
@@ -213,7 +213,7 @@ fun Context.modernButton(
 fun Context.vertical(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     setBackgroundColor(uiTheme().background)
-    setPadding(dpI(12), dpI(8), dpI(12), dpI(14))
+    setPadding(dpi(12), dpi(8), dpi(12), dpi(14))
 }
 
 fun Context.titleText(text: String): TextView = TextView(this).apply {
@@ -222,7 +222,7 @@ fun Context.titleText(text: String): TextView = TextView(this).apply {
     textSize = 23f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(if (night) Color.WHITE else uiTheme().text)
-    setPadding(0, dpI(6), 0, dpI(4))
+    setPadding(0, dpi(6), 0, dpi(4))
 }
 
 fun Context.sectionText(text: String): TextView = TextView(this).apply {
@@ -231,7 +231,7 @@ fun Context.sectionText(text: String): TextView = TextView(this).apply {
     textSize = 16f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(if (night) accentCyan else uiTheme().phase)
-    setPadding(0, dpI(4), 0, dpI(6))
+    setPadding(0, dpi(4), 0, dpi(6))
 }
 
 fun Context.bodyText(text: String, quiet: Boolean = false): TextView = TextView(this).apply {
@@ -239,7 +239,7 @@ fun Context.bodyText(text: String, quiet: Boolean = false): TextView = TextView(
     textSize = 14.5f
     val t = uiTheme()
     setTextColor(if (quiet) t.quiet else t.text)
-    setPadding(0, dpI(2), 0, dpI(2))
+    setPadding(0, dpi(2), 0, dpi(2))
 }
 
 fun Context.actionButton(text: String, onClick: () -> Unit): Button =
@@ -256,7 +256,7 @@ fun LinearLayout.addCard(card: LinearLayout, bottomMarginDp: Int = 10) {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
-            bottomMargin = context.dpI(bottomMarginDp)
+            bottomMargin = context.dpi(bottomMarginDp)
         },
     )
 }
@@ -301,8 +301,8 @@ class LiveFieldView(context: Context) : View(context) {
         val h = height.toFloat()
         canvas.drawColor(t.background)
 
-        val headerH = context.dpF(36f)
-        if (h > headerH + context.dpF(40f)) {
+        val headerH = context.dp(36f)
+        if (h > headerH + context.dp(40f)) {
             bgPaint.color = t.surface
             canvas.drawRect(0f, 0f, w, headerH, bgPaint)
             bgPaint.color = t.grid
@@ -319,10 +319,10 @@ class LiveFieldView(context: Context) : View(context) {
             val n = state.now
             val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
             val info2 = DynamicsHub.pageCountsSummary()
-            diagPaint.textSize = context.dpF(11f)
+            diagPaint.textSize = context.dp(11f)
             diagPaint.color = t.quiet
-            canvas.drawText(info1, context.dpF(8f), context.dpF(14f), diagPaint)
-            canvas.drawText(info2, context.dpF(8f), context.dpF(28f), diagPaint)
+            canvas.drawText(info1, context.dp(8f), context.dp(14f), diagPaint)
+            canvas.drawText(info2, context.dp(8f), context.dp(28f), diagPaint)
 
             canvas.save()
             canvas.translate(0f, headerH)
@@ -394,7 +394,7 @@ class TimeSeriesView(context: Context) : View(context) {
         }
 
         val top = text.textSize * 1.6f
-        val stripH = if (positions != null) context.dpF(8f) else 0f
+        val stripH = if (positions != null) context.dp(8f) else 0f
         val bottom = height - text.textSize * 1.4f - stripH
         val right = width.toFloat() - 4f
         if (bottom <= top) return
@@ -416,7 +416,7 @@ class TimeSeriesView(context: Context) : View(context) {
         val sampleLabel = "${lo.toInt()}$unit"
         val sampleLabelHi = "${hi.toInt()}$unit"
         val maxLabelW = max(text.measureText(sampleLabel), text.measureText(sampleLabelHi))
-        val left = max(px * 2.2f, maxLabelW + context.dpF(6f))
+        val left = max(px * 2.2f, maxLabelW + context.dp(6f))
         if (right <= left + 10f) return
 
         fun y(v: Float) = bottom - (v - lo) / (hi - lo) * (bottom - top)
@@ -428,7 +428,7 @@ class TimeSeriesView(context: Context) : View(context) {
             val v = lo + (hi - lo) * k / 2f
             val yy = y(v)
             canvas.drawLine(left, yy, right, yy, fill)
-            canvas.drawText("${v.toInt()}$unit", left - context.dpF(4f), yy + text.textSize * 0.35f, text)
+            canvas.drawText("${v.toInt()}$unit", left - context.dp(4f), yy + text.textSize * 0.35f, text)
         }
         text.textAlign = Paint.Align.LEFT
 
@@ -489,6 +489,3 @@ class TimeSeriesView(context: Context) : View(context) {
 }
 
 fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
-```[cite: 1, 7]
-
-¿Te pego ahora **`Prefs.kt`** como segundo archivo?
