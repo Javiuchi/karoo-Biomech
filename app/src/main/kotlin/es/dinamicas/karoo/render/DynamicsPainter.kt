@@ -14,6 +14,7 @@ import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.BalanceDisplayMode
 import es.dinamicas.karoo.data.CrankCenterMode
+import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.PowerDialMode
@@ -63,6 +64,32 @@ object DynamicsPainter {
         val fillColor: Int,
         val textColor: Int,
     )
+
+    private data class SpeedBoxStyle(
+        val fillColor: Int,
+        val borderColor: Int,
+        val labelColor: Int,
+        val valueColor: Int,
+    )
+
+    /**
+     * Gancho preparado para futuras reglas de color por rango de velocidad
+     * o comparación de velocidad instantánea frente a velocidad media.
+     */
+    private fun speedBoxStyle(
+        theme: Theme,
+        speedKmh: Double?,
+        avgSpeedKmh: Double?,
+        isAverageBox: Boolean,
+    ): SpeedBoxStyle {
+        val _unusedRuleInputs = speedKmh to avgSpeedKmh
+        return SpeedBoxStyle(
+            fillColor = theme.surface,
+            borderColor = theme.grid,
+            labelColor = theme.quiet,
+            valueColor = if (isAverageBox) theme.avgPhase else theme.text,
+        )
+    }
 
     /** Zonas de potencia saturadas calculadas sobre el FTP. */
     private fun karooPowerZoneStyle(powerW: Double?, ftpWatts: Int): ZoneStyle? {
@@ -124,6 +151,9 @@ object DynamicsPainter {
 
     fun mmText(v: Double?): String =
         v?.let { String.format(Locale.US, "%+d mm", it.roundToInt()).replace('-', '−') } ?: "— mm"
+
+    private fun formatSpeedValue(v: Double?): String =
+        v?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
 
     private fun isPcoOutOfRange(pcoMm: Double?, maxMm: Int): Boolean {
         if (pcoMm == null || maxMm <= 0) return false
@@ -348,6 +378,59 @@ object DynamicsPainter {
         val isSubRange: Boolean,
     )
 
+    private fun drawSpeedBox(
+        c: Canvas,
+        box: RectF,
+        title: String,
+        valueText: String,
+        unitText: String,
+        style: SpeedBoxStyle,
+    ) {
+        if (box.width() < 12f || box.height() < 16f) return
+        val r = min(8f, min(box.width(), box.height()) * 0.14f)
+        c.drawRoundRect(box, r, r, makeFillPaint(style.fillColor))
+        c.drawRoundRect(box, r, r, makeStrokePaint(style.borderColor, 1.5f))
+
+        val innerW = max(12f, box.width() - 8f)
+        val innerH = max(12f, box.height() - 8f)
+        val titleSize = fitTextSize(
+            desiredPx = min(innerH * 0.22f, 14f),
+            minPx = 9.5f,
+            text = title,
+            maxWidth = innerW,
+            bold = true,
+            condensed = true,
+        )
+        val valSize = fitTextSize(
+            desiredPx = min(innerH * 0.42f, 26f),
+            minPx = 12f,
+            text = valueText,
+            maxWidth = innerW,
+            bold = true,
+            condensed = true,
+        )
+        val unitSize = fitTextSize(
+            desiredPx = min(innerH * 0.18f, 12f),
+            minPx = 9f,
+            text = unitText,
+            maxWidth = innerW,
+            bold = true,
+            condensed = true,
+        )
+
+        c.save()
+        c.clipRect(box)
+        val cx = box.centerX()
+        val titleY = box.top + max(6f, innerH * 0.10f) + titleSize * 0.85f
+        val valY = box.centerY() + valSize * 0.34f
+        val unitY = min(box.bottom - max(4f, innerH * 0.08f), valY + valSize * 0.25f + unitSize * 0.90f)
+
+        c.drawText(title, cx, titleY, makeTextPaint(style.labelColor, titleSize, bold = true, condensed = true))
+        c.drawText(valueText, cx, valY, makeTextPaint(style.valueColor, valSize, bold = true, condensed = true))
+        c.drawText(unitText, cx, unitY, makeTextPaint(style.labelColor, unitSize, bold = true, condensed = true))
+        c.restore()
+    }
+
     fun drawPhaseField(
         c: Canvas,
         area: RectF,
@@ -359,6 +442,43 @@ object DynamicsPainter {
     ) {
         val nowSnap = state.now
         val ride = state.ride
+
+        val nowMs = System.currentTimeMillis()
+        val speedNow = DynamicsHub.currentSpeedKmh(nowMs)
+        val speedAvg = DynamicsHub.averageSpeedKmh(nowMs) ?: ride?.avgSpeedKmh
+
+        val sidePanelW = if (area.width() >= 150f) min(area.width() * 0.24f, max(54f, area.width() * 0.21f)) else 0f
+        val gapToPanel = if (sidePanelW > 0f) max(4f, area.width() * 0.015f) else 0f
+        val mainArea = RectF(area.left, area.top, max(area.left + 40f, area.right - sidePanelW - gapToPanel), area.bottom)
+
+        if (sidePanelW > 0f) {
+            val panelTop = area.top + max(4f, area.height() * 0.02f)
+            val panelBot = area.bottom - max(6f, area.height() * 0.03f)
+            val panelLeft = mainArea.right + gapToPanel
+            val panelRight = area.right - max(2f, area.width() * 0.01f)
+            val boxGap = max(6f, (panelBot - panelTop) * 0.03f)
+            val boxH = max(24f, (panelBot - panelTop - boxGap) * 0.5f)
+
+            val topBox = RectF(panelLeft, panelTop, panelRight, panelTop + boxH)
+            val botBox = RectF(panelLeft, topBox.bottom + boxGap, panelRight, panelBot)
+
+            drawSpeedBox(
+                c = c,
+                box = topBox,
+                title = "VELOCIDAD",
+                valueText = formatSpeedValue(speedNow),
+                unitText = "km/h",
+                style = speedBoxStyle(theme, speedNow, speedAvg, isAverageBox = false),
+            )
+            drawSpeedBox(
+                c = c,
+                box = botBox,
+                title = "VEL. MEDIA",
+                valueText = formatSpeedValue(speedAvg),
+                unitText = "km/h",
+                style = speedBoxStyle(theme, speedNow, speedAvg, isAverageBox = true),
+            )
+        }
 
         val ppLeftWarn = isArcOutOfStandardRange(
             nowSnap.ppLeft,
@@ -448,10 +568,10 @@ object DynamicsPainter {
             }
         }
 
-        val halfW = area.width() / 2f
+        val halfW = mainArea.width() / 2f
         val colTextMaxW = max(24f, halfW * 0.90f)
-        val cxL = area.left + halfW * 0.5f
-        val cxR = area.left + halfW * 1.5f
+        val cxL = mainArea.left + halfW * 0.5f
+        val cxR = mainArea.left + halfW * 1.5f
 
         val nowMainSize = fitTextSize(
             desiredPx = textPx * 0.94f,
@@ -515,15 +635,15 @@ object DynamicsPainter {
         val topGapToCrank = if (topLines.isNotEmpty()) max(4f, nowMainSize * 0.20f) else 0f
         val botGapToCrank = if (botLines.isNotEmpty()) max(4f, avgMainSize * 0.20f) else 0f
 
-        val graphTop = area.top + topGapFromTitle + topTextH + topGapToCrank
-        val graphBottom = area.bottom - botMarginFromBottom - botTextH - botGapToCrank
+        val graphTop = mainArea.top + topGapFromTitle + topTextH + topGapToCrank
+        val graphBottom = mainArea.bottom - botMarginFromBottom - botTextH - botGapToCrank
         val availH = graphBottom - graphTop
         val minMeaningfulRadius = min(halfW * 0.28f, textPx * 0.95f)
         val canDrawMeaningfulCranks = config.showCranks && availH >= minMeaningfulRadius * 2.1f
 
         if (!canDrawMeaningfulCranks) {
-            if (topLines.isNotEmpty()) drawLineList(topLines, area.top + topGapFromTitle, nowMainSize * 0.88f, nowSubSize * 0.82f)
-            if (botLines.isNotEmpty()) drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize * 0.82f, avgSubSize * 0.84f)
+            if (topLines.isNotEmpty()) drawLineList(topLines, mainArea.top + topGapFromTitle, nowMainSize * 0.88f, nowSubSize * 0.82f)
+            if (botLines.isNotEmpty()) drawLineList(botLines, mainArea.bottom - botMarginFromBottom - botTextH, avgMainSize * 0.82f, avgSubSize * 0.84f)
             return
         }
 
@@ -536,23 +656,22 @@ object DynamicsPainter {
         val hasBot = botLines.isNotEmpty()
 
         val topStartY = when {
-            hasTop && hasBot -> area.top + topGapFromTitle + extraSpan * 0.22f
-            hasTop -> area.top + topGapFromTitle + extraSpan * 0.30f
-            else -> area.top + topGapFromTitle
+            hasTop && hasBot -> mainArea.top + topGapFromTitle + extraSpan * 0.22f
+            hasTop -> mainArea.top + topGapFromTitle + extraSpan * 0.30f
+            else -> mainArea.top + topGapFromTitle
         }
         val botStartY = when {
-            hasTop && hasBot -> area.bottom - botMarginFromBottom - botTextH - extraSpan * 0.22f
-            hasBot -> area.bottom - botMarginFromBottom - botTextH - extraSpan * 0.30f
-            else -> area.bottom - botMarginFromBottom - botTextH
+            hasTop && hasBot -> mainArea.bottom - botMarginFromBottom - botTextH - extraSpan * 0.22f
+            hasBot -> mainArea.bottom - botMarginFromBottom - botTextH - extraSpan * 0.30f
+            else -> mainArea.bottom - botMarginFromBottom - botTextH
         }
 
-        val effectiveGraphTop = if (hasTop) topStartY + topTextH + topGapToCrank else area.top + topGapFromTitle
-        val effectiveGraphBottom = if (hasBot) botStartY - botGapToCrank else area.bottom - botMarginFromBottom
+        val effectiveGraphTop = if (hasTop) topStartY + topTextH + topGapToCrank else mainArea.top + topGapFromTitle
+        val effectiveGraphBottom = if (hasBot) botStartY - botGapToCrank else mainArea.bottom - botMarginFromBottom
         val cy = (effectiveGraphTop + effectiveGraphBottom) * 0.5f
 
         if (hasTop) drawLineList(topLines, topStartY, nowMainSize, nowSubSize)
 
-        val nowMs = System.currentTimeMillis()
         val nowPowerW = nowSnap.powerW?.takeIf { it > 0 }?.toDouble()
         val avgPowerW = ride?.avgPower?.takeIf { it > 0.0 }
         val balRight = nowSnap.balanceRightPct?.coerceIn(0, 100)
@@ -658,7 +777,7 @@ object DynamicsPainter {
 
         drawSingleCrankSlot(
             c,
-            area.left,
+            mainArea.left,
             effectiveGraphTop,
             halfW,
             max(12f, effectiveGraphBottom - effectiveGraphTop),
@@ -679,7 +798,7 @@ object DynamicsPainter {
         )
         drawSingleCrankSlot(
             c,
-            area.left + halfW,
+            mainArea.left + halfW,
             effectiveGraphTop,
             halfW,
             max(12f, effectiveGraphBottom - effectiveGraphTop),
@@ -1145,7 +1264,7 @@ object DynamicsPainter {
     ) {
         val (titleText, shortTitle) = when (kind) {
             FieldKind.FULL -> "CICLO DINÁMICO" to "CICLO DIN."
-            FieldKind.PHASE -> "FASE DE POTENCIA" to "FASE POT."
+            FieldKind.PHASE -> "CICLO DINÁMICO" to "CICLO DIN."
             FieldKind.PCO -> "PCO" to "PCO"
             FieldKind.POSITION -> "POSICIÓN" to "POSICIÓN"
         }

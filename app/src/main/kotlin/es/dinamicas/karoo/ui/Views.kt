@@ -14,6 +14,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.SpannableString
+import android.text.TextUtils
 import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
@@ -115,10 +116,14 @@ fun Context.styledCheckBox(
     onChanged: (Boolean) -> Unit,
 ): CheckBox = CheckBox(this).apply {
     text = label
-    textSize = 15f
+    textSize = 14.5f
+    maxLines = 1
+    setSingleLine(true)
+    ellipsize = TextUtils.TruncateAt.END
     setTextColor(textColor)
     gravity = Gravity.CENTER_VERTICAL
-    compoundDrawablePadding = dpi(10)
+    compoundDrawablePadding = dpi(14)
+    setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
     isChecked = initial
     if (isNight()) {
         val states = StateListDrawable().apply {
