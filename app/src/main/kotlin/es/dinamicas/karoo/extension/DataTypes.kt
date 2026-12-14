@@ -7,8 +7,9 @@ import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
-import es.dinamicas.karoo.data.DynamicsHub
+import es.dinamicas.karoo.data.HeaderSpeedMode
 import es.dinamicas.karoo.data.LiveState
+import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
@@ -72,8 +74,11 @@ class GraphicDynamicsType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        @Volatile
+        var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
 
         fun render(state: LiveState) {
+            latestState = state
             val density = context.resources.displayMetrics.scaledDensity
             val textPx = config.textSize * density
             val (w, h) = config.viewSize
@@ -97,11 +102,29 @@ class GraphicDynamicsType(
         }
 
         if (config.preview) {
-            scope.launch { render(PREVIEW) }
+            scope.launch {
+                render(PREVIEW)
+                while (true) {
+                    delay(1000L)
+                    render(PREVIEW)
+                }
+            }
         } else {
             AntController.acquire(context, holder)
-            scope.launch { AntController.live.collect { render(it) } }
+            scope.launch {
+                AntController.live.collect { render(it) }
+            }
+            scope.launch {
+                while (true) {
+                    delay(1000L)
+                    val cfg = Prefs(context).phaseDisplayConfig()
+                    if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP || cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
+                        render(latestState)
+                    }
+                }
+            }
         }
+
         emitter.setCancellable {
             scope.cancel()
             if (!config.preview) AntController.release(holder)
@@ -124,7 +147,7 @@ class GraphicDynamicsType(
     }
 }
 
-/** Todos los campos que ofrece Caru Biomech (deben coincidir con res/xml/extension_info.xml). */
+/** Todos los campos que ofrece KAROO BIOMECH (deben coincidir con res/xml/extension_info.xml). */
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
     return listOf(
