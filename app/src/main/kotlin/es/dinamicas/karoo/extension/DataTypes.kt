@@ -129,7 +129,7 @@ class GraphicDynamicsType(
             scope.launch {
                 var lastPageIdx = Prefs(context).getManualPageIndex()
                 while (true) {
-                    delay(250L)
+                    delay(500L)
                     val prefsNow = Prefs(context)
                     val cfg = prefsNow.phaseDisplayConfig()
                     val curIdx = prefsNow.getManualPageIndex()
