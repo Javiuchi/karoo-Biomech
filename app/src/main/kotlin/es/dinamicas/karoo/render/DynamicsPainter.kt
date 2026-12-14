@@ -692,7 +692,7 @@ object DynamicsPainter {
             } else "Dif: +4% Izq"
 
             val cadNow = nowSnap.cadenceRpm
-            val cadAvg = ride?.avgCadence?.roundToInt()
+            val cadAvg: Int? = null
             val cadTxt = cadNow?.let { "$it rpm" } ?: "92 rpm"
             val cadSub = cadAvg?.let { "Media: $it rpm" } ?: "Media: 89 rpm"
 
