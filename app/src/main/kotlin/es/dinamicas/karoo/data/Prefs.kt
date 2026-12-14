@@ -139,7 +139,11 @@ class Prefs(private val context: Context) {
         get() = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50)
         set(value) = sp.edit().putInt(KEY_FTP_WATTS, value.coerceAtLeast(50)).apply()
 
-    var currentRideId: Long?
+    var currentRideId: Long
+        get() = sp.getLong(KEY_CURRENT_RIDE_ID, 0L)
+        set(value) = sp.edit().putLong(KEY_CURRENT_RIDE_ID, value).apply()
+
+    var currentRideIdNullable: Long?
         get() = if (sp.contains(KEY_CURRENT_RIDE_ID)) sp.getLong(KEY_CURRENT_RIDE_ID, 0L) else null
         set(value) {
             val ed = sp.edit()
