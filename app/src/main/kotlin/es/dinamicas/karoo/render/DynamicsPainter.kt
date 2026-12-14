@@ -434,40 +434,40 @@ object DynamicsPainter {
             WarningThresholds.STANDARD_PP_MIN_DEG,
             WarningThresholds.STANDARD_PP_MAX_DEG,
             thresholds.ppLeftTolerancePct,
-            thresholds.phaseAlertEnabled,
+            thresholds.arcsEnabled,
         )
         val ppRightWarn = isArcOutOfStandardRange(
             nowSnap.ppRight,
             WarningThresholds.STANDARD_PP_MIN_DEG,
             WarningThresholds.STANDARD_PP_MAX_DEG,
             thresholds.ppRightTolerancePct,
-            thresholds.phaseAlertEnabled,
+            thresholds.arcsEnabled,
         )
         val pppLeftWarn = isArcOutOfStandardRange(
             nowSnap.pppLeft,
             WarningThresholds.STANDARD_PPP_MIN_DEG,
             WarningThresholds.STANDARD_PPP_MAX_DEG,
             thresholds.pppLeftTolerancePct,
-            thresholds.phaseAlertEnabled,
+            thresholds.arcsEnabled,
         )
         val pppRightWarn = isArcOutOfStandardRange(
             nowSnap.pppRight,
             WarningThresholds.STANDARD_PPP_MIN_DEG,
             WarningThresholds.STANDARD_PPP_MAX_DEG,
             thresholds.pppRightTolerancePct,
-            thresholds.phaseAlertEnabled,
+            thresholds.arcsEnabled,
         )
 
         val pcoL = nowSnap.pcoLeftMm?.toDouble()
         val pcoR = nowSnap.pcoRightMm?.toDouble()
-        val pcoLeftWarn = isPcoOutOfRange(pcoL, thresholds.pcoLeftMaxMm, thresholds.pcoAlertEnabled)
-        val pcoRightWarn = isPcoOutOfRange(pcoR, thresholds.pcoRightMaxMm, thresholds.pcoAlertEnabled)
+        val pcoLeftWarn = isPcoOutOfRange(pcoL, thresholds.pcoLeftMaxMm, thresholds.pcoEnabled)
+        val pcoRightWarn = isPcoOutOfRange(pcoR, thresholds.pcoRightMaxMm, thresholds.pcoEnabled)
 
         val balRight = nowSnap.balanceRightPct?.coerceIn(0, 100)
         val balLeft = balRight?.let { 100 - it }
-        val balWarn = isBalanceOutOfRange(balRight, thresholds.balanceMaxImbalancePct, thresholds.balanceAlertEnabled)
+        val balWarn = isBalanceOutOfRange(balRight, thresholds.balanceMaxImbalancePct, thresholds.balanceEnabled)
         val cadNow = nowSnap.cadenceRpm
-        val cadWarn = isCadenceOutOfRange(cadNow, thresholds.cadenceMinRpm, thresholds.cadenceMaxRpm, thresholds.cadenceAlertEnabled)
+        val cadWarn = isCadenceOutOfRange(cadNow, thresholds.cadenceMinRpm, thresholds.cadenceMaxRpm, thresholds.cadenceEnabled)
 
         val totalW = area.width()
         val totalH = area.height()
@@ -1213,10 +1213,10 @@ object DynamicsPainter {
         c: Canvas, area: RectF, data: Snapshot, theme: Theme, textPx: Float,
         showAngles: Boolean = false, thresholds: WarningThresholds = WarningThresholds(),
     ) {
-        val ppLeftWarn = isArcOutOfStandardRange(data.ppLeft, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, thresholds.ppLeftTolerancePct, thresholds.phaseAlertEnabled)
-        val ppRightWarn = isArcOutOfStandardRange(data.ppRight, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, thresholds.ppRightTolerancePct, thresholds.phaseAlertEnabled)
-        val pppLeftWarn = isArcOutOfStandardRange(data.pppLeft, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppLeftTolerancePct, thresholds.phaseAlertEnabled)
-        val pppRightWarn = isArcOutOfStandardRange(data.pppRight, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppRightTolerancePct, thresholds.phaseAlertEnabled)
+        val ppLeftWarn = isArcOutOfStandardRange(data.ppLeft, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, thresholds.ppLeftTolerancePct, thresholds.arcsEnabled)
+        val ppRightWarn = isArcOutOfStandardRange(data.ppRight, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, thresholds.ppRightTolerancePct, thresholds.arcsEnabled)
+        val pppLeftWarn = isArcOutOfStandardRange(data.pppLeft, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppLeftTolerancePct, thresholds.arcsEnabled)
+        val pppRightWarn = isArcOutOfStandardRange(data.pppRight, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppRightTolerancePct, thresholds.arcsEnabled)
 
         val halfW = area.width() / 2f
         val availH = max(14f, area.height())

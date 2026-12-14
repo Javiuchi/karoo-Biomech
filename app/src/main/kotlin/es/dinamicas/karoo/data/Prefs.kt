@@ -3,6 +3,14 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
+enum class AlertToneProfile(val label: String) {
+    OFF("Silencio"),
+    TONE_A("Doble pitido"),
+    TONE_B("Ascendente"),
+    TONE_C("Aviso grave"),
+    TONE_D("Alerta guardia"),
+}
+
 enum class HeaderSpeedMode {
     SPEED_ONLY,
     AVG_SPEED_ONLY,
@@ -64,19 +72,28 @@ data class PhaseDisplayConfig(
 )
 
 data class WarningThresholds(
-    val pcoAlertEnabled: Boolean = true,
+    val pcoEnabled: Boolean = true,
     val pcoLeftMaxMm: Int = DEFAULT_PCO_MAX_MM,
     val pcoRightMaxMm: Int = DEFAULT_PCO_MAX_MM,
-    val phaseAlertEnabled: Boolean = true,
+    val beepPcoEnabled: Boolean = false,
+    val beepPcoTone: AlertToneProfile = AlertToneProfile.TONE_A,
+    val arcsEnabled: Boolean = true,
     val ppLeftTolerancePct: Int = 15,
     val ppRightTolerancePct: Int = 15,
     val pppLeftTolerancePct: Int = 15,
     val pppRightTolerancePct: Int = 15,
-    val balanceAlertEnabled: Boolean = true,
+    val beepArcPpEnabled: Boolean = false,
+    val beepArcPppEnabled: Boolean = false,
+    val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
+    val balanceEnabled: Boolean = true,
     val balanceMaxImbalancePct: Int = 6,
-    val cadenceAlertEnabled: Boolean = true,
+    val beepBalanceEnabled: Boolean = false,
+    val beepBalanceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val cadenceEnabled: Boolean = true,
     val cadenceMinRpm: Int = 70,
     val cadenceMaxRpm: Int = 110,
+    val beepCadenceEnabled: Boolean = false,
+    val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_D,
 ) {
     companion object {
         const val DEFAULT_PCO_MAX_MM = 6
@@ -91,6 +108,104 @@ class Prefs(private val context: Context) {
 
     private val sp: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun loadTone(key: String, default: AlertToneProfile): AlertToneProfile {
+        val raw = sp.getString(key, default.name) ?: default.name
+        return runCatching { AlertToneProfile.valueOf(raw) }.getOrDefault(default)
+    }
+
+    private fun saveTone(key: String, tone: AlertToneProfile) {
+        sp.edit().putString(key, tone.name).apply()
+    }
+
+    // --- Propiedades usadas directamente por WarningsActivity ---
+    var warnPcoEnabled: Boolean
+        get() = sp.getBoolean(KEY_WARN_PCO_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_WARN_PCO_ENABLED, value).apply()
+
+    var warnPcoLeftMaxMm: Int
+        get() = sp.getInt(KEY_PCO_LEFT_MAX_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)
+        set(value) = sp.edit().putInt(KEY_PCO_LEFT_MAX_MM, value).apply()
+
+    var warnPcoRightMaxMm: Int
+        get() = sp.getInt(KEY_PCO_RIGHT_MAX_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)
+        set(value) = sp.edit().putInt(KEY_PCO_RIGHT_MAX_MM, value).apply()
+
+    var beepPcoEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_PCO_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_BEEP_PCO_ENABLED, value).apply()
+
+    var beepPcoTone: AlertToneProfile
+        get() = loadTone(KEY_BEEP_PCO_TONE, AlertToneProfile.TONE_A)
+        set(value) = saveTone(KEY_BEEP_PCO_TONE, value)
+
+    var warnArcsEnabled: Boolean
+        get() = sp.getBoolean(KEY_WARN_ARCS_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_WARN_ARCS_ENABLED, value).apply()
+
+    var warnPpLeftTolerancePct: Int
+        get() = sp.getInt(KEY_PP_LEFT_TOL_PCT, 15)
+        set(value) = sp.edit().putInt(KEY_PP_LEFT_TOL_PCT, value).apply()
+
+    var warnPpRightTolerancePct: Int
+        get() = sp.getInt(KEY_PP_RIGHT_TOL_PCT, 15)
+        set(value) = sp.edit().putInt(KEY_PP_RIGHT_TOL_PCT, value).apply()
+
+    var warnPppLeftTolerancePct: Int
+        get() = sp.getInt(KEY_PPP_LEFT_TOL_PCT, 15)
+        set(value) = sp.edit().putInt(KEY_PPP_LEFT_TOL_PCT, value).apply()
+
+    var warnPppRightTolerancePct: Int
+        get() = sp.getInt(KEY_PPP_RIGHT_TOL_PCT, 15)
+        set(value) = sp.edit().putInt(KEY_PPP_RIGHT_TOL_PCT, value).apply()
+
+    var beepArcPpEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_ARC_PP_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_BEEP_ARC_PP_ENABLED, value).apply()
+
+    var beepArcPppEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_ARC_PPP_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_BEEP_ARC_PPP_ENABLED, value).apply()
+
+    var beepArcTone: AlertToneProfile
+        get() = loadTone(KEY_BEEP_ARC_TONE, AlertToneProfile.TONE_B)
+        set(value) = saveTone(KEY_BEEP_ARC_TONE, value)
+
+    var warnBalanceEnabled: Boolean
+        get() = sp.getBoolean(KEY_WARN_BALANCE_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_WARN_BALANCE_ENABLED, value).apply()
+
+    var warnBalanceMaxImbalancePct: Int
+        get() = sp.getInt(KEY_BALANCE_MAX_IMB_PCT, 6)
+        set(value) = sp.edit().putInt(KEY_BALANCE_MAX_IMB_PCT, value).apply()
+
+    var beepBalanceEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_BALANCE_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_BEEP_BALANCE_ENABLED, value).apply()
+
+    var beepBalanceTone: AlertToneProfile
+        get() = loadTone(KEY_BEEP_BALANCE_TONE, AlertToneProfile.TONE_C)
+        set(value) = saveTone(KEY_BEEP_BALANCE_TONE, value)
+
+    var warnCadenceEnabled: Boolean
+        get() = sp.getBoolean(KEY_WARN_CADENCE_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_WARN_CADENCE_ENABLED, value).apply()
+
+    var warnCadenceMinRpm: Int
+        get() = sp.getInt(KEY_CADENCE_MIN_RPM, 70)
+        set(value) = sp.edit().putInt(KEY_CADENCE_MIN_RPM, value).apply()
+
+    var warnCadenceMaxRpm: Int
+        get() = sp.getInt(KEY_CADENCE_MAX_RPM, 110)
+        set(value) = sp.edit().putInt(KEY_CADENCE_MAX_RPM, value).apply()
+
+    var beepCadenceEnabled: Boolean
+        get() = sp.getBoolean(KEY_BEEP_CADENCE_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_BEEP_CADENCE_ENABLED, value).apply()
+
+    var beepCadenceTone: AlertToneProfile
+        get() = loadTone(KEY_BEEP_CADENCE_TONE, AlertToneProfile.TONE_D)
+        set(value) = saveTone(KEY_BEEP_CADENCE_TONE, value)
 
     fun phaseDisplayConfig(): PhaseDisplayConfig {
         val headerMode = runCatching {
@@ -177,37 +292,53 @@ class Prefs(private val context: Context) {
     }
 
     fun warningThresholds(): WarningThresholds = WarningThresholds(
-        pcoAlertEnabled = sp.getBoolean(KEY_ALERT_PCO_ENABLED, true),
-        pcoLeftMaxMm = sp.getInt(KEY_PCO_LEFT_MAX_MM, WarningThresholds.DEFAULT_PCO_MAX_MM),
-        pcoRightMaxMm = sp.getInt(KEY_PCO_RIGHT_MAX_MM, WarningThresholds.DEFAULT_PCO_MAX_MM),
-        phaseAlertEnabled = sp.getBoolean(KEY_ALERT_PHASE_ENABLED, true),
-        ppLeftTolerancePct = sp.getInt(KEY_PP_LEFT_TOL_PCT, 15),
-        ppRightTolerancePct = sp.getInt(KEY_PP_RIGHT_TOL_PCT, 15),
-        pppLeftTolerancePct = sp.getInt(KEY_PPP_LEFT_TOL_PCT, 15),
-        pppRightTolerancePct = sp.getInt(KEY_PPP_RIGHT_TOL_PCT, 15),
-        balanceAlertEnabled = sp.getBoolean(KEY_ALERT_BALANCE_ENABLED, true),
-        balanceMaxImbalancePct = sp.getInt(KEY_BALANCE_MAX_IMB_PCT, 6),
-        cadenceAlertEnabled = sp.getBoolean(KEY_ALERT_CADENCE_ENABLED, true),
-        cadenceMinRpm = sp.getInt(KEY_CADENCE_MIN_RPM, 70),
-        cadenceMaxRpm = sp.getInt(KEY_CADENCE_MAX_RPM, 110),
+        pcoEnabled = warnPcoEnabled,
+        pcoLeftMaxMm = warnPcoLeftMaxMm,
+        pcoRightMaxMm = warnPcoRightMaxMm,
+        beepPcoEnabled = beepPcoEnabled,
+        beepPcoTone = beepPcoTone,
+        arcsEnabled = warnArcsEnabled,
+        ppLeftTolerancePct = warnPpLeftTolerancePct,
+        ppRightTolerancePct = warnPpRightTolerancePct,
+        pppLeftTolerancePct = warnPppLeftTolerancePct,
+        pppRightTolerancePct = warnPppRightTolerancePct,
+        beepArcPpEnabled = beepArcPpEnabled,
+        beepArcPppEnabled = beepArcPppEnabled,
+        beepArcTone = beepArcTone,
+        balanceEnabled = warnBalanceEnabled,
+        balanceMaxImbalancePct = warnBalanceMaxImbalancePct,
+        beepBalanceEnabled = beepBalanceEnabled,
+        beepBalanceTone = beepBalanceTone,
+        cadenceEnabled = warnCadenceEnabled,
+        cadenceMinRpm = warnCadenceMinRpm,
+        cadenceMaxRpm = warnCadenceMaxRpm,
+        beepCadenceEnabled = beepCadenceEnabled,
+        beepCadenceTone = beepCadenceTone,
     )
 
-    fun saveWarningThresholds(thresholds: WarningThresholds) {
-        sp.edit()
-            .putBoolean(KEY_ALERT_PCO_ENABLED, thresholds.pcoAlertEnabled)
-            .putInt(KEY_PCO_LEFT_MAX_MM, thresholds.pcoLeftMaxMm)
-            .putInt(KEY_PCO_RIGHT_MAX_MM, thresholds.pcoRightMaxMm)
-            .putBoolean(KEY_ALERT_PHASE_ENABLED, thresholds.phaseAlertEnabled)
-            .putInt(KEY_PP_LEFT_TOL_PCT, thresholds.ppLeftTolerancePct)
-            .putInt(KEY_PP_RIGHT_TOL_PCT, thresholds.ppRightTolerancePct)
-            .putInt(KEY_PPP_LEFT_TOL_PCT, thresholds.pppLeftTolerancePct)
-            .putInt(KEY_PPP_RIGHT_TOL_PCT, thresholds.pppRightTolerancePct)
-            .putBoolean(KEY_ALERT_BALANCE_ENABLED, thresholds.balanceAlertEnabled)
-            .putInt(KEY_BALANCE_MAX_IMB_PCT, thresholds.balanceMaxImbalancePct)
-            .putBoolean(KEY_ALERT_CADENCE_ENABLED, thresholds.cadenceAlertEnabled)
-            .putInt(KEY_CADENCE_MIN_RPM, thresholds.cadenceMinRpm)
-            .putInt(KEY_CADENCE_MAX_RPM, thresholds.cadenceMaxRpm)
-            .apply()
+    fun saveWarningThresholds(t: WarningThresholds) {
+        warnPcoEnabled = t.pcoEnabled
+        warnPcoLeftMaxMm = t.pcoLeftMaxMm
+        warnPcoRightMaxMm = t.pcoRightMaxMm
+        beepPcoEnabled = t.beepPcoEnabled
+        beepPcoTone = t.beepPcoTone
+        warnArcsEnabled = t.arcsEnabled
+        warnPpLeftTolerancePct = t.ppLeftTolerancePct
+        warnPpRightTolerancePct = t.ppRightTolerancePct
+        warnPppLeftTolerancePct = t.pppLeftTolerancePct
+        warnPppRightTolerancePct = t.pppRightTolerancePct
+        beepArcPpEnabled = t.beepArcPpEnabled
+        beepArcPppEnabled = t.beepArcPppEnabled
+        beepArcTone = t.beepArcTone
+        warnBalanceEnabled = t.balanceEnabled
+        warnBalanceMaxImbalancePct = t.balanceMaxImbalancePct
+        beepBalanceEnabled = t.beepBalanceEnabled
+        beepBalanceTone = t.beepBalanceTone
+        warnCadenceEnabled = t.cadenceEnabled
+        warnCadenceMinRpm = t.cadenceMinRpm
+        warnCadenceMaxRpm = t.cadenceMaxRpm
+        beepCadenceEnabled = t.beepCadenceEnabled
+        beepCadenceTone = t.beepCadenceTone
     }
 
     fun getManualPageIndex(): Int = sp.getInt(KEY_MANUAL_PAGE_INDEX, 0).coerceAtLeast(0)
@@ -257,19 +388,31 @@ class Prefs(private val context: Context) {
         private const val KEY_PAGE_AUTO_LOOP_SEC = "page_auto_loop_sec"
         private const val KEY_MANUAL_PAGE_INDEX = "manual_page_index"
 
-        private const val KEY_ALERT_PCO_ENABLED = "alert_pco_enabled"
+        private const val KEY_WARN_PCO_ENABLED = "warn_pco_enabled"
         private const val KEY_PCO_LEFT_MAX_MM = "pco_left_max_mm"
         private const val KEY_PCO_RIGHT_MAX_MM = "pco_right_max_mm"
-        private const val KEY_ALERT_PHASE_ENABLED = "alert_phase_enabled"
+        private const val KEY_BEEP_PCO_ENABLED = "beep_pco_enabled"
+        private const val KEY_BEEP_PCO_TONE = "beep_pco_tone"
+
+        private const val KEY_WARN_ARCS_ENABLED = "warn_arcs_enabled"
         private const val KEY_PP_LEFT_TOL_PCT = "pp_left_tol_pct"
         private const val KEY_PP_RIGHT_TOL_PCT = "pp_right_tol_pct"
         private const val KEY_PPP_LEFT_TOL_PCT = "ppp_left_tol_pct"
         private const val KEY_PPP_RIGHT_TOL_PCT = "ppp_right_tol_pct"
-        private const val KEY_ALERT_BALANCE_ENABLED = "alert_balance_enabled"
+        private const val KEY_BEEP_ARC_PP_ENABLED = "beep_arc_pp_enabled"
+        private const val KEY_BEEP_ARC_PPP_ENABLED = "beep_arc_ppp_enabled"
+        private const val KEY_BEEP_ARC_TONE = "beep_arc_tone"
+
+        private const val KEY_WARN_BALANCE_ENABLED = "warn_balance_enabled"
         private const val KEY_BALANCE_MAX_IMB_PCT = "balance_max_imb_pct"
-        private const val KEY_ALERT_CADENCE_ENABLED = "alert_cadence_enabled"
+        private const val KEY_BEEP_BALANCE_ENABLED = "beep_balance_enabled"
+        private const val KEY_BEEP_BALANCE_TONE = "beep_balance_tone"
+
+        private const val KEY_WARN_CADENCE_ENABLED = "warn_cadence_enabled"
         private const val KEY_CADENCE_MIN_RPM = "cadence_min_rpm"
         private const val KEY_CADENCE_MAX_RPM = "cadence_max_rpm"
+        private const val KEY_BEEP_CADENCE_ENABLED = "beep_cadence_enabled"
+        private const val KEY_BEEP_CADENCE_TONE = "beep_cadence_tone"
 
         fun getManualPageIndex(context: Context): Int = Prefs(context).getManualPageIndex()
 
