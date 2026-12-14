@@ -34,6 +34,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
 
@@ -74,11 +76,36 @@ class GraphicDynamicsType(
     private val kind: FieldKind,
 ) : DataTypeImpl(extension, typeId) {
 
+    private fun stateSignature(state: LiveState, pageIdx: Int, night: Boolean): String {
+        val n = state.now
+        val r = state.ride
+        return buildString {
+            append(night).append('|')
+            append(pageIdx).append('|')
+            append(state.status).append('|')
+            append(n.powerW).append('|')
+            append(n.cadenceRpm).append('|')
+            append(n.balanceRightPct).append('|')
+            append(n.position).append('|')
+            append(n.pcoLeftMm).append('|')
+            append(n.pcoRightMm).append('|')
+            append(n.ppLeft?.start?.roundToInt()).append(':').append(n.ppLeft?.end?.roundToInt()).append('|')
+            append(n.ppRight?.start?.roundToInt()).append(':').append(n.ppRight?.end?.roundToInt()).append('|')
+            append(n.pppLeft?.start?.roundToInt()).append(':').append(n.pppLeft?.end?.roundToInt()).append('|')
+            append(n.pppRight?.start?.roundToInt()).append(':').append(n.pppRight?.end?.roundToInt()).append('|')
+            append(r?.seatedS).append(':').append(r?.standingS).append(':').append(r?.standCount).append('|')
+            append(r?.ppLeft?.arc?.roundToInt()).append(':').append(r?.ppRight?.arc?.roundToInt()).append('|')
+            append(r?.pppLeft?.arc?.roundToInt()).append(':').append(r?.pppRight?.arc?.roundToInt()).append('|')
+            append(r?.pcoLeft?.roundToInt()).append(':').append(r?.pcoRight?.roundToInt())
+        }
+    }
+
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
+        var lastRenderedSig: String? = null
 
         val tapIntent = Intent(ACTION_CYCLE_ROTARY_PAGE).setPackage(context.packageName)
         val pendingIntent = PendingIntent.getBroadcast(
@@ -88,13 +115,19 @@ class GraphicDynamicsType(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        fun render(state: LiveState) {
+        fun render(state: LiveState, force: Boolean = false) {
             latestState = state
             val density = context.resources.displayMetrics.scaledDensity
             val textPx = config.textSize * density
             val (w, h) = config.viewSize
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             val prefs = Prefs(context)
+            val cfg = prefs.phaseDisplayConfig()
+            val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, System.currentTimeMillis())
+            val sig = stateSignature(state, pageIdx, night)
+
+            if (!force && sig == lastRenderedSig) return
+
             runCatching {
                 val bmp = DynamicsPainter.renderField(
                     kind = kind,
@@ -103,39 +136,53 @@ class GraphicDynamicsType(
                     heightPx = h,
                     textPx = textPx,
                     night = night,
-                    phaseConfig = prefs.phaseDisplayConfig(),
+                    phaseConfig = cfg,
                     thresholds = prefs.warningThresholds(),
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
                 rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
                 emitter.updateView(rv)
+                lastRenderedSig = sig
             }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
         }
 
         if (config.preview) {
             scope.launch {
-                render(PREVIEW)
+                render(PREVIEW, force = true)
                 while (true) {
                     delay(1000L)
-                    render(PREVIEW)
+                    render(PREVIEW, force = false)
                 }
             }
         } else {
             AntController.acquire(context, holder)
             scope.launch {
-                AntController.live.collect { render(it) }
+                AntController.live.collect { render(it, force = false) }
             }
             scope.launch {
-                var lastPageIdx = Prefs(context).getManualPageIndex()
+                var lastLoopBucket = -1L
                 while (true) {
                     delay(500L)
                     val prefsNow = Prefs(context)
                     val cfg = prefsNow.phaseDisplayConfig()
-                    val curIdx = prefsNow.getManualPageIndex()
-                    if (curIdx != lastPageIdx || cfg.pageRotationMode == PageRotationMode.AUTO_LOOP || cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
-                        lastPageIdx = curIdx
-                        render(latestState)
+                    val nowMs = System.currentTimeMillis()
+                    val autoPageBucket = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
+                        nowMs / (max(2, cfg.pageAutoLoopSeconds) * 1000L)
+                    } else {
+                        -1L
+                    }
+                    val speedBucket = if (cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
+                        nowMs / (max(2, cfg.headerSpeedCycleSeconds) * 1000L)
+                    } else {
+                        -1L
+                    }
+                    val combinedBucket = autoPageBucket * 100_003L + speedBucket
+                    if (combinedBucket != lastLoopBucket) {
+                        lastLoopBucket = combinedBucket
+                        render(latestState, force = true)
+                    } else {
+                        render(latestState, force = false)
                     }
                 }
             }

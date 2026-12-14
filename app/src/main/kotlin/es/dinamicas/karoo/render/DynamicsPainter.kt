@@ -356,21 +356,21 @@ object DynamicsPainter {
         innerFillColor: Int? = null, innerTextColor: Int? = null, innerCustomText: String? = null,
         secondaryInnerText: String? = null, secondaryInnerColor: Int? = null,
     ) {
-        val safeR = max(16f, r)
-        val outerRingW = max(5.0f, min(safeR * 0.14f, 12.0f))
-        val ringGap = max(2.8f, safeR * 0.045f)
-        val innerRingR = max(8f, safeR - outerRingW - ringGap)
-        val innerRingW = max(4.2f, min(safeR * 0.12f, 9.5f))
-        val centerGap = max(3.0f, safeR * 0.055f)
-        val innerFillR = max(7f, innerRingR - innerRingW * 0.5f - centerGap)
+        val safeR = max(18f, r)
+        val outerRingW = max(5.5f, min(safeR * 0.14f, 12.5f))
+        val ringGap = max(3.0f, safeR * 0.045f)
+        val innerRingR = max(9f, safeR - outerRingW - ringGap)
+        val innerRingW = max(4.5f, min(safeR * 0.12f, 10.0f))
+        val centerGap = max(3.2f, safeR * 0.055f)
+        val innerFillR = max(8f, innerRingR - innerRingW * 0.5f - centerGap)
 
         val anyWarning = ppWarning || pppWarning
         val fillBg = innerFillColor ?: if (anyWarning) theme.warningTint else theme.surfaceDeep
-        c.drawCircle(cx, cy, innerFillR, fillPaint(fillBg, alpha = 242))
+        c.drawCircle(cx, cy, innerFillR, fillPaint(fillBg, alpha = 245))
 
         val outerTrackR = safeR - outerRingW * 0.5f
-        c.drawCircle(cx, cy, outerTrackR, strokePaint(theme.grid, outerRingW * 0.55f, alpha = 90))
-        c.drawCircle(cx, cy, innerRingR, strokePaint(theme.grid, innerRingW * 0.55f, alpha = 80))
+        c.drawCircle(cx, cy, outerTrackR, strokePaint(theme.grid, outerRingW * 0.55f, alpha = 85))
+        c.drawCircle(cx, cy, innerRingR, strokePaint(theme.grid, innerRingW * 0.55f, alpha = 75))
 
         val ppColor = if (ppWarning) theme.warning else theme.phase
         if (pp != null) {
@@ -379,8 +379,8 @@ object DynamicsPainter {
             c.drawArc(reuseArcRectF, startDeg, sweepDeg, false, strokePaint(ppColor, outerRingW, alpha = 255))
 
             if (showAngles) {
-                val degSz = max(12.0f, min(16.0f, safeR * 0.22f))
-                val labelR = outerTrackR + outerRingW * 0.65f + degSz * 0.60f
+                val degSz = max(13.0f, min(17.5f, safeR * 0.23f))
+                val labelR = outerTrackR + outerRingW * 0.65f + degSz * 0.62f
                 drawAngleEndpointLabel(c, cx, cy, labelR, pp.start, "${pp.start.roundToInt()}°", ppColor, degSz)
                 drawAngleEndpointLabel(c, cx, cy, labelR, pp.end, "${pp.end.roundToInt()}°", ppColor, degSz)
             }
@@ -393,7 +393,7 @@ object DynamicsPainter {
             c.drawArc(reuseArcRectF, startDeg, sweepDeg, false, strokePaint(pppColor, innerRingW, alpha = 255))
 
             if (showAngles) {
-                val pppDegSz = max(11.0f, min(14.5f, safeR * 0.20f))
+                val pppDegSz = max(12.0f, min(15.5f, safeR * 0.21f))
                 drawAngleEndpointLabel(c, cx, cy, innerRingR, ppp.start, "${ppp.start.roundToInt()}°", pppColor, pppDegSz)
                 drawAngleEndpointLabel(c, cx, cy, innerRingR, ppp.end, "${ppp.end.roundToInt()}°", pppColor, pppDegSz)
             }
@@ -401,13 +401,13 @@ object DynamicsPainter {
 
         val mainText = innerCustomText ?: label
         if (mainText.isNotEmpty()) {
-            val maxW = min(maxTextWidth, innerFillR * 1.84f)
+            val maxW = min(maxTextWidth, innerFillR * 1.72f)
             val hasSub = !secondaryInnerText.isNullOrEmpty()
             val textColor = innerTextColor ?: if (anyWarning) theme.warning else theme.text
 
             val mainSize = fitTextSize(
-                desiredPx = if (hasSub) min(innerFillR * 0.72f, textPx * 1.35f) else min(innerFillR * 0.96f, textPx * 1.55f),
-                minPx = max(16f, innerFillR * 0.50f),
+                desiredPx = if (hasSub) min(innerFillR * 0.72f, textPx * 1.40f) else min(innerFillR * 0.96f, textPx * 1.65f),
+                minPx = max(17f, innerFillR * 0.52f),
                 text = mainText, maxWidth = maxW, bold = true, condensed = true,
             )
             val mainPaint = textPaint(textColor, mainSize, bold = true, condensed = true)
@@ -415,8 +415,8 @@ object DynamicsPainter {
             if (hasSub) {
                 val subTxt = secondaryInnerText
                 val subSize = fitTextSize(
-                    desiredPx = mainSize * 0.62f,
-                    minPx = max(12f, innerFillR * 0.36f),
+                    desiredPx = mainSize * 0.64f,
+                    minPx = max(13f, innerFillR * 0.38f),
                     text = subTxt, maxWidth = maxW, bold = true, condensed = true,
                 )
                 val subColor = secondaryInnerColor ?: if (anyWarning) theme.warning else theme.phase
@@ -456,7 +456,7 @@ object DynamicsPainter {
         val totalH = area.height()
         if (totalW <= 24f || totalH <= 24f) return
 
-        val bottomGuard = max(10f, min(22f, totalH * 0.04f))
+        val bottomGuard = max(10f, min(20f, totalH * 0.04f))
         val usableH = max(50f, totalH - bottomGuard)
         val padX = max(6f, totalW * 0.02f)
 
@@ -471,8 +471,8 @@ object DynamicsPainter {
         if (config.showCranks && dialsH >= 42f) {
             val halfW = totalW * 0.5f
             val cy = area.top + dialsH * 0.5f
-            val radiusFactor = if (showEmbeddedRotary) 0.36f else 0.39f
-            val heightFactor = if (showEmbeddedRotary) 0.38f else 0.41f
+            val radiusFactor = if (showEmbeddedRotary) 0.35f else 0.37f
+            val heightFactor = if (showEmbeddedRotary) 0.37f else 0.39f
             val r = max(20f, min(halfW * radiusFactor, dialsH * heightFactor))
 
             val nowPowerW = nowSnap.powerW?.takeIf { it > 0 }?.toDouble()
@@ -612,69 +612,86 @@ object DynamicsPainter {
 
         drawCardSurface(
             c = c, left = left, top = top, right = right, bottom = bottom, radiusPx = radius,
-            fillColor = if (cardAnyWarn) theme.warningTint else theme.surface,
+            fillColor = theme.surface,
             borderColor = if (cardAnyWarn) theme.warning else accent,
             borderWidthPx = 1.8f, fillAlpha = 250, borderAlpha = 235,
-            secondColor = if (cardAnyWarn) theme.warningTint else theme.surfaceDeep,
+            secondColor = theme.surfaceDeep,
         )
 
         val footerH = max(16f, min(22f, h * 0.15f))
         val bodyBottom = bottom - footerH - 2f
         val bodyTop = top + 5f
-        val colW = (w - 16f) * 0.5f
-        val leftCx = left + 8f + colW * 0.5f
-        val rightCx = left + 8f + colW + colW * 0.5f
+        val gapCols = max(8f, w * 0.025f)
+        val colW = (w - 16f - gapCols) * 0.5f
+        val leftCardLeft = left + 8f
+        val leftCardRight = leftCardLeft + colW
+        val rightCardLeft = leftCardRight + gapCols
+        val rightCardRight = rightCardLeft + colW
+        val leftCx = (leftCardLeft + leftCardRight) * 0.5f
+        val rightCx = (rightCardLeft + rightCardRight) * 0.5f
 
         c.save()
         c.clipRect(left + 2f, top + 2f, right - 2f, bodyBottom)
 
         when (page) {
             PhasePageKind.FP -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "FASE DE POTENCIA (FP)", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "FASE DE POTENCIA (FP)", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
-                c.drawText("FASE DE POTENCIA (FP)", (left + right) * 0.5f, titleY, textPaint(if (cardAnyWarn) theme.warning else theme.phase, titleSz, bold = true, condensed = true))
+                c.drawText("FASE DE POTENCIA (FP)", (left + right) * 0.5f, titleY, textPaint(theme.phase, titleSz, bold = true, condensed = true))
 
                 val lMain = if (config.showNowPpRange) anglesText(nowSnap.ppLeft) else deg(nowSnap.ppLeft?.arc)
                 val rMain = if (config.showNowPpRange) anglesText(nowSnap.ppRight) else deg(nowSnap.ppRight?.arc)
                 val lSub = if (config.showAvgPp) "MED: ${deg(ride?.ppLeft?.arc)}" else ""
                 val rSub = if (config.showAvgPp) "MED: ${deg(ride?.ppRight?.arc)}" else ""
 
-                drawDualColumnValues(c, leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f, "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub, ppLeftWarn, ppRightWarn, theme.avgPhase, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
+                    leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f,
+                    "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub,
+                    ppLeftWarn, ppRightWarn, theme.avgPhase, theme,
+                )
             }
 
             PhasePageKind.PPP -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "PICO DE POTENCIA (PPP)", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "PICO DE POTENCIA (PPP)", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
-                c.drawText("PICO DE POTENCIA (PPP)", (left + right) * 0.5f, titleY, textPaint(if (cardAnyWarn) theme.warning else theme.peak, titleSz, bold = true, condensed = true))
+                c.drawText("PICO DE POTENCIA (PPP)", (left + right) * 0.5f, titleY, textPaint(theme.peak, titleSz, bold = true, condensed = true))
 
                 val lMain = if (config.showNowPppRange) anglesText(nowSnap.pppLeft) else deg(nowSnap.pppLeft?.arc)
                 val rMain = if (config.showNowPppRange) anglesText(nowSnap.pppRight) else deg(nowSnap.pppRight?.arc)
                 val lSub = if (config.showAvgPpp) "MED: ${deg(ride?.pppLeft?.arc)}" else ""
                 val rSub = if (config.showAvgPpp) "MED: ${deg(ride?.pppRight?.arc)}" else ""
 
-                drawDualColumnValues(c, leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f, "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub, pppLeftWarn, pppRightWarn, theme.avgPeak, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
+                    leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f,
+                    "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub,
+                    pppLeftWarn, pppRightWarn, theme.avgPeak, theme,
+                )
             }
 
             PhasePageKind.PCO -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "PUNTO CENTRO PEDALEO (PCO)", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "PUNTO CENTRO PEDALEO (PCO)", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
-                c.drawText("PUNTO CENTRO PEDALEO (PCO)", (left + right) * 0.5f, titleY, textPaint(if (cardAnyWarn) theme.warning else theme.pcoNeg, titleSz, bold = true, condensed = true))
+                c.drawText("PUNTO CENTRO PEDALEO (PCO)", (left + right) * 0.5f, titleY, textPaint(theme.pcoNeg, titleSz, bold = true, condensed = true))
 
                 val lMain = mmText(nowSnap.pcoLeftMm?.toDouble())
                 val rMain = mmText(nowSnap.pcoRightMm?.toDouble())
                 val lSub = ride?.pcoLeft?.let { "MED: ${mmText(it)}" } ?: "MED: —"
                 val rSub = ride?.pcoRight?.let { "MED: ${mmText(it)}" } ?: "MED: —"
 
-                if (pcoLeftWarn) c.drawRect(RectF(left + 2f, titleY + 3f, (left + right) * 0.5f, bodyBottom), fillPaint(theme.warning, alpha = 85))
-                if (pcoRightWarn) c.drawRect(RectF((left + right) * 0.5f, titleY + 3f, right - 2f, bodyBottom), fillPaint(theme.warning, alpha = 85))
-
-                drawDualColumnValues(c, leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f, "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub, pcoLeftWarn, pcoRightWarn, theme.quiet, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
+                    leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f,
+                    "IZQUIERDA", "DERECHA", lMain, rMain, lSub, rSub,
+                    pcoLeftWarn, pcoRightWarn, theme.quiet, theme,
+                )
             }
 
             PhasePageKind.BALANCE -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "BALANCE IZQ / DER", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "BALANCE IZQ / DER", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
-                c.drawText("BALANCE IZQ / DER", (left + right) * 0.5f, titleY, textPaint(if (cardAnyWarn) theme.warning else theme.phase, titleSz, bold = true, condensed = true))
+                c.drawText("BALANCE IZQ / DER", (left + right) * 0.5f, titleY, textPaint(theme.phase, titleSz, bold = true, condensed = true))
 
                 val lMain = balLeft?.let { "$it%" } ?: "—"
                 val rMain = balRight?.let { "$it%" } ?: "—"
@@ -687,24 +704,29 @@ object DynamicsPainter {
                     }
                 } else "DIF: —"
 
-                drawDualColumnValues(c, leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f, "IZQUIERDA", "DERECHA", lMain, rMain, diffSub, "", balWarn, balWarn, theme.quiet, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
+                    leftCx, rightCx, colW, titleY + 4f, bodyBottom - 2f,
+                    "IZQUIERDA", "DERECHA", lMain, rMain, diffSub, "",
+                    balWarn, balWarn, theme.quiet, theme,
+                )
             }
 
             PhasePageKind.AVG_POWER -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "POTENCIA MEDIA", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "POTENCIA MEDIA", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
                 c.drawText("POTENCIA MEDIA", (left + right) * 0.5f, titleY, textPaint(theme.avgPhase, titleSz, bold = true, condensed = true))
                 val mainVal = "— W"
-                val mainSz = fitTextSize(min((bodyBottom - titleY) * 0.62f, 48f), 22f, mainVal, w * 0.85f, bold = true, condensed = true)
+                val mainSz = fitTextSize(min((bodyBottom - titleY) * 0.62f, 50f), 24f, mainVal, w * 0.85f, bold = true, condensed = true)
                 c.drawText(mainVal, (left + right) * 0.5f, (titleY + bodyBottom) * 0.5f + mainSz * 0.35f, textPaint(theme.text, mainSz, bold = true, condensed = true))
             }
 
             PhasePageKind.NORMALIZED_POWER -> {
-                val titleSz = fitTextSize(min(h * 0.14f, 18f), 12.5f, "POTENCIA NORMALIZADA", w * 0.92f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.14f, 18f), 13f, "POTENCIA NORMALIZADA", w * 0.92f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.90f
                 c.drawText("POTENCIA NORMALIZADA", (left + right) * 0.5f, titleY, textPaint(theme.avgPeak, titleSz, bold = true, condensed = true))
                 val mainVal = "— W"
-                val mainSz = fitTextSize(min((bodyBottom - titleY) * 0.62f, 48f), 22f, mainVal, w * 0.85f, bold = true, condensed = true)
+                val mainSz = fitTextSize(min((bodyBottom - titleY) * 0.62f, 50f), 24f, mainVal, w * 0.85f, bold = true, condensed = true)
                 c.drawText(mainVal, (left + right) * 0.5f, (titleY + bodyBottom) * 0.5f + mainSz * 0.35f, textPaint(theme.text, mainSz, bold = true, condensed = true))
             }
 
@@ -720,31 +742,78 @@ object DynamicsPainter {
 
         val modeLabel = if (useAutoLoop) "AUTO-LOOP" else "TOQUE"
         val footerStr = "PAG ${pageIdx + 1}/$totalPages · $modeLabel"
-        val footerSz = fitTextSize(min(footerH * 0.78f, 14f), 10.5f, footerStr, w * 0.9f, bold = true, condensed = true)
+        val footerSz = fitTextSize(min(footerH * 0.80f, 14.5f), 11f, footerStr, w * 0.9f, bold = true, condensed = true)
         c.drawText(footerStr, (left + right) * 0.5f, bottom - 3f, textPaint(theme.quiet, footerSz, bold = true, condensed = true))
     }
 
     private fun drawDualColumnValues(
-        c: Canvas, leftCx: Float, rightCx: Float, colW: Float, topY: Float, bottomY: Float,
-        leftLabel: String, rightLabel: String, leftMain: String, rightMain: String,
-        leftSub: String, rightSub: String, leftWarn: Boolean, rightWarn: Boolean,
-        subColor: Int, theme: Theme,
+        c: Canvas,
+        leftCardLeft: Float,
+        leftCardRight: Float,
+        rightCardLeft: Float,
+        rightCardRight: Float,
+        leftCx: Float,
+        rightCx: Float,
+        colW: Float,
+        topY: Float,
+        bottomY: Float,
+        leftLabel: String,
+        rightLabel: String,
+        leftMain: String,
+        rightMain: String,
+        leftSub: String,
+        rightSub: String,
+        leftWarn: Boolean,
+        rightWarn: Boolean,
+        subColor: Int,
+        theme: Theme,
     ) {
         val availH = max(24f, bottomY - topY)
-        val maxW = max(24f, colW * 0.95f)
+        val maxW = max(24f, colW * 0.92f)
         val hasSub = leftSub.isNotEmpty() || rightSub.isNotEmpty()
+        val cardR = min(10f, max(6f, availH * 0.12f))
 
-        val lblSz = fitTextSize(min(availH * 0.20f, 15f), 11f, maxOf(leftLabel, rightLabel), maxW, bold = true, condensed = true)
-        val subSz = if (hasSub) fitTextSize(min(availH * 0.22f, 16f), 11f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
-        val mainSz = fitTextSize(
-            desiredPx = if (hasSub) min(availH * 0.54f, 44f) else min(availH * 0.62f, 50f),
-            minPx = 19f, text = maxOf(leftMain, rightMain), maxWidth = maxW, bold = true, condensed = true,
+        drawCardSurface(
+            c = c,
+            left = leftCardLeft,
+            top = topY,
+            right = leftCardRight,
+            bottom = bottomY,
+            radiusPx = cardR,
+            fillColor = if (leftWarn) theme.warningTint else theme.surfaceDeep,
+            borderColor = if (leftWarn) theme.warning else theme.grid,
+            borderWidthPx = if (leftWarn) 2.0f else 1.2f,
+            fillAlpha = 245,
+            borderAlpha = if (leftWarn) 250 else 140,
         )
 
-        val lblY = topY + lblSz * 0.90f
-        val subY = if (hasSub) bottomY - 2f else bottomY
+        drawCardSurface(
+            c = c,
+            left = rightCardLeft,
+            top = topY,
+            right = rightCardRight,
+            bottom = bottomY,
+            radiusPx = cardR,
+            fillColor = if (rightWarn) theme.warningTint else theme.surfaceDeep,
+            borderColor = if (rightWarn) theme.warning else theme.grid,
+            borderWidthPx = if (rightWarn) 2.0f else 1.2f,
+            fillAlpha = 245,
+            borderAlpha = if (rightWarn) 250 else 140,
+        )
+
+        val lblSz = fitTextSize(min(availH * 0.20f, 15.5f), 11.5f, maxOf(leftLabel, rightLabel), maxW, bold = true, condensed = true)
+        val subSz = if (hasSub) fitTextSize(min(availH * 0.22f, 16.5f), 11.5f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
+        val mainSz = fitTextSize(
+            desiredPx = if (hasSub) min(availH * 0.52f, 44f) else min(availH * 0.60f, 50f),
+            minPx = 20f, text = maxOf(leftMain, rightMain), maxWidth = maxW, bold = true, condensed = true,
+        )
+
+        val innerTop = topY + 3f
+        val innerBot = bottomY - 3f
+        val lblY = innerTop + lblSz * 0.90f
+        val subY = if (hasSub) innerBot - 2f else innerBot
         val mainY = if (hasSub) (lblY + lblSz * 0.20f + (subY - subSz * 0.95f)) * 0.5f + mainSz * 0.35f
-        else (lblY + lblSz * 0.20f + bottomY) * 0.5f + mainSz * 0.35f
+        else (lblY + lblSz * 0.20f + innerBot) * 0.5f + mainSz * 0.35f
 
         c.drawText(leftLabel, leftCx, lblY, textPaint(if (leftWarn) theme.warning else theme.quiet, lblSz, bold = true, condensed = true))
         c.drawText(rightLabel, rightCx, lblY, textPaint(if (rightWarn) theme.warning else theme.quiet, lblSz, bold = true, condensed = true))
@@ -1071,7 +1140,7 @@ object DynamicsPainter {
         c: Canvas, titleText: String, shortTitle: String, showSpeedPill: Boolean,
         speedDisplay: HeaderSpeedDisplay?, w: Float, theme: Theme, textPx: Float,
     ): Float {
-        val baseTitleSize = max(13f, min(textPx * 0.64f, w * 0.078f))
+        val baseTitleSize = max(13.5f, min(textPx * 0.65f, w * 0.078f))
         val pillAccent = if (speedDisplay?.isAvg == true) theme.avgPhase else theme.phase
 
         var pillRightX = w * 0.97f
@@ -1126,7 +1195,7 @@ object DynamicsPainter {
 
         val fullPaint = textPaint(theme.text, baseTitleSize, bold = true, condensed = true, align = Paint.Align.LEFT)
         val chosen = if (fullPaint.measureText(titleText) <= titleMaxW) titleText else shortTitle
-        val fittedSize = fitTextSize(baseTitleSize, 11f, chosen, titleMaxW, bold = true, condensed = true)
+        val fittedSize = fitTextSize(baseTitleSize, 11.5f, chosen, titleMaxW, bold = true, condensed = true)
         val tp = textPaint(theme.text, fittedSize, bold = true, condensed = true, align = Paint.Align.LEFT)
 
         val headerBottomY = if (showSpeedPill && speedDisplay != null) {
@@ -1220,7 +1289,7 @@ object DynamicsPainter {
 
         val halfW = area.width() / 2f
         val availH = max(14f, area.height())
-        val r = max(14f, min(halfW * 0.38f, availH * 0.42f))
+        val r = max(16f, min(halfW * 0.37f, availH * 0.40f))
         val cy = max(area.top + r + 3f, area.top + availH * 0.50f)
 
         drawSingleCrankSlot(c, area.left, area.top, halfW, area.height(), area.left + halfW * 0.5f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx, showAngles, ppWarning = ppLeftWarn, pppWarning = pppLeftWarn)
