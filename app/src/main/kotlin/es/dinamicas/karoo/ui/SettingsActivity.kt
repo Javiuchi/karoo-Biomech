@@ -121,6 +121,22 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun activeBlockBg(accent: Int): Int {
+        val night = isNight()
+        if (!night) {
+            return when (accent) {
+                Color.rgb(0, 230, 118) -> Color.rgb(214, 248, 228)
+                Color.rgb(255, 145, 0) -> Color.rgb(255, 236, 210)
+                else -> Color.rgb(212, 244, 255)
+            }
+        }
+        return when (accent) {
+            Color.rgb(0, 230, 118) -> Color.rgb(12, 48, 32)
+            Color.rgb(255, 145, 0) -> Color.rgb(56, 32, 8)
+            else -> Color.rgb(10, 40, 58)
+        }
+    }
+
     private fun rebuildUi(savedScrollY: Int) {
         val root = vertical()
         val cyan = Color.rgb(0, 229, 255)
@@ -144,6 +160,7 @@ class SettingsActivity : Activity() {
             title = "Enlace e ID del medidor",
             summary = linkSummary,
             accent = cyan,
+            hasActiveOption = prefs.deviceNumber > 0 || prefs.deviceAutoLearned,
         ) { box ->
             val isAuto = prefs.deviceNumber == 0
             box.addFull(
@@ -195,6 +212,7 @@ class SettingsActivity : Activity() {
             title = "Comprobación en vivo (prueba)",
             summary = testSummary,
             accent = green,
+            hasActiveOption = scanActive,
         ) { box ->
             box.addFull(
                 bodyText(
@@ -253,15 +271,25 @@ class SettingsActivity : Activity() {
         title: String,
         summary: String,
         accent: Int,
+        hasActiveOption: Boolean = false,
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedSection == section
-        val secCard = cardContainer(accentBorder = isOpen)
+        val secCard = cardContainer(accentBorder = isOpen).apply {
+            if (isOpen) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(10f)
+                    setColor(activeBlockBg(accent))
+                    setStroke(max(2, dpi(2)), accent)
+                }
+            }
+        }
 
         val headerBtn = modernButton(
             text = "$title\n$summary",
-            selected = isOpen,
-            accent = accent,
+            selected = isOpen || hasActiveOption,
+            accent = if (hasActiveOption && !isOpen) Color.rgb(0, 230, 118) else accent,
         ) {
             val closingThis = expandedSection == section
             if (closingThis && section == PedalSettingsSection.LIVE_TEST) {

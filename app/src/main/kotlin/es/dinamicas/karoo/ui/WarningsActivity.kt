@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -105,6 +106,22 @@ class WarningsActivity : Activity() {
         }
     }
 
+    private fun activeGroupBg(accent: Int): Int {
+        val night = isNight()
+        if (!night) {
+            return if (accent == Color.rgb(0, 230, 118)) {
+                Color.rgb(214, 248, 228)
+            } else {
+                Color.rgb(255, 236, 210)
+            }
+        }
+        return if (accent == Color.rgb(0, 230, 118)) {
+            Color.rgb(12, 48, 32)
+        } else {
+            Color.rgb(58, 33, 8)
+        }
+    }
+
     private fun rebuildUi(savedScrollY: Int) {
         val t = prefs.warningThresholds()
         val root = vertical()
@@ -114,14 +131,16 @@ class WarningsActivity : Activity() {
         }
         root.addCard(headerCard)
 
+        val pcoActive = t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.PCO,
             title = "PCO (mm por pierna)",
             summary = statusSummary(
-                enabled = t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF,
+                enabled = pcoActive,
                 detail = "Izq ±${t.pcoLeftMaxMm} mm · Der ±${t.pcoRightMaxMm} mm · ${t.beepPcoTone.label}",
             ),
+            hasActiveAlert = pcoActive,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.PCO, t), heightPx = dpi(54))
             box.addFull(
@@ -175,14 +194,16 @@ class WarningsActivity : Activity() {
             )
         }
 
+        val arcsActive = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.ARCS,
             title = "Fase de potencia (FP y Pico P)",
             summary = statusSummary(
-                enabled = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF,
+                enabled = arcsActive,
                 detail = "FP ±${t.ppLeftTolerancePct}%/${t.ppRightTolerancePct}% · Pico ±${t.pppLeftTolerancePct}%/${t.pppRightTolerancePct}% · ${t.beepArcTone.label}",
             ),
+            hasActiveAlert = arcsActive,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.ARCS, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(formatArcLine("FP", "Izq", t.ppLeftTolerancePct, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG)))
@@ -253,14 +274,16 @@ class WarningsActivity : Activity() {
             )
         }
 
+        val balanceActive = t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.BALANCE,
             title = "Equilibrio / Balance",
             summary = statusSummary(
-                enabled = t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF,
+                enabled = balanceActive,
                 detail = if (t.balanceMaxImbalancePct == 0) "Off · ${t.beepBalanceTone.label}" else "> ${t.balanceMaxImbalancePct}% · ${t.beepBalanceTone.label}",
             ),
+            hasActiveAlert = balanceActive,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.BALANCE, t), heightPx = dpi(54))
             box.addFull(
@@ -300,14 +323,16 @@ class WarningsActivity : Activity() {
             )
         }
 
+        val cadenceActive = t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.CADENCE,
             title = "Cadencia (rpm)",
             summary = statusSummary(
-                enabled = t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF,
+                enabled = cadenceActive,
                 detail = "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${t.beepCadenceTone.label}",
             ),
+            hasActiveAlert = cadenceActive,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.CADENCE, t), heightPx = dpi(54))
             box.addFull(
@@ -379,16 +404,26 @@ class WarningsActivity : Activity() {
         group: AlertGroup,
         title: String,
         summary: String,
+        hasActiveAlert: Boolean,
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedGroup == group
-        val amber = Color.rgb(255, 145, 0)
-        val groupCard = cardContainer(accentBorder = isOpen)
+        val accent = if (hasActiveAlert) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
+        val groupCard = cardContainer(accentBorder = isOpen).apply {
+            if (isOpen) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(10f)
+                    setColor(activeGroupBg(accent))
+                    setStroke(max(2, dpi(2)), accent)
+                }
+            }
+        }
 
         val headerBtn = modernButton(
             text = "$title\n$summary",
-            selected = isOpen,
-            accent = amber,
+            selected = isOpen || hasActiveAlert,
+            accent = accent,
         ) {
             expandedGroup = if (expandedGroup == group) null else group
             refreshKeepingScroll()
