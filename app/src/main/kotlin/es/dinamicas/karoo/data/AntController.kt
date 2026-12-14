@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.math.round
 
 data class NativeRideMetrics(
     val speedKmh: Double? = null,
@@ -103,56 +104,51 @@ object AntController {
         stopKarooNativeStreams()
         val ks = KarooSystemService(appContext)
         karooSystem = ks
-        ks.connect { connected ->
-            if (!connected) return@connect
-        }
+        ks.connect {}
 
-        fun subscribeDouble(dataTypeId: String, apply: (NativeRideMetrics, Double?) -> NativeRideMetrics): Job =
-            scope.launch {
-                runCatching {
-                    ks.streamDataFlow(dataTypeId).collect { state ->
-                        if (state is StreamState.Streaming) {
-                            val raw = state.dataPoint.values[DataType.Field.SINGLE]
-                            if (raw != null && raw.isFinite()) {
-                                latestNative = apply(latestNative, raw)
-                            }
+        fun subscribeDouble(
+            dataTypeId: String,
+            apply: (NativeRideMetrics, Double) -> NativeRideMetrics,
+        ): Job = scope.launch {
+            runCatching {
+                ks.consumerFlow(dataTypeId).collect { state: StreamState ->
+                    if (state is StreamState.Streaming) {
+                        val raw: Double? = state.dataPoint.values[DataType.Field.SINGLE]
+                        if (raw != null && raw.isFinite()) {
+                            latestNative = apply(latestNative, raw)
                         }
                     }
-                }.onFailure { Timber.d(it, "Stream nativo %s no disponible", dataTypeId) }
-            }
+                }
+            }.onFailure { Timber.d(it, "Stream nativo %s no disponible", dataTypeId) }
+        }
 
         nativeJobs = listOf(
-            subscribeDouble(DataType.Type.SPEED) { cur, v ->
-                // Karoo suele reportar velocidad en m/s; si viene en m/s (< 80), convertimos a km/h
-                val kmh = v?.let { if (it in 0.0..80.0) it * 3.6 else it }
-                cur.copy(speedKmh = kmh ?: cur.speedKmh)
+            subscribeDouble(DataType.Type.SPEED) { cur: NativeRideMetrics, v: Double ->
+                val kmh = if (v in 0.0..80.0) v * 3.6 else v
+                cur.copy(speedKmh = kmh)
             },
-            subscribeDouble(DataType.Type.AVERAGE_SPEED) { cur, v ->
-                val kmh = v?.let { if (it in 0.0..80.0) it * 3.6 else it }
-                cur.copy(avgSpeedKmh = kmh ?: cur.avgSpeedKmh)
+            subscribeDouble(DataType.Type.AVERAGE_SPEED) { cur: NativeRideMetrics, v: Double ->
+                val kmh = if (v in 0.0..80.0) v * 3.6 else v
+                cur.copy(avgSpeedKmh = kmh)
             },
-            subscribeDouble(DataType.Type.DISTANCE) { cur, v ->
-                // Karoo suele reportar distancia en metros; si >= 250 o si no es km explícito, pasamos a km
-                val km = v?.let { if (it >= 250.0) it / 1000.0 else it }
-                cur.copy(distanceKm = km ?: cur.distanceKm)
+            subscribeDouble(DataType.Type.DISTANCE) { cur: NativeRideMetrics, v: Double ->
+                val km = if (v >= 250.0) v / 1000.0 else v
+                cur.copy(distanceKm = km)
             },
-            subscribeDouble(DataType.Type.ELEVATION_GAIN) { cur, v ->
-                cur.copy(elevationGainM = v ?: cur.elevationGainM)
+            subscribeDouble(DataType.Type.ELEVATION_GAIN) { cur: NativeRideMetrics, v: Double ->
+                cur.copy(elevationGainM = v)
             },
-            subscribeDouble(DataType.Type.TEMPERATURE) { cur, v ->
-                cur.copy(temperatureC = v ?: cur.temperatureC)
+            subscribeDouble(DataType.Type.TEMPERATURE) { cur: NativeRideMetrics, v: Double ->
+                cur.copy(temperatureC = v)
             },
-            subscribeDouble(DataType.Type.HEART_RATE) { cur, v ->
-                cur.copy(heartRateBpm = v?.roundToIntSafe() ?: cur.heartRateBpm)
+            subscribeDouble(DataType.Type.HEART_RATE) { cur: NativeRideMetrics, v: Double ->
+                cur.copy(heartRateBpm = round(v).toInt())
             },
-            subscribeDouble(DataType.Type.ELEVATION_GRADE) { cur, v ->
-                cur.copy(gradePct = v ?: cur.gradePct)
+            subscribeDouble(DataType.Type.ELEVATION_GRADE) { cur: NativeRideMetrics, v: Double ->
+                cur.copy(gradePct = v)
             },
         )
     }
-
-    private fun Double.roundToIntSafe(): Int =
-        if (isFinite()) kotlin.math.round(this).toInt() else 0
 
     private fun stopKarooNativeStreams() {
         nativeJobs.forEach { it.cancel() }
