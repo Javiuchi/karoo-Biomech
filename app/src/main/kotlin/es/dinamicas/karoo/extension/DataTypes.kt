@@ -76,10 +76,51 @@ class GraphicDynamicsType(
     private val kind: FieldKind,
 ) : DataTypeImpl(extension, typeId) {
 
-    private fun stateSignature(state: LiveState, pageIdx: Int, night: Boolean): String {
+    private class SampleCache {
+        var lastValidSnap: Snapshot? = null
+        var lastValidMs: Long = 0L
+
+        fun stabilize(state: LiveState, nowMs: Long): LiveState {
+            if (state.status != AntLinkStatus.TRACKING) {
+                lastValidSnap = null
+                return state
+            }
+            val cur = state.now
+            val prev = lastValidSnap
+            val withinGrace = prev != null && (nowMs - lastValidMs) <= 2_500L
+
+            val merged = if (withinGrace && prev != null) {
+                Snapshot(
+                    timeMs = cur.timeMs,
+                    powerW = cur.powerW ?: prev.powerW,
+                    cadenceRpm = cur.cadenceRpm ?: prev.cadenceRpm,
+                    balanceRightPct = cur.balanceRightPct ?: prev.balanceRightPct,
+                    position = cur.position ?: prev.position,
+                    pcoLeftMm = cur.pcoLeftMm ?: prev.pcoLeftMm,
+                    pcoRightMm = cur.pcoRightMm ?: prev.pcoRightMm,
+                    ppLeft = cur.ppLeft ?: prev.ppLeft,
+                    pppLeft = cur.pppLeft ?: prev.pppLeft,
+                    ppRight = cur.ppRight ?: prev.ppRight,
+                    pppRight = cur.pppRight ?: prev.pppRight,
+                )
+            } else {
+                cur
+            }
+
+            if (cur.pcoLeftMm != null || cur.pcoRightMm != null || cur.ppLeft != null || cur.ppRight != null || cur.powerW != null) {
+                lastValidSnap = merged
+                lastValidMs = nowMs
+            }
+
+            return if (merged === cur) state else state.copy(now = merged)
+        }
+    }
+
+    private fun stateSignature(state: LiveState, pageIdx: Int, night: Boolean, w: Int, h: Int): String {
         val n = state.now
         val r = state.ride
         return buildString {
+            append(w).append('x').append(h).append('|')
             append(night).append('|')
             append(pageIdx).append('|')
             append(state.status).append('|')
@@ -104,34 +145,42 @@ class GraphicDynamicsType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val cache = SampleCache()
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
         var lastRenderedSig: String? = null
 
-        val tapIntent = Intent(ACTION_CYCLE_ROTARY_PAGE).setPackage(context.packageName)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            typeId.hashCode(),
-            tapIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val isRotaryInteractive = (kind == FieldKind.ROTARY)
+        val pendingIntent: PendingIntent? = if (isRotaryInteractive) {
+            val tapIntent = Intent(ACTION_CYCLE_ROTARY_PAGE).setPackage(context.packageName)
+            PendingIntent.getBroadcast(
+                context,
+                typeId.hashCode(),
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            null
+        }
 
-        fun render(state: LiveState, force: Boolean = false) {
-            latestState = state
+        fun render(rawState: LiveState, force: Boolean = false) {
+            latestState = rawState
+            val nowMs = System.currentTimeMillis()
+            val stableState = if (config.preview) rawState else cache.stabilize(rawState, nowMs)
             val density = context.resources.displayMetrics.scaledDensity
             val textPx = config.textSize * density
             val (w, h) = config.viewSize
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             val prefs = Prefs(context)
             val cfg = prefs.phaseDisplayConfig()
-            val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, System.currentTimeMillis())
-            val sig = stateSignature(state, pageIdx, night)
+            val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
+            val sig = stateSignature(stableState, pageIdx, night, w, h)
 
             if (!force && sig == lastRenderedSig) return
 
             runCatching {
                 val bmp = DynamicsPainter.renderField(
                     kind = kind,
-                    state = state,
+                    state = stableState,
                     widthPx = w,
                     heightPx = h,
                     textPx = textPx,
@@ -141,7 +190,9 @@ class GraphicDynamicsType(
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
-                rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
+                if (pendingIntent != null) {
+                    rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
+                }
                 emitter.updateView(rv)
                 lastRenderedSig = sig
             }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
@@ -163,16 +214,16 @@ class GraphicDynamicsType(
             scope.launch {
                 var lastLoopBucket = -1L
                 while (true) {
-                    delay(500L)
+                    delay(400L)
                     val prefsNow = Prefs(context)
                     val cfg = prefsNow.phaseDisplayConfig()
                     val nowMs = System.currentTimeMillis()
-                    val autoPageBucket = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
+                    val autoPageBucket = if (isRotaryInteractive && cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
                         nowMs / (max(2, cfg.pageAutoLoopSeconds) * 1000L)
                     } else {
                         -1L
                     }
-                    val speedBucket = if (cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
+                    val speedBucket = if (!isRotaryInteractive && cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
                         nowMs / (max(2, cfg.headerSpeedCycleSeconds) * 1000L)
                     } else {
                         -1L
@@ -198,9 +249,9 @@ class GraphicDynamicsType(
         val PREVIEW: LiveState by lazy {
             val s = Snapshot(
                 timeMs = 0L, powerW = 235, cadenceRpm = 88, balanceRightPct = 51, position = RiderPosition.SEATED,
-                pcoLeftMm = 3, pcoRightMm = -2,
-                ppLeft = Angles(350.0, 215.0), pppLeft = Angles(50.0, 75.0),
-                ppRight = Angles(354.0, 218.0), pppRight = Angles(54.0, 78.0),
+                pcoLeftMm = -2, pcoRightMm = 9,
+                ppLeft = Angles(354.0, 205.0), pppLeft = Angles(52.0, 78.0),
+                ppRight = Angles(352.0, 208.0), pppRight = Angles(55.0, 80.0),
             )
             LiveState(
                 status = AntLinkStatus.TRACKING, now = s, avg3 = s, avg10 = s,
@@ -214,7 +265,7 @@ class GraphicDynamicsType(
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
     return listOf(
-        GraphicDynamicsType(extension, "ciclo-dinamico", FieldKind.FULL),
+        GraphicDynamicsType(extension, "ciclo-dinamico", FieldKind.PHASE),
         GraphicDynamicsType(extension, "fase-potencia", FieldKind.PHASE),
         GraphicDynamicsType(extension, "rotacion-dinamica", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "pco", FieldKind.PCO),

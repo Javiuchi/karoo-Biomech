@@ -42,6 +42,34 @@ enum class PageRotationMode {
     AUTO_LOOP,
 }
 
+enum class BottomStripMetric(
+    val label: String,
+    val tag: String,
+    val unit: String,
+) {
+    SPEED("Velocidad instantánea", "VEL", "km/h"),
+    AVG_SPEED("Velocidad media", "MED", "km/h"),
+    DISTANCE("Distancia recorrida", "DIST", "km"),
+    ELEVATION("Desnivel acumulado", "ALT", "m"),
+    TEMPERATURE("Temperatura", "TEMP", "°C"),
+    HEART_RATE("Frecuencia cardíaca", "FC", "ppm"),
+    GRADE("Pendiente / desnivel", "PEND", "%"),
+    CADENCE("Cadencia", "CAD", "rpm"),
+    POWER("Potencia", "POT", "W"),
+    TIME("Tiempo actividad", "TIEMPO", "");
+
+    companion object {
+        val DEFAULT_STRIP: List<BottomStripMetric> = listOf(
+            SPEED,
+            AVG_SPEED,
+            DISTANCE,
+            ELEVATION,
+            TEMPERATURE,
+        )
+        const val MAX_STRIP_METRICS = 5
+    }
+}
+
 data class PhaseDisplayConfig(
     val ftpWatts: Int = 280,
     val showCranks: Boolean = true,
@@ -76,6 +104,7 @@ data class PhaseDisplayConfig(
     val pageAutoLoop: Boolean = false,
     val pageAutoLoopSeconds: Int = 5,
     val manualPageIndex: Int = 0,
+    val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_STRIP,
 ) {
     val activeMetricBlocksCount: Int
         get() = listOf(
@@ -138,6 +167,46 @@ class Prefs(private val context: Context) {
 
     private fun saveTone(key: String, tone: AlertToneProfile) {
         sp.edit().putString(key, tone.name).apply()
+    }
+
+    var bottomStripMetrics: List<BottomStripMetric>
+        get() {
+            val raw = sp.getString(KEY_BOTTOM_STRIP_METRICS, null)
+            if (raw.isNullOrBlank()) return BottomStripMetric.DEFAULT_STRIP
+            val parsed = raw.split(",")
+                .mapNotNull { item ->
+                    runCatching { BottomStripMetric.valueOf(item.trim()) }.getOrNull()
+                }
+                .distinct()
+                .take(BottomStripMetric.MAX_STRIP_METRICS)
+            return if (parsed.isEmpty()) BottomStripMetric.DEFAULT_STRIP else parsed
+        }
+        set(value) {
+            val cleaned = value
+                .distinct()
+                .take(BottomStripMetric.MAX_STRIP_METRICS)
+                .ifEmpty { BottomStripMetric.DEFAULT_STRIP }
+            sp.edit()
+                .putString(KEY_BOTTOM_STRIP_METRICS, cleaned.joinToString(",") { it.name })
+                .apply()
+        }
+
+    fun toggleBottomStripMetric(metric: BottomStripMetric): List<BottomStripMetric> {
+        val cur = bottomStripMetrics.toMutableList()
+        val updated = if (cur.contains(metric)) {
+            if (cur.size > 1) cur.apply { remove(metric) } else cur
+        } else {
+            if (cur.size >= BottomStripMetric.MAX_STRIP_METRICS) {
+                cur.apply {
+                    removeAt(lastIndex)
+                    add(metric)
+                }
+            } else {
+                cur.apply { add(metric) }
+            }
+        }
+        bottomStripMetrics = updated
+        return bottomStripMetrics
     }
 
     var deviceUserFtpWatts: Int
@@ -502,6 +571,7 @@ class Prefs(private val context: Context) {
             pageAutoLoop = storedAutoLoop,
             pageAutoLoopSeconds = autoLoopSeconds,
             manualPageIndex = getManualPageIndex(),
+            bottomStripMetrics = bottomStripMetrics,
         )
     }
 
@@ -548,6 +618,7 @@ class Prefs(private val context: Context) {
             pageAutoLoop = storedAutoLoop,
             pageAutoLoopSeconds = autoLoopSeconds4L,
             manualPageIndex = getManualPageIndex(),
+            bottomStripMetrics = bottomStripMetrics,
         )
     }
 
@@ -592,6 +663,7 @@ class Prefs(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
+        private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
         private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_CURRENT_RIDE_ID = "current_ride_id"
         private const val KEY_DEVICE_NUMBER = "device_number"
