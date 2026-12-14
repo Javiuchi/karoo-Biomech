@@ -109,40 +109,46 @@ object AntController {
             if (!connected) return@connect
         }
 
-        val consumerId = ks.addConsumer { event: OnStreamState ->
-            val streaming = event.state as? StreamState.Streaming ?: return@addConsumer
-            val raw = streaming.dataPoint.values[DataType.Field.SINGLE]
-            if (raw == null || !raw.isFinite()) return@addConsumer
-
-            latestNative = when (event.dataTypeId) {
-                DataType.Type.SPEED -> {
-                    val kmh = if (raw in 0.0..80.0) raw * 3.6 else raw
-                    latestNative.copy(speedKmh = kmh)
+        fun addMetricConsumer(
+            dataTypeId: String,
+            apply: (NativeRideMetrics, Double) -> NativeRideMetrics,
+        ) {
+            runCatching {
+                val id = ks.addConsumer(OnStreamState.StartStreaming(dataTypeId)) { event: OnStreamState ->
+                    val streaming = event.state as? StreamState.Streaming ?: return@addConsumer
+                    val raw = streaming.dataPoint.values[DataType.Field.SINGLE]
+                    if (raw != null && raw.isFinite()) {
+                        latestNative = apply(latestNative, raw)
+                    }
                 }
-                DataType.Type.AVERAGE_SPEED -> {
-                    val kmh = if (raw in 0.0..80.0) raw * 3.6 else raw
-                    latestNative.copy(avgSpeedKmh = kmh)
-                }
-                DataType.Type.DISTANCE -> {
-                    val km = if (raw >= 250.0) raw / 1000.0 else raw
-                    latestNative.copy(distanceKm = km)
-                }
-                DataType.Type.ELEVATION_GAIN -> {
-                    latestNative.copy(elevationGainM = raw)
-                }
-                DataType.Type.TEMPERATURE -> {
-                    latestNative.copy(temperatureC = raw)
-                }
-                DataType.Type.HEART_RATE -> {
-                    latestNative.copy(heartRateBpm = round(raw).toInt())
-                }
-                DataType.Type.ELEVATION_GRADE -> {
-                    latestNative.copy(gradePct = raw)
-                }
-                else -> latestNative
-            }
+                nativeConsumerIds += id
+            }.onFailure { Timber.d(it, "No se pudo suscribir a %s", dataTypeId) }
         }
-        nativeConsumerIds += consumerId
+
+        addMetricConsumer(DataType.Type.SPEED) { cur, v ->
+            val kmh = if (v in 0.0..80.0) v * 3.6 else v
+            cur.copy(speedKmh = kmh)
+        }
+        addMetricConsumer(DataType.Type.AVERAGE_SPEED) { cur, v ->
+            val kmh = if (v in 0.0..80.0) v * 3.6 else v
+            cur.copy(avgSpeedKmh = kmh)
+        }
+        addMetricConsumer(DataType.Type.DISTANCE) { cur, v ->
+            val km = if (v >= 250.0) v / 1000.0 else v
+            cur.copy(distanceKm = km)
+        }
+        addMetricConsumer(DataType.Type.ELEVATION_GAIN) { cur, v ->
+            cur.copy(elevationGainM = v)
+        }
+        addMetricConsumer(DataType.Type.TEMPERATURE) { cur, v ->
+            cur.copy(temperatureC = v)
+        }
+        addMetricConsumer(DataType.Type.HEART_RATE) { cur, v ->
+            cur.copy(heartRateBpm = round(v).toInt())
+        }
+        addMetricConsumer(DataType.Type.ELEVATION_GRADE) { cur, v ->
+            cur.copy(gradePct = v)
+        }
     }
 
     private fun stopKarooNativeStreams() {
