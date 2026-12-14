@@ -1,6 +1,8 @@
 package es.dinamicas.karoo.extension
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
@@ -32,6 +34,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
+
+const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
 
 /** Campo numérico: un único valor que el Karoo pinta con su estilo. */
 class NumericDynamicsType(
@@ -76,6 +80,14 @@ class GraphicDynamicsType(
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
 
+        val tapIntent = Intent(ACTION_CYCLE_ROTARY_PAGE).setPackage(context.packageName)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            typeId.hashCode(),
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         fun render(state: LiveState) {
             latestState = state
             val density = context.resources.displayMetrics.scaledDensity
@@ -96,6 +108,7 @@ class GraphicDynamicsType(
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
+                rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
                 emitter.updateView(rv)
             }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
         }
@@ -114,10 +127,14 @@ class GraphicDynamicsType(
                 AntController.live.collect { render(it) }
             }
             scope.launch {
+                var lastPageIdx = Prefs(context).getManualPageIndex()
                 while (true) {
-                    delay(1000L)
-                    val cfg = Prefs(context).phaseDisplayConfig()
-                    if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP || cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
+                    delay(250L)
+                    val prefsNow = Prefs(context)
+                    val cfg = prefsNow.phaseDisplayConfig()
+                    val curIdx = prefsNow.getManualPageIndex()
+                    if (curIdx != lastPageIdx || cfg.pageRotationMode == PageRotationMode.AUTO_LOOP || cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
+                        lastPageIdx = curIdx
                         render(latestState)
                     }
                 }

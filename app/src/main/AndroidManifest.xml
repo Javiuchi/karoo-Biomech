@@ -58,6 +58,14 @@
         </service>
 
         <receiver
+            android:name="es.dinamicas.karoo.extension.CycleRotaryPageReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="es.dinamicas.karoo.extension.ToggleBottomMetricReceiver"
             android:exported="false">
             <intent-filter>
