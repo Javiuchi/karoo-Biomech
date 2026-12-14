@@ -3,6 +3,10 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.DynamicsAntChannel
+import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.models.DataType
+import io.hammerhead.karooext.models.OnStreamState
+import io.hammerhead.karooext.models.StreamState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.math.round
 
 data class NativeRideMetrics(
     val speedKmh: Double? = null,
@@ -47,7 +52,12 @@ object AntController {
     private var channel: DynamicsAntChannel? = null
     private var ticker: Job? = null
     private var pendingStop: Job? = null
+    private var karooSystem: KarooSystemService? = null
+    private val nativeConsumerIds = mutableListOf<String>()
     private lateinit var appContext: Context
+
+    @Volatile
+    private var latestNative = NativeRideMetrics()
 
     private val _live = MutableStateFlow(LiveState())
     val live: StateFlow<LiveState> = _live.asStateFlow()
@@ -91,11 +101,68 @@ object AntController {
         }
     }
 
+    private fun startKarooNativeStreams() {
+        stopKarooNativeStreams()
+        val ks = KarooSystemService(appContext)
+        karooSystem = ks
+        ks.connect { connected ->
+            if (!connected) return@connect
+        }
+
+        val consumerId = ks.addConsumer { event: OnStreamState ->
+            val streaming = event.state as? StreamState.Streaming ?: return@addConsumer
+            val raw = streaming.dataPoint.values[DataType.Field.SINGLE]
+            if (raw == null || !raw.isFinite()) return@addConsumer
+
+            latestNative = when (event.dataTypeId) {
+                DataType.Type.SPEED -> {
+                    val kmh = if (raw in 0.0..80.0) raw * 3.6 else raw
+                    latestNative.copy(speedKmh = kmh)
+                }
+                DataType.Type.AVERAGE_SPEED -> {
+                    val kmh = if (raw in 0.0..80.0) raw * 3.6 else raw
+                    latestNative.copy(avgSpeedKmh = kmh)
+                }
+                DataType.Type.DISTANCE -> {
+                    val km = if (raw >= 250.0) raw / 1000.0 else raw
+                    latestNative.copy(distanceKm = km)
+                }
+                DataType.Type.ELEVATION_GAIN -> {
+                    latestNative.copy(elevationGainM = raw)
+                }
+                DataType.Type.TEMPERATURE -> {
+                    latestNative.copy(temperatureC = raw)
+                }
+                DataType.Type.HEART_RATE -> {
+                    latestNative.copy(heartRateBpm = round(raw).toInt())
+                }
+                DataType.Type.ELEVATION_GRADE -> {
+                    latestNative.copy(gradePct = raw)
+                }
+                else -> latestNative
+            }
+        }
+        nativeConsumerIds += consumerId
+    }
+
+    private fun stopKarooNativeStreams() {
+        val ks = karooSystem
+        nativeConsumerIds.forEach { id ->
+            runCatching { ks?.removeConsumer(id) }
+        }
+        nativeConsumerIds.clear()
+        runCatching { ks?.disconnect() }
+        karooSystem = null
+    }
+
     private fun startChannel() {
         val prefs = Prefs(appContext)
         DynamicsHub.reset()
         window3.clear()
         window10.clear()
+        latestNative = NativeRideMetrics()
+        startKarooNativeStreams()
+
         val ch = DynamicsAntChannel(
             context = appContext,
             deviceNumber = prefs.deviceNumber,
@@ -125,6 +192,7 @@ object AntController {
     private fun stopChannel() {
         ticker?.cancel()
         ticker = null
+        stopKarooNativeStreams()
         channel?.stop()
         channel = null
         DynamicsHub.status = AntLinkStatus.STOPPED
@@ -143,7 +211,7 @@ object AntController {
             avg10 = window10.average(),
             ride = ride,
             lap = lap,
-            nativeMetrics = _live.value.nativeMetrics,
+            nativeMetrics = latestNative,
         )
     }
 

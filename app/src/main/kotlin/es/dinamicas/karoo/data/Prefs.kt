@@ -59,14 +59,18 @@ enum class BottomStripMetric(
     TIME("Tiempo actividad", "TIEMPO", "");
 
     companion object {
-        val DEFAULT_STRIP: List<BottomStripMetric> = listOf(
+        val DEFAULT_TOP_STRIP: List<BottomStripMetric> = listOf(
             SPEED,
             AVG_SPEED,
             DISTANCE,
+        )
+        val DEFAULT_BOTTOM_STRIP: List<BottomStripMetric> = listOf(
             ELEVATION,
             TEMPERATURE,
+            HEART_RATE,
         )
-        const val MAX_STRIP_METRICS = 5
+        val DEFAULT_STRIP: List<BottomStripMetric> = DEFAULT_TOP_STRIP + DEFAULT_BOTTOM_STRIP
+        const val MAX_STRIP_METRICS = 6
     }
 }
 
@@ -74,8 +78,8 @@ data class PhaseDisplayConfig(
     val ftpWatts: Int = 280,
     val showCranks: Boolean = true,
     val showEmbeddedRotaryInPhase: Boolean = true,
-    val crankCenterMode: CrankCenterMode = CrankCenterMode.POWER,
-    val showLeftRightLabels: Boolean = true,
+    val crankCenterMode: CrankCenterMode = CrankCenterMode.LEFT_RIGHT,
+    val showLeftRightLabels: Boolean = false,
     val powerDialMode: PowerDialMode = PowerDialMode.INSTANT_BOTH,
     val powerAutoLoop: Boolean = false,
     val balanceDisplayMode: BalanceDisplayMode = BalanceDisplayMode.PERCENT,
@@ -105,6 +109,8 @@ data class PhaseDisplayConfig(
     val pageAutoLoopSeconds: Int = 5,
     val manualPageIndex: Int = 0,
     val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_STRIP,
+    val hrAlertEnabled: Boolean = true,
+    val hrMaxBpm: Int = 175,
 ) {
     val activeMetricBlocksCount: Int
         get() = listOf(
@@ -168,6 +174,14 @@ class Prefs(private val context: Context) {
     private fun saveTone(key: String, tone: AlertToneProfile) {
         sp.edit().putString(key, tone.name).apply()
     }
+
+    var hrAlertEnabled: Boolean
+        get() = sp.getBoolean(KEY_HR_ALERT_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_HR_ALERT_ENABLED, value).apply()
+
+    var hrMaxBpm: Int
+        get() = sp.getInt(KEY_HR_MAX_BPM, 175).coerceIn(80, 230)
+        set(value) = sp.edit().putInt(KEY_HR_MAX_BPM, value.coerceIn(80, 230)).apply()
 
     var bottomStripMetrics: List<BottomStripMetric>
         get() {
@@ -238,14 +252,12 @@ class Prefs(private val context: Context) {
         set(value) = sp.edit().putBoolean(KEY_SHOW_CRANKS, value).apply()
 
     var showLeftRightLabels: Boolean
-        get() = sp.getBoolean(KEY_SHOW_LR_LABELS, true)
+        get() = sp.getBoolean(KEY_SHOW_LR_LABELS, false)
         set(value) = sp.edit().putBoolean(KEY_SHOW_LR_LABELS, value).apply()
 
     var crankCenterMode: CrankCenterMode
-        get() = runCatching {
-            CrankCenterMode.valueOf(sp.getString(KEY_CRANK_CENTER_MODE, CrankCenterMode.POWER.name) ?: CrankCenterMode.POWER.name)
-        }.getOrDefault(CrankCenterMode.POWER)
-        set(value) = sp.edit().putString(KEY_CRANK_CENTER_MODE, value.name).apply()
+        get() = CrankCenterMode.LEFT_RIGHT
+        set(value) = sp.edit().putString(KEY_CRANK_CENTER_MODE, CrankCenterMode.LEFT_RIGHT.name).apply()
 
     var powerDialMode: PowerDialMode
         get() = runCatching {
@@ -346,10 +358,8 @@ class Prefs(private val context: Context) {
         set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_LR_LABELS", value).apply()
 
     var crankCenterMode4L: CrankCenterMode
-        get() = runCatching {
-            CrankCenterMode.valueOf(sp.getString("4l_$KEY_CRANK_CENTER_MODE", crankCenterMode.name) ?: crankCenterMode.name)
-        }.getOrDefault(crankCenterMode)
-        set(value) = sp.edit().putString("4l_$KEY_CRANK_CENTER_MODE", value.name).apply()
+        get() = CrankCenterMode.LEFT_RIGHT
+        set(value) = sp.edit().putString("4l_$KEY_CRANK_CENTER_MODE", CrankCenterMode.LEFT_RIGHT.name).apply()
 
     var powerDialMode4L: PowerDialMode
         get() = runCatching {
@@ -541,8 +551,8 @@ class Prefs(private val context: Context) {
             ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks,
             showEmbeddedRotaryInPhase = showEmbeddedRotaryInPhase,
-            crankCenterMode = crankCenterMode,
-            showLeftRightLabels = showLeftRightLabels,
+            crankCenterMode = CrankCenterMode.LEFT_RIGHT,
+            showLeftRightLabels = false,
             powerDialMode = powerDialMode,
             powerAutoLoop = powerAutoLoop,
             balanceDisplayMode = balanceDisplayMode,
@@ -572,6 +582,8 @@ class Prefs(private val context: Context) {
             pageAutoLoopSeconds = autoLoopSeconds,
             manualPageIndex = getManualPageIndex(),
             bottomStripMetrics = bottomStripMetrics,
+            hrAlertEnabled = hrAlertEnabled,
+            hrMaxBpm = hrMaxBpm,
         )
     }
 
@@ -588,8 +600,8 @@ class Prefs(private val context: Context) {
             ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks4L,
             showEmbeddedRotaryInPhase = showEmbeddedRotaryInPhase,
-            crankCenterMode = crankCenterMode4L,
-            showLeftRightLabels = showLeftRightLabels4L,
+            crankCenterMode = CrankCenterMode.LEFT_RIGHT,
+            showLeftRightLabels = false,
             powerDialMode = powerDialMode4L,
             powerAutoLoop = powerAutoLoop4L,
             balanceDisplayMode = balanceDisplayMode4L,
@@ -619,6 +631,8 @@ class Prefs(private val context: Context) {
             pageAutoLoopSeconds = autoLoopSeconds4L,
             manualPageIndex = getManualPageIndex(),
             bottomStripMetrics = bottomStripMetrics,
+            hrAlertEnabled = hrAlertEnabled,
+            hrMaxBpm = hrMaxBpm,
         )
     }
 
@@ -664,6 +678,8 @@ class Prefs(private val context: Context) {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
         private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
+        private const val KEY_HR_ALERT_ENABLED = "hr_alert_enabled"
+        private const val KEY_HR_MAX_BPM = "hr_max_bpm"
         private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_CURRENT_RIDE_ID = "current_ride_id"
         private const val KEY_DEVICE_NUMBER = "device_number"
