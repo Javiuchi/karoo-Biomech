@@ -3,9 +3,6 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.DynamicsAntChannel
-import io.hammerhead.karooext.KarooSystemService
-import io.hammerhead.karooext.models.DataType
-import io.hammerhead.karooext.models.StreamState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import kotlin.math.round
 
 data class NativeRideMetrics(
     val speedKmh: Double? = null,
@@ -51,12 +47,7 @@ object AntController {
     private var channel: DynamicsAntChannel? = null
     private var ticker: Job? = null
     private var pendingStop: Job? = null
-    private var karooSystem: KarooSystemService? = null
-    private var nativeJobs: List<Job> = emptyList()
     private lateinit var appContext: Context
-
-    @Volatile
-    private var latestNative = NativeRideMetrics()
 
     private val _live = MutableStateFlow(LiveState())
     val live: StateFlow<LiveState> = _live.asStateFlow()
@@ -100,71 +91,11 @@ object AntController {
         }
     }
 
-    private fun startKarooNativeStreams() {
-        stopKarooNativeStreams()
-        val ks = KarooSystemService(appContext)
-        karooSystem = ks
-        ks.connect {}
-
-        fun subscribeDouble(
-            dataTypeId: String,
-            apply: (NativeRideMetrics, Double) -> NativeRideMetrics,
-        ): Job = scope.launch {
-            runCatching {
-                ks.consumerFlow(dataTypeId).collect { state: StreamState ->
-                    if (state is StreamState.Streaming) {
-                        val raw: Double? = state.dataPoint.values[DataType.Field.SINGLE]
-                        if (raw != null && raw.isFinite()) {
-                            latestNative = apply(latestNative, raw)
-                        }
-                    }
-                }
-            }.onFailure { Timber.d(it, "Stream nativo %s no disponible", dataTypeId) }
-        }
-
-        nativeJobs = listOf(
-            subscribeDouble(DataType.Type.SPEED) { cur: NativeRideMetrics, v: Double ->
-                val kmh = if (v in 0.0..80.0) v * 3.6 else v
-                cur.copy(speedKmh = kmh)
-            },
-            subscribeDouble(DataType.Type.AVERAGE_SPEED) { cur: NativeRideMetrics, v: Double ->
-                val kmh = if (v in 0.0..80.0) v * 3.6 else v
-                cur.copy(avgSpeedKmh = kmh)
-            },
-            subscribeDouble(DataType.Type.DISTANCE) { cur: NativeRideMetrics, v: Double ->
-                val km = if (v >= 250.0) v / 1000.0 else v
-                cur.copy(distanceKm = km)
-            },
-            subscribeDouble(DataType.Type.ELEVATION_GAIN) { cur: NativeRideMetrics, v: Double ->
-                cur.copy(elevationGainM = v)
-            },
-            subscribeDouble(DataType.Type.TEMPERATURE) { cur: NativeRideMetrics, v: Double ->
-                cur.copy(temperatureC = v)
-            },
-            subscribeDouble(DataType.Type.HEART_RATE) { cur: NativeRideMetrics, v: Double ->
-                cur.copy(heartRateBpm = round(v).toInt())
-            },
-            subscribeDouble(DataType.Type.ELEVATION_GRADE) { cur: NativeRideMetrics, v: Double ->
-                cur.copy(gradePct = v)
-            },
-        )
-    }
-
-    private fun stopKarooNativeStreams() {
-        nativeJobs.forEach { it.cancel() }
-        nativeJobs = emptyList()
-        runCatching { karooSystem?.disconnect() }
-        karooSystem = null
-    }
-
     private fun startChannel() {
         val prefs = Prefs(appContext)
         DynamicsHub.reset()
         window3.clear()
         window10.clear()
-        latestNative = NativeRideMetrics()
-        startKarooNativeStreams()
-
         val ch = DynamicsAntChannel(
             context = appContext,
             deviceNumber = prefs.deviceNumber,
@@ -194,7 +125,6 @@ object AntController {
     private fun stopChannel() {
         ticker?.cancel()
         ticker = null
-        stopKarooNativeStreams()
         channel?.stop()
         channel = null
         DynamicsHub.status = AntLinkStatus.STOPPED
@@ -213,7 +143,7 @@ object AntController {
             avg10 = window10.average(),
             ride = ride,
             lap = lap,
-            nativeMetrics = latestNative,
+            nativeMetrics = _live.value.nativeMetrics,
         )
     }
 
