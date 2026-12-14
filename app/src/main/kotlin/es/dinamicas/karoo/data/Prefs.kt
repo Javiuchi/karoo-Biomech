@@ -118,7 +118,20 @@ class Prefs(private val context: Context) {
         sp.edit().putString(key, tone.name).apply()
     }
 
-    // --- Propiedades usadas directamente por WarningsActivity ---
+    // --- Vinculación de dispositivo ANT+ ---
+    var deviceNumber: Int?
+        get() = if (sp.contains(KEY_DEVICE_NUMBER)) sp.getInt(KEY_DEVICE_NUMBER, 0) else null
+        set(value) {
+            val ed = sp.edit()
+            if (value == null) ed.remove(KEY_DEVICE_NUMBER) else ed.putInt(KEY_DEVICE_NUMBER, value)
+            ed.apply()
+        }
+
+    var deviceAutoLearned: Boolean
+        get() = sp.getBoolean(KEY_DEVICE_AUTO_LEARNED, false)
+        set(value) = sp.edit().putBoolean(KEY_DEVICE_AUTO_LEARNED, value).apply()
+
+    // --- Propiedades usadas por WarningsActivity ---
     var warnPcoEnabled: Boolean
         get() = sp.getBoolean(KEY_WARN_PCO_ENABLED, true)
         set(value) = sp.edit().putBoolean(KEY_WARN_PCO_ENABLED, value).apply()
@@ -356,6 +369,9 @@ class Prefs(private val context: Context) {
 
     companion object {
         private const val PREFS_NAME = "karoo_biomech_prefs"
+
+        private const val KEY_DEVICE_NUMBER = "device_number"
+        private const val KEY_DEVICE_AUTO_LEARNED = "device_auto_learned"
 
         private const val KEY_SHOW_CRANKS = "show_cranks"
         private const val KEY_CRANK_CENTER_MODE = "crank_center_mode"
