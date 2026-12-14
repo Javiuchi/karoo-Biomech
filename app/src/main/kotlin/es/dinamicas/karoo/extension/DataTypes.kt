@@ -135,8 +135,8 @@ class GraphicDynamicsType(
             val s = Snapshot(
                 timeMs = 0L, powerW = 235, cadenceRpm = 88, balanceRightPct = 51, position = RiderPosition.SEATED,
                 pcoLeftMm = 3, pcoRightMm = -2,
-                ppLeft = Angles(12.0, 205.0), pppLeft = Angles(65.0, 140.0),
-                ppRight = Angles(18.0, 212.0), pppRight = Angles(70.0, 148.0),
+                ppLeft = Angles(350.0, 215.0), pppLeft = Angles(50.0, 75.0),
+                ppRight = Angles(354.0, 218.0), pppRight = Angles(54.0, 78.0),
             )
             LiveState(
                 status = AntLinkStatus.TRACKING, now = s, avg3 = s, avg10 = s,
