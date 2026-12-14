@@ -4,8 +4,12 @@
     <string name="app_name_v2">KAROO BIOMECH</string>
     <string name="extension_name">KAROO BIOMECH</string>
 
+    <string name="dt_ciclo">Ciclo dinámico</string>
+    <string name="dt_ciclo_desc">Gráfico de bielas y dinámicas de pedaleo (rec.: caja grande, 4-6 filas)</string>
     <string name="dt_fase">Fase de potencia</string>
     <string name="dt_fase_desc">Arcos de fase de potencia y pico, izq. y der. (rec.: caja grande, 4-6 filas)</string>
+    <string name="dt_rotacion">Rotación dinámica</string>
+    <string name="dt_rotacion_desc">Campo independiente rotatorio de métricas configurables (rec.: 2-3 filas)</string>
     <string name="dt_pco">PCO</string>
     <string name="dt_pco_desc">Desplazamiento del centro de cada pedal (rec.: ancho completo, 2-3 filas)</string>
     <string name="dt_posicion">Sentado / de pie</string>

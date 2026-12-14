@@ -7,11 +7,13 @@
     fitFile="true">
 
     <!-- Campos gráficos -->
+    <DataType typeId="ciclo-dinamico" displayName="@string/dt_ciclo" description="@string/dt_ciclo_desc" graphical="true" icon="@drawable/ic_dinamicas" />
     <DataType typeId="fase-potencia" displayName="@string/dt_fase" description="@string/dt_fase_desc" graphical="true" icon="@drawable/ic_fase" />
+    <DataType typeId="rotacion-dinamica" displayName="@string/dt_rotacion" description="@string/dt_rotacion_desc" graphical="true" icon="@drawable/ic_dinamicas" />
     <DataType typeId="pco" displayName="@string/dt_pco" description="@string/dt_pco_desc" graphical="true" icon="@drawable/ic_pco" />
     <DataType typeId="posicion" displayName="@string/dt_posicion" description="@string/dt_posicion_desc" graphical="true" icon="@drawable/ic_posicion" />
 
-    <!-- Campos numéricos (sin EP ni SP) -->
+    <!-- Campos numéricos -->
     <DataType typeId="fp-izq" displayName="@string/dt_fp_izq" description="@string/dt_fp_izq_desc" graphical="false" previewValue="185" icon="@drawable/ic_fase" />
     <DataType typeId="fp-der" displayName="@string/dt_fp_der" description="@string/dt_fp_der_desc" graphical="false" previewValue="190" icon="@drawable/ic_fase" />
     <DataType typeId="fpp-izq" displayName="@string/dt_fpp_izq" description="@string/dt_fpp_izq_desc" graphical="false" previewValue="75" icon="@drawable/ic_fase" />

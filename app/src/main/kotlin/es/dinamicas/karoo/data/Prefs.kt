@@ -45,6 +45,7 @@ enum class PageRotationMode {
 data class PhaseDisplayConfig(
     val ftpWatts: Int = 280,
     val showCranks: Boolean = true,
+    val showEmbeddedRotaryInPhase: Boolean = true,
     val crankCenterMode: CrankCenterMode = CrankCenterMode.POWER,
     val showLeftRightLabels: Boolean = true,
     val powerDialMode: PowerDialMode = PowerDialMode.INSTANT_BOTH,
@@ -55,7 +56,6 @@ data class PhaseDisplayConfig(
     val headerSpeedMode: HeaderSpeedMode = HeaderSpeedMode.AUTO_LOOP,
     val headerSpeedCycleSeconds: Int = 6,
     val headerSpeedAvgSeconds: Int = 3,
-    // Páginas elegibles en la tarjeta inferior
     val showPageFp: Boolean = true,
     val showPagePpp: Boolean = true,
     val showPageBalanceCadence: Boolean = true,
@@ -63,7 +63,6 @@ data class PhaseDisplayConfig(
     val showPagePosition: Boolean = true,
     val showPageAvgPower: Boolean = true,
     val showPageNormalizedPower: Boolean = true,
-    // Detalles dentro de FP y Pico
     val showNowPp: Boolean = true,
     val showAvgPp: Boolean = true,
     val showNowPpRange: Boolean = true,
@@ -72,7 +71,6 @@ data class PhaseDisplayConfig(
     val showAvgPpp: Boolean = true,
     val showNowPppRange: Boolean = true,
     val showAvgPppRange: Boolean = false,
-    // Rotación de la tarjeta inferior (por defecto TOQUE)
     val pageTapRotation: Boolean = true,
     val pageRotationMode: PageRotationMode = PageRotationMode.TAP,
     val pageAutoLoop: Boolean = false,
@@ -142,7 +140,6 @@ class Prefs(private val context: Context) {
         sp.edit().putString(key, tone.name).apply()
     }
 
-    // --- FTP del usuario y sesión activa ---
     var deviceUserFtpWatts: Int
         get() = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50)
         set(value) = sp.edit().putInt(KEY_FTP_WATTS, value.coerceAtLeast(50)).apply()
@@ -151,7 +148,6 @@ class Prefs(private val context: Context) {
         get() = sp.getLong(KEY_CURRENT_RIDE_ID, 0L)
         set(value) = sp.edit().putLong(KEY_CURRENT_RIDE_ID, value).apply()
 
-    // --- Vinculación de dispositivo ANT+ ---
     var deviceNumber: Int
         get() = sp.getInt(KEY_DEVICE_NUMBER, 0)
         set(value) = sp.edit().putInt(KEY_DEVICE_NUMBER, value.coerceAtLeast(0)).apply()
@@ -160,12 +156,14 @@ class Prefs(private val context: Context) {
         get() = sp.getBoolean(KEY_DEVICE_AUTO_LEARNED, false)
         set(value) = sp.edit().putBoolean(KEY_DEVICE_AUTO_LEARNED, value).apply()
 
-    // --- Frecuencia de rotación de velocidad (VEL / MED) ---
     var headerSpeedSeconds: Int
         get() = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 6).coerceIn(2, 60)
         set(value) = sp.edit().putInt(KEY_HEADER_SPEED_CYCLE_SEC, value.coerceIn(2, 60)).apply()
 
-    // --- Propiedades 6L usadas por PhaseFieldsActivity ---
+    var showEmbeddedRotaryInPhase: Boolean
+        get() = sp.getBoolean(KEY_SHOW_EMBEDDED_ROTARY, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_EMBEDDED_ROTARY, value).apply()
+
     var showCranks: Boolean
         get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
         set(value) = sp.edit().putBoolean(KEY_SHOW_CRANKS, value).apply()
@@ -270,7 +268,6 @@ class Prefs(private val context: Context) {
         get() = sp.getBoolean(KEY_PAGE_NP_POWER, true)
         set(value) = sp.edit().putBoolean(KEY_PAGE_NP_POWER, value).apply()
 
-    // --- Propiedades 4L usadas por PhaseFieldsActivity ---
     var showCranks4L: Boolean
         get() = sp.getBoolean("4l_$KEY_SHOW_CRANKS", showCranks)
         set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_CRANKS", value).apply()
@@ -374,7 +371,6 @@ class Prefs(private val context: Context) {
         get() = sp.getBoolean("4l_$KEY_PAGE_NP_POWER", showNormalizedPowerPage)
         set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_NP_POWER", value).apply()
 
-    // --- Propiedades usadas por WarningsActivity ---
     var warnPcoEnabled: Boolean
         get() = sp.getBoolean(KEY_WARN_PCO_ENABLED, true)
         set(value) = sp.edit().putBoolean(KEY_WARN_PCO_ENABLED, value).apply()
@@ -475,6 +471,7 @@ class Prefs(private val context: Context) {
         return PhaseDisplayConfig(
             ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks,
+            showEmbeddedRotaryInPhase = showEmbeddedRotaryInPhase,
             crankCenterMode = crankCenterMode,
             showLeftRightLabels = showLeftRightLabels,
             powerDialMode = powerDialMode,
@@ -520,6 +517,7 @@ class Prefs(private val context: Context) {
         return PhaseDisplayConfig(
             ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks4L,
+            showEmbeddedRotaryInPhase = showEmbeddedRotaryInPhase,
             crankCenterMode = crankCenterMode4L,
             showLeftRightLabels = showLeftRightLabels4L,
             powerDialMode = powerDialMode4L,
@@ -600,6 +598,7 @@ class Prefs(private val context: Context) {
         private const val KEY_DEVICE_AUTO_LEARNED = "device_auto_learned"
 
         private const val KEY_SHOW_CRANKS = "show_cranks"
+        private const val KEY_SHOW_EMBEDDED_ROTARY = "show_embedded_rotary"
         private const val KEY_CRANK_CENTER_MODE = "crank_center_mode"
         private const val KEY_SHOW_LR_LABELS = "show_lr_labels"
         private const val KEY_POWER_DIAL_MODE = "power_dial_mode"

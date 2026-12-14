@@ -63,6 +63,12 @@ class PhaseFieldsActivity : Activity() {
             if (isFourLineMode) prefs.showCranks4L = v else prefs.showCranks = v
         }
 
+    private var showEmbeddedRotaryProp: Boolean
+        get() = prefs.showEmbeddedRotaryInPhase
+        set(v) {
+            prefs.showEmbeddedRotaryInPhase = v
+        }
+
     private var showLrLabelsProp: Boolean
         get() = if (isFourLineMode) prefs.showLeftRightLabels4L else prefs.showLeftRightLabels
         set(v) {
@@ -275,6 +281,18 @@ class PhaseFieldsActivity : Activity() {
             accent = green,
             hasActiveOption = true,
         ) { box ->
+            box.addFull(
+                optionBlock(
+                    label = "Mostrar bloque rotatorio dentro del campo de diales",
+                    help = "Desmárcalo si usas 'Rotación dinámica' como campo independiente en la pantalla del Karoo.",
+                    initial = showEmbeddedRotaryProp,
+                    textColor = labelColor,
+                    onChanged = {
+                        showEmbeddedRotaryProp = it
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
             box.addFull(
                 stepperCard(
                     title = "Frecuencia VEL / MED: ${prefs.headerSpeedSeconds} s",
@@ -554,9 +572,9 @@ class PhaseFieldsActivity : Activity() {
                 box.addFull(bodyText("PCO oculto abajo porque ya está en los diales.", quiet = true))
             }
             if (center != CrankCenterMode.BALANCE && center != CrankCenterMode.CADENCE) {
-                box.addFull(optionBlock("Página Balance y Cadencia", null, showBalanceCadencePageProp, labelColor) { showBalanceCadencePageProp = it; refreshKeepingScroll() })
+                box.addFull(optionBlock("Página Balance IZQ / DER", null, showBalanceCadencePageProp, labelColor) { showBalanceCadencePageProp = it; refreshKeepingScroll() })
             } else {
-                box.addFull(bodyText("Balance / Cadencia oculto abajo porque ya está en los diales.", quiet = true))
+                box.addFull(bodyText("Balance oculto abajo porque ya está en los diales.", quiet = true))
             }
             box.addFull(optionBlock("Página Posición (sentado / de pie)", null, showPositionPageProp, labelColor) { showPositionPageProp = it; refreshKeepingScroll() })
         }
@@ -583,7 +601,7 @@ class PhaseFieldsActivity : Activity() {
             if (showNowPpProp || showAvgPpProp) "FP" else null,
             if ((showNowPppProp || showAvgPppProp) && centerModeProp != CrankCenterMode.PEAK) "Pico" else null,
             if (showPcoPageProp && centerModeProp != CrankCenterMode.PCO) "PCO" else null,
-            if (showBalanceCadencePageProp && centerModeProp != CrankCenterMode.BALANCE && centerModeProp != CrankCenterMode.CADENCE) "Bal/Cad" else null,
+            if (showBalanceCadencePageProp && centerModeProp != CrankCenterMode.BALANCE && centerModeProp != CrankCenterMode.CADENCE) "Balance" else null,
             if (showPositionPageProp) "Posición" else null,
         )
         return if (active.isEmpty()) "Vista por defecto" else active.joinToString(" · ")
@@ -783,7 +801,7 @@ class PhaseFieldsActivity : Activity() {
             val contentTop = headerH + dp(4f)
             val contentBot = h - dp(6f)
             if (showDials) {
-                val dialAreaBot = contentTop + (contentBot - contentTop) * 0.46f
+                val dialAreaBot = if (config.showEmbeddedRotaryInPhase) contentTop + (contentBot - contentTop) * 0.50f else contentBot
                 val r = min((w * 0.21f), (dialAreaBot - contentTop) * 0.45f)
                 val cy = (contentTop + dialAreaBot) * 0.5f
                 val cxL = w * 0.28f
@@ -807,18 +825,20 @@ class PhaseFieldsActivity : Activity() {
                 canvas.drawText(if (config.showLeftRightLabels) "I" else "FP", cxL, cy + text.textSize * 0.35f, text)
                 canvas.drawText(if (config.showLeftRightLabels) "D" else "P", cxR, cy + text.textSize * 0.35f, text)
 
-                val cardTop = dialAreaBot + dp(4f)
-                rect.set(dp(8f), cardTop, w - dp(8f), contentBot)
-                fill.color = t.surface
-                canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
+                if (config.showEmbeddedRotaryInPhase) {
+                    val cardTop = dialAreaBot + dp(4f)
+                    rect.set(dp(8f), cardTop, w - dp(8f), contentBot)
+                    fill.color = t.surface
+                    canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
 
-                text.color = t.text
-                text.textSize = dp(12f)
-                canvas.drawText("144°–241°  |  148°–239°", w * 0.5f, rect.centerY() - dp(3f), text)
-                text.color = t.quiet
-                text.textSize = dp(10.5f)
-                val navLabel = if (config.pageAutoLoop) "AUTO-LOOP ${config.autoLoopSeconds}s" else "ROTACIÓN POR TOQUE"
-                canvas.drawText(navLabel, w * 0.5f, rect.centerY() + dp(13f), text)
+                    text.color = t.text
+                    text.textSize = dp(12f)
+                    canvas.drawText("144°–241°  |  148°–239°", w * 0.5f, rect.centerY() - dp(3f), text)
+                    text.color = t.quiet
+                    text.textSize = dp(10.5f)
+                    val navLabel = if (config.pageAutoLoop) "AUTO-LOOP ${config.autoLoopSeconds}s" else "ROTACIÓN POR TOQUE"
+                    canvas.drawText(navLabel, w * 0.5f, rect.centerY() + dp(13f), text)
+                }
             } else {
                 rect.set(dp(8f), contentTop, w - dp(8f), contentBot)
                 fill.color = t.surface

@@ -152,6 +152,7 @@ fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     return listOf(
         GraphicDynamicsType(extension, "ciclo-dinamico", FieldKind.FULL),
         GraphicDynamicsType(extension, "fase-potencia", FieldKind.PHASE),
+        GraphicDynamicsType(extension, "rotacion-dinamica", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "pco", FieldKind.PCO),
         GraphicDynamicsType(extension, "posicion", FieldKind.POSITION),
         num("fp-izq") { it.avg3?.ppLeft?.arc },
