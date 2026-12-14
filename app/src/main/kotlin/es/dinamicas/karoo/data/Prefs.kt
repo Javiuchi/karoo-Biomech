@@ -18,11 +18,12 @@ enum class HeaderSpeedMode {
 }
 
 enum class CrankCenterMode {
+    LEFT_RIGHT,
     POWER,
     BALANCE,
     PCO,
     CADENCE,
-    LEFT_RIGHT,
+    PEAK,
 }
 
 enum class PowerDialMode {
@@ -52,13 +53,17 @@ data class PhaseDisplayConfig(
     val balanceAutoLoop: Boolean = false,
     val autoLoopSeconds: Int = 4,
     val headerSpeedMode: HeaderSpeedMode = HeaderSpeedMode.AUTO_LOOP,
-    val headerSpeedCycleSeconds: Int = 12,
+    val headerSpeedCycleSeconds: Int = 6,
     val headerSpeedAvgSeconds: Int = 3,
+    // Páginas elegibles en la tarjeta inferior
     val showPageFp: Boolean = true,
     val showPagePpp: Boolean = true,
     val showPageBalanceCadence: Boolean = true,
     val showPagePco: Boolean = true,
     val showPagePosition: Boolean = true,
+    val showPageAvgPower: Boolean = true,
+    val showPageNormalizedPower: Boolean = true,
+    // Detalles dentro de FP y Pico
     val showNowPp: Boolean = true,
     val showAvgPp: Boolean = true,
     val showNowPpRange: Boolean = true,
@@ -67,6 +72,7 @@ data class PhaseDisplayConfig(
     val showAvgPpp: Boolean = true,
     val showNowPppRange: Boolean = true,
     val showAvgPppRange: Boolean = false,
+    // Rotación de la tarjeta inferior (por defecto TOQUE)
     val pageTapRotation: Boolean = true,
     val pageRotationMode: PageRotationMode = PageRotationMode.TAP,
     val pageAutoLoop: Boolean = false,
@@ -80,6 +86,8 @@ data class PhaseDisplayConfig(
             showPageBalanceCadence,
             showPagePco,
             showPagePosition,
+            showPageAvgPower,
+            showPageNormalizedPower,
         ).count { it }
 
     companion object {
@@ -143,14 +151,6 @@ class Prefs(private val context: Context) {
         get() = sp.getLong(KEY_CURRENT_RIDE_ID, 0L)
         set(value) = sp.edit().putLong(KEY_CURRENT_RIDE_ID, value).apply()
 
-    var currentRideIdNullable: Long?
-        get() = if (sp.contains(KEY_CURRENT_RIDE_ID)) sp.getLong(KEY_CURRENT_RIDE_ID, 0L) else null
-        set(value) {
-            val ed = sp.edit()
-            if (value == null) ed.remove(KEY_CURRENT_RIDE_ID) else ed.putLong(KEY_CURRENT_RIDE_ID, value)
-            ed.apply()
-        }
-
     // --- Vinculación de dispositivo ANT+ ---
     var deviceNumber: Int
         get() = sp.getInt(KEY_DEVICE_NUMBER, 0)
@@ -159,6 +159,11 @@ class Prefs(private val context: Context) {
     var deviceAutoLearned: Boolean
         get() = sp.getBoolean(KEY_DEVICE_AUTO_LEARNED, false)
         set(value) = sp.edit().putBoolean(KEY_DEVICE_AUTO_LEARNED, value).apply()
+
+    // --- Frecuencia de rotación de velocidad (VEL / MED) ---
+    var headerSpeedSeconds: Int
+        get() = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 6).coerceIn(2, 60)
+        set(value) = sp.edit().putInt(KEY_HEADER_SPEED_CYCLE_SEC, value.coerceIn(2, 60)).apply()
 
     // --- Propiedades 6L usadas por PhaseFieldsActivity ---
     var showCranks: Boolean
@@ -210,8 +215,8 @@ class Prefs(private val context: Context) {
         }
 
     var autoLoopSeconds: Int
-        get() = sp.getInt(KEY_AUTO_LOOP_SEC, 4).coerceAtLeast(2)
-        set(value) = sp.edit().putInt(KEY_AUTO_LOOP_SEC, value.coerceAtLeast(2)).apply()
+        get() = sp.getInt(KEY_AUTO_LOOP_SEC, 4).coerceIn(2, 60)
+        set(value) = sp.edit().putInt(KEY_AUTO_LOOP_SEC, value.coerceIn(2, 60)).apply()
 
     var showNowPp: Boolean
         get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
@@ -256,6 +261,14 @@ class Prefs(private val context: Context) {
     var showPositionPage: Boolean
         get() = sp.getBoolean(KEY_PAGE_POS, true)
         set(value) = sp.edit().putBoolean(KEY_PAGE_POS, value).apply()
+
+    var showAvgPowerPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_AVG_POWER, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_AVG_POWER, value).apply()
+
+    var showNormalizedPowerPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_NP_POWER, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_NP_POWER, value).apply()
 
     // --- Propiedades 4L usadas por PhaseFieldsActivity ---
     var showCranks4L: Boolean
@@ -306,8 +319,8 @@ class Prefs(private val context: Context) {
         }
 
     var autoLoopSeconds4L: Int
-        get() = sp.getInt("4l_$KEY_AUTO_LOOP_SEC", autoLoopSeconds).coerceAtLeast(2)
-        set(value) = sp.edit().putInt("4l_$KEY_AUTO_LOOP_SEC", value.coerceAtLeast(2)).apply()
+        get() = sp.getInt("4l_$KEY_AUTO_LOOP_SEC", autoLoopSeconds).coerceIn(2, 60)
+        set(value) = sp.edit().putInt("4l_$KEY_AUTO_LOOP_SEC", value.coerceIn(2, 60)).apply()
 
     var showNowPp4L: Boolean
         get() = sp.getBoolean("4l_$KEY_SHOW_NOW_PP", showNowPp)
@@ -352,6 +365,14 @@ class Prefs(private val context: Context) {
     var showPositionPage4L: Boolean
         get() = sp.getBoolean("4l_$KEY_PAGE_POS", showPositionPage)
         set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_POS", value).apply()
+
+    var showAvgPowerPage4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_AVG_POWER", showAvgPowerPage)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_AVG_POWER", value).apply()
+
+    var showNormalizedPowerPage4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_NP_POWER", showNormalizedPowerPage)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_NP_POWER", value).apply()
 
     // --- Propiedades usadas por WarningsActivity ---
     var warnPcoEnabled: Boolean
@@ -462,13 +483,15 @@ class Prefs(private val context: Context) {
             balanceAutoLoop = balanceAutoLoop,
             autoLoopSeconds = autoLoopSeconds,
             headerSpeedMode = headerMode,
-            headerSpeedCycleSeconds = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 12).coerceAtLeast(10),
-            headerSpeedAvgSeconds = sp.getInt(KEY_HEADER_SPEED_AVG_SEC, 3).coerceAtLeast(2),
+            headerSpeedCycleSeconds = headerSpeedSeconds,
+            headerSpeedAvgSeconds = maxOf(1, headerSpeedSeconds / 2),
             showPageFp = fpEnabled,
             showPagePpp = pppEnabled,
             showPageBalanceCadence = showBalanceCadencePage,
             showPagePco = showPcoPage,
             showPagePosition = showPositionPage,
+            showPageAvgPower = showAvgPowerPage,
+            showPageNormalizedPower = showNormalizedPowerPage,
             showNowPp = showNowPp,
             showAvgPp = showAvgPp,
             showNowPpRange = showNowPpRange,
@@ -505,13 +528,15 @@ class Prefs(private val context: Context) {
             balanceAutoLoop = balanceAutoLoop4L,
             autoLoopSeconds = autoLoopSeconds4L,
             headerSpeedMode = headerMode,
-            headerSpeedCycleSeconds = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 12).coerceAtLeast(10),
-            headerSpeedAvgSeconds = sp.getInt(KEY_HEADER_SPEED_AVG_SEC, 3).coerceAtLeast(2),
+            headerSpeedCycleSeconds = headerSpeedSeconds,
+            headerSpeedAvgSeconds = maxOf(1, headerSpeedSeconds / 2),
             showPageFp = fpEnabled,
             showPagePpp = pppEnabled,
             showPageBalanceCadence = showBalanceCadencePage4L,
             showPagePco = showPcoPage4L,
             showPagePosition = showPositionPage4L,
+            showPageAvgPower = showAvgPowerPage4L,
+            showPageNormalizedPower = showNormalizedPowerPage4L,
             showNowPp = showNowPp4L,
             showAvgPp = showAvgPp4L,
             showNowPpRange = showNowPpRange4L,
@@ -589,6 +614,8 @@ class Prefs(private val context: Context) {
         private const val KEY_PAGE_BAL_CAD = "show_page_bal_cad"
         private const val KEY_PAGE_PCO = "show_page_pco"
         private const val KEY_PAGE_POS = "show_page_pos"
+        private const val KEY_PAGE_AVG_POWER = "show_page_avg_power"
+        private const val KEY_PAGE_NP_POWER = "show_page_np_power"
 
         private const val KEY_SHOW_NOW_PP = "show_now_pp"
         private const val KEY_SHOW_AVG_PP = "show_avg_pp"
