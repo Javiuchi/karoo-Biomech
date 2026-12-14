@@ -37,7 +37,7 @@ private enum class AlertGroup {
     CADENCE,
 }
 
-/** Configuración modular de umbrales y alertas agrupada por métrica. */
+/** Configuración modular de umbrales y alertas con checkbox explícito por métrica. */
 class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -125,30 +125,28 @@ class WarningsActivity : Activity() {
     private fun rebuildUi(savedScrollY: Int) {
         val t = prefs.warningThresholds()
         val root = vertical()
+        val labelColor = uiTheme().text
 
         val headerCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("UMBRALES Y ALERTAS"))
         }
         root.addCard(headerCard)
 
-        val pcoActive = t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.PCO,
             title = "PCO (mm por pierna)",
-            summary = statusSummary(
-                enabled = pcoActive,
-                detail = "Izq ±${t.pcoLeftMaxMm} mm · Der ±${t.pcoRightMaxMm} mm · ${t.beepPcoTone.label}",
-            ),
-            hasActiveAlert = pcoActive,
+            checked = t.pcoEnabled,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.warnPcoEnabled = checked
+                if (checked) expandedGroup = AlertGroup.PCO
+                refreshKeepingScroll()
+            },
+            summary = "Izq ±${t.pcoLeftMaxMm} mm · Der ±${t.pcoRightMaxMm} mm · ${t.beepPcoTone.label}",
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.PCO, t), heightPx = dpi(54))
-            box.addFull(
-                thresholdTitle(
-                    if (t.pcoLeftMaxMm == 0) "PCO Izq: desactivado (0 mm)"
-                    else "PCO Izq: aviso > ±${t.pcoLeftMaxMm} mm",
-                ),
-            )
+            box.addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "PCO Izq: desactivado (0 mm)" else "PCO Izq: aviso > ±${t.pcoLeftMaxMm} mm"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm - 1).coerceAtLeast(0); refreshKeepingScroll() },
@@ -156,13 +154,7 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPcoLeftMaxMm = 0; refreshKeepingScroll() },
                 ),
             )
-
-            box.addFull(
-                thresholdTitle(
-                    if (t.pcoRightMaxMm == 0) "PCO Der: desactivado (0 mm)"
-                    else "PCO Der: aviso > ±${t.pcoRightMaxMm} mm",
-                ),
-            )
+            box.addFull(thresholdTitle(if (t.pcoRightMaxMm == 0) "PCO Der: desactivado (0 mm)" else "PCO Der: aviso > ±${t.pcoRightMaxMm} mm"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.warnPcoRightMaxMm = (prefs.warnPcoRightMaxMm - 1).coerceAtLeast(0); refreshKeepingScroll() },
@@ -170,40 +162,31 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPcoRightMaxMm = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle("Alerta sonora"))
-            box.addFull(
-                alertToggleButton(
-                    label = if (t.beepPcoEnabled) "Pitido PCO: ON" else "Pitido PCO: OFF",
-                    active = t.beepPcoEnabled,
-                ) {
-                    prefs.beepPcoEnabled = !prefs.beepPcoEnabled
-                    refreshKeepingScroll()
-                },
-            )
-            box.addFull(
-                toneSelectorButton(
-                    label = "Tono: ${t.beepPcoTone.label}",
-                    active = t.beepPcoEnabled,
-                ) {
-                    val next = nextTone(t.beepPcoTone)
-                    prefs.beepPcoTone = next
-                    if (t.beepPcoEnabled) playTonePreview(next)
-                    refreshKeepingScroll()
-                },
-            )
+            box.addFull(alertToggleButton(if (t.beepPcoEnabled) "Pitido PCO: ON" else "Pitido PCO: OFF", t.beepPcoEnabled) {
+                prefs.beepPcoEnabled = !prefs.beepPcoEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepPcoTone.label}", t.beepPcoEnabled) {
+                val next = nextTone(t.beepPcoTone)
+                prefs.beepPcoTone = next
+                if (t.beepPcoEnabled) playTonePreview(next)
+                refreshKeepingScroll()
+            })
         }
 
-        val arcsActive = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.ARCS,
-            title = "Fase de potencia (FP y Pico P)",
-            summary = statusSummary(
-                enabled = arcsActive,
-                detail = "FP ±${t.ppLeftTolerancePct}%/${t.ppRightTolerancePct}% · Pico ±${t.pppLeftTolerancePct}%/${t.pppRightTolerancePct}% · ${t.beepArcTone.label}",
-            ),
-            hasActiveAlert = arcsActive,
+            title = "Fase de potencia (FP y Pico)",
+            checked = t.arcsEnabled,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.warnArcsEnabled = checked
+                if (checked) expandedGroup = AlertGroup.ARCS
+                refreshKeepingScroll()
+            },
+            summary = "FP ±${t.ppLeftTolerancePct}%/${t.ppRightTolerancePct}% · Pico ±${t.pppLeftTolerancePct}%/${t.pppRightTolerancePct}% · ${t.beepArcTone.label}",
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.ARCS, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(formatArcLine("FP", "Izq", t.ppLeftTolerancePct, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG)))
@@ -214,7 +197,6 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPpLeftTolerancePct = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle(formatArcLine("FP", "Der", t.ppRightTolerancePct, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG)))
             box.addFull(
                 thresholdControls(
@@ -223,7 +205,6 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPpRightTolerancePct = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle(formatArcLine("Pico P", "Izq", t.pppLeftTolerancePct, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG)))
             box.addFull(
                 thresholdControls(
@@ -232,7 +213,6 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPppLeftTolerancePct = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle(formatArcLine("Pico P", "Der", t.pppRightTolerancePct, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG)))
             box.addFull(
                 thresholdControls(
@@ -241,57 +221,38 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnPppRightTolerancePct = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle("Alertas sonoras de arcos"))
-            box.addFull(
-                alertToggleButton(
-                    label = if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF",
-                    active = t.beepArcPpEnabled,
-                ) {
-                    prefs.beepArcPpEnabled = !prefs.beepArcPpEnabled
-                    refreshKeepingScroll()
-                },
-            )
-            box.addFull(
-                alertToggleButton(
-                    label = if (t.beepArcPppEnabled) "Pitido Pico P: ON" else "Pitido Pico P: OFF",
-                    active = t.beepArcPppEnabled,
-                ) {
-                    prefs.beepArcPppEnabled = !prefs.beepArcPppEnabled
-                    refreshKeepingScroll()
-                },
-            )
-            box.addFull(
-                toneSelectorButton(
-                    label = "Tono: ${t.beepArcTone.label}",
-                    active = t.beepArcPpEnabled || t.beepArcPppEnabled,
-                ) {
-                    val next = nextTone(t.beepArcTone)
-                    prefs.beepArcTone = next
-                    if (t.beepArcPpEnabled || t.beepArcPppEnabled) playTonePreview(next)
-                    refreshKeepingScroll()
-                },
-            )
+            box.addFull(alertToggleButton(if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF", t.beepArcPpEnabled) {
+                prefs.beepArcPpEnabled = !prefs.beepArcPpEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(alertToggleButton(if (t.beepArcPppEnabled) "Pitido Pico P: ON" else "Pitido Pico P: OFF", t.beepArcPppEnabled) {
+                prefs.beepArcPppEnabled = !prefs.beepArcPppEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepArcTone.label}", t.beepArcPpEnabled || t.beepArcPppEnabled) {
+                val next = nextTone(t.beepArcTone)
+                prefs.beepArcTone = next
+                if (t.beepArcPpEnabled || t.beepArcPppEnabled) playTonePreview(next)
+                refreshKeepingScroll()
+            })
         }
 
-        val balanceActive = t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.BALANCE,
             title = "Equilibrio / Balance",
-            summary = statusSummary(
-                enabled = balanceActive,
-                detail = if (t.balanceMaxImbalancePct == 0) "Off · ${t.beepBalanceTone.label}" else "> ${t.balanceMaxImbalancePct}% · ${t.beepBalanceTone.label}",
-            ),
-            hasActiveAlert = balanceActive,
+            checked = t.balanceEnabled,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.warnBalanceEnabled = checked
+                if (checked) expandedGroup = AlertGroup.BALANCE
+                refreshKeepingScroll()
+            },
+            summary = if (t.balanceMaxImbalancePct == 0) "Off · ${t.beepBalanceTone.label}" else "> ${t.balanceMaxImbalancePct}% · ${t.beepBalanceTone.label}",
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.BALANCE, t), heightPx = dpi(54))
-            box.addFull(
-                thresholdTitle(
-                    if (t.balanceMaxImbalancePct == 0) "Balance: desactivado (0 %)"
-                    else "Balance: aviso si desvía > ${t.balanceMaxImbalancePct} %",
-                ),
-            )
+            box.addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "Balance: desactivado (0 %)" else "Balance: aviso si desvía > ${t.balanceMaxImbalancePct} %"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.warnBalanceMaxImbalancePct = (prefs.warnBalanceMaxImbalancePct - 1).coerceAtLeast(0); refreshKeepingScroll() },
@@ -299,48 +260,34 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnBalanceMaxImbalancePct = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle("Alerta sonora"))
-            box.addFull(
-                alertToggleButton(
-                    label = if (t.beepBalanceEnabled) "Pitido Balance: ON" else "Pitido Balance: OFF",
-                    active = t.beepBalanceEnabled,
-                ) {
-                    prefs.beepBalanceEnabled = !prefs.beepBalanceEnabled
-                    refreshKeepingScroll()
-                },
-            )
-            box.addFull(
-                toneSelectorButton(
-                    label = "Tono: ${t.beepBalanceTone.label}",
-                    active = t.beepBalanceEnabled,
-                ) {
-                    val next = nextTone(t.beepBalanceTone)
-                    prefs.beepBalanceTone = next
-                    if (t.beepBalanceEnabled) playTonePreview(next)
-                    refreshKeepingScroll()
-                },
-            )
+            box.addFull(alertToggleButton(if (t.beepBalanceEnabled) "Pitido Balance: ON" else "Pitido Balance: OFF", t.beepBalanceEnabled) {
+                prefs.beepBalanceEnabled = !prefs.beepBalanceEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepBalanceTone.label}", t.beepBalanceEnabled) {
+                val next = nextTone(t.beepBalanceTone)
+                prefs.beepBalanceTone = next
+                if (t.beepBalanceEnabled) playTonePreview(next)
+                refreshKeepingScroll()
+            })
         }
 
-        val cadenceActive = t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
         addGroupBlock(
             root = root,
             group = AlertGroup.CADENCE,
             title = "Cadencia (rpm)",
-            summary = statusSummary(
-                enabled = cadenceActive,
-                detail = "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${t.beepCadenceTone.label}",
-            ),
-            hasActiveAlert = cadenceActive,
+            checked = t.cadenceEnabled,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.warnCadenceEnabled = checked
+                if (checked) expandedGroup = AlertGroup.CADENCE
+                refreshKeepingScroll()
+            },
+            summary = "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${t.beepCadenceTone.label}",
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.CADENCE, t), heightPx = dpi(54))
-            box.addFull(
-                thresholdTitle(
-                    if (t.cadenceMinRpm == 0) "Mínima: desactivada"
-                    else "Mínima: aviso < ${t.cadenceMinRpm} rpm",
-                ),
-            )
+            box.addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "Mínima: desactivada" else "Mínima: aviso < ${t.cadenceMinRpm} rpm"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.warnCadenceMinRpm = (prefs.warnCadenceMinRpm - 1).coerceAtLeast(0); refreshKeepingScroll() },
@@ -348,13 +295,7 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnCadenceMinRpm = 0; refreshKeepingScroll() },
                 ),
             )
-
-            box.addFull(
-                thresholdTitle(
-                    if (t.cadenceMaxRpm == 0) "Máxima: desactivada"
-                    else "Máxima: aviso > ${t.cadenceMaxRpm} rpm",
-                ),
-            )
+            box.addFull(thresholdTitle(if (t.cadenceMaxRpm == 0) "Máxima: desactivada" else "Máxima: aviso > ${t.cadenceMaxRpm} rpm"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.warnCadenceMaxRpm = (prefs.warnCadenceMaxRpm - 1).coerceAtLeast(50); refreshKeepingScroll() },
@@ -362,28 +303,17 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.warnCadenceMaxRpm = 0; refreshKeepingScroll() },
                 ),
             )
-
             box.addFull(thresholdTitle("Alerta sonora"))
-            box.addFull(
-                alertToggleButton(
-                    label = if (t.beepCadenceEnabled) "Pitido Cadencia: ON" else "Pitido Cadencia: OFF",
-                    active = t.beepCadenceEnabled,
-                ) {
-                    prefs.beepCadenceEnabled = !prefs.beepCadenceEnabled
-                    refreshKeepingScroll()
-                },
-            )
-            box.addFull(
-                toneSelectorButton(
-                    label = "Tono: ${t.beepCadenceTone.label}",
-                    active = t.beepCadenceEnabled,
-                ) {
-                    val next = nextTone(t.beepCadenceTone)
-                    prefs.beepCadenceTone = next
-                    if (t.beepCadenceEnabled) playTonePreview(next)
-                    refreshKeepingScroll()
-                },
-            )
+            box.addFull(alertToggleButton(if (t.beepCadenceEnabled) "Pitido Cadencia: ON" else "Pitido Cadencia: OFF", t.beepCadenceEnabled) {
+                prefs.beepCadenceEnabled = !prefs.beepCadenceEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepCadenceTone.label}", t.beepCadenceEnabled) {
+                val next = nextTone(t.beepCadenceTone)
+                prefs.beepCadenceTone = next
+                if (t.beepCadenceEnabled) playTonePreview(next)
+                refreshKeepingScroll()
+            })
         }
 
         scrollView.removeAllViews()
@@ -394,22 +324,19 @@ class WarningsActivity : Activity() {
         }
     }
 
-    private fun statusSummary(enabled: Boolean, detail: String): String {
-        val stateText = if (enabled) "ON" else "OFF"
-        return "[$stateText] $detail"
-    }
-
     private fun addGroupBlock(
         root: LinearLayout,
         group: AlertGroup,
         title: String,
+        checked: Boolean,
+        textColor: Int,
+        onCheckedChange: (Boolean) -> Unit,
         summary: String,
-        hasActiveAlert: Boolean,
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedGroup == group
-        val accent = if (hasActiveAlert) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
-        val groupCard = cardContainer(accentBorder = isOpen).apply {
+        val accent = if (checked) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
+        val groupCard = cardContainer(accentBorder = isOpen || checked).apply {
             if (isOpen) {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -420,21 +347,29 @@ class WarningsActivity : Activity() {
             }
         }
 
-        val headerBtn = modernButton(
-            text = "$title\n$summary",
-            selected = isOpen || hasActiveAlert,
+        val cb = styledCheckBox(
+            label = title,
+            initial = checked,
+            textColor = if (checked) Color.rgb(0, 230, 118) else textColor,
+            onChanged = onCheckedChange,
+        )
+        groupCard.addFull(cb)
+
+        val detailBtn = modernButton(
+            text = summary,
+            selected = isOpen || checked,
             accent = accent,
         ) {
             expandedGroup = if (expandedGroup == group) null else group
             refreshKeepingScroll()
         }.apply {
-            textSize = 14f
+            textSize = 13.5f
             maxLines = 2
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = dpi(54)
-            setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+            minHeight = dpi(44)
+            setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
         }
-        groupCard.addFull(headerBtn)
+        groupCard.addFull(detailBtn)
 
         if (isOpen) {
             val content = LinearLayout(this).apply {
@@ -553,13 +488,10 @@ class WarningsActivity : Activity() {
             canvas.drawRoundRect(barRect, dp(4f), dp(4f), fill)
 
             val frac = when (group) {
-                AlertGroup.PCO -> ((max(t.pcoLeftMaxMm, t.pcoRightMaxMm)).coerceIn(0, 20) / 20f)
-                AlertGroup.ARCS -> ((max(t.ppLeftTolerancePct, t.ppRightTolerancePct)).coerceIn(0, 100) / 100f)
-                AlertGroup.BALANCE -> (t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f)
-                AlertGroup.CADENCE -> {
-                    val span = (t.cadenceMaxRpm - t.cadenceMinRpm).coerceIn(0, 120)
-                    span / 120f
-                }
+                AlertGroup.PCO -> max(t.pcoLeftMaxMm, t.pcoRightMaxMm).coerceIn(0, 20) / 20f
+                AlertGroup.ARCS -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
+                AlertGroup.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
+                AlertGroup.CADENCE -> (t.cadenceMaxRpm - t.cadenceMinRpm).coerceIn(0, 120) / 120f
             }
 
             if (frac > 0f) {

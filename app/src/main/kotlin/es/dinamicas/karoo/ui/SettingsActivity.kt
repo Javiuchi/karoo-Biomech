@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.data.AntController
+import es.dinamicas.karoo.data.DynamicsHub
+import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +33,7 @@ private enum class PedalSettingsSection {
     LIVE_TEST,
 }
 
-/** Configuración de enlace ANT+ y prueba de lectura de los pedales. */
+/** Vinculación de dispositivo ANT+ y prueba/diagnóstico en vivo unificados. */
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -41,12 +43,11 @@ class SettingsActivity : Activity() {
     private var liveJob: Job? = null
     private var scanActive = false
     private var liveStatusView: TextView? = null
+    private var diagView: TextView? = null
     private var previewView: PedalLinkPreviewView? = null
+    private var liveFieldView: LiveFieldView? = null
 
-    private var currentStatus: AntLinkStatus = AntLinkStatus.STOPPED
-    private var currentPowerW: Int? = null
-    private var currentCadenceRpm: Int? = null
-    private var currentHasDynamics: Boolean = false
+    private var currentState: LiveState = LiveState()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,13 +80,9 @@ class SettingsActivity : Activity() {
         liveJob?.cancel()
         liveJob = scope.launch {
             AntController.live.collect { st ->
+                currentState = st
                 val n = st.now
                 val dn = prefs.deviceNumber
-                currentStatus = st.status
-                currentPowerW = n.powerW
-                currentCadenceRpm = n.cadenceRpm
-                currentHasDynamics = n.hasDynamics
-
                 val modeTxt = if (dn == 0) "Automático" else "ID #$dn"
                 val stTxt = when (st.status) {
                     AntLinkStatus.STARTING -> "Iniciando ANT+"
@@ -98,6 +95,9 @@ class SettingsActivity : Activity() {
                 liveStatusView?.text =
                     "$modeTxt · $stTxt\n" +
                         "Potencia: ${n.powerW ?: "—"} W · Cadencia: ${n.cadenceRpm ?: "—"} rpm · Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
+                diagView?.text =
+                    "ANT: $stTxt · din:${if (n.hasDynamics) "SI" else "NO"}\n" +
+                        DynamicsHub.pageCountsSummary()
                 previewView?.updateTelemetry(
                     deviceNumber = dn,
                     status = st.status,
@@ -105,6 +105,7 @@ class SettingsActivity : Activity() {
                     cadenceRpm = n.cadenceRpm,
                     hasDynamics = n.hasDynamics,
                 )
+                liveFieldView?.state = st
             }
         }
     }
@@ -115,7 +116,7 @@ class SettingsActivity : Activity() {
         liveJob?.cancel()
         liveJob = null
         AntController.release(HOLDER)
-        currentStatus = AntLinkStatus.STOPPED
+        currentState = LiveState(status = AntLinkStatus.STOPPED)
         if (updateUi) {
             refreshKeepingScroll()
         }
@@ -142,9 +143,10 @@ class SettingsActivity : Activity() {
         val cyan = Color.rgb(0, 229, 255)
         val amber = Color.rgb(255, 145, 0)
         val green = Color.rgb(0, 230, 118)
+        val labelColor = uiTheme().text
 
         val topCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("PEDALES ANT+"))
+            addFull(titleText("VINCULACIÓN DISPOSITIVO"))
         }
         root.addCard(topCard)
 
@@ -157,7 +159,7 @@ class SettingsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PedalSettingsSection.LINK_AND_ID,
-            title = "Enlace e ID del medidor",
+            title = "Enlace e ID del medidor ANT+",
             summary = linkSummary,
             accent = cyan,
             hasActiveOption = prefs.deviceNumber > 0 || prefs.deviceAutoLearned,
@@ -168,15 +170,17 @@ class SettingsActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, dpi(2), 0, dpi(4))
                     addView(
-                        modernButton(
-                            text = if (isAuto) "Automático (ID 0) · Activo" else "Automático (ID 0)",
-                            selected = isAuto,
-                            accent = cyan,
-                        ) {
-                            prefs.deviceNumber = 0
-                            prefs.deviceAutoLearned = false
-                            refreshKeepingScroll()
-                        }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
+                        styledCheckBox(
+                            label = "Automático (ID 0)",
+                            initial = isAuto,
+                            textColor = if (isAuto) green else labelColor,
+                        ) { checked ->
+                            if (checked) {
+                                prefs.deviceNumber = 0
+                                prefs.deviceAutoLearned = false
+                                refreshKeepingScroll()
+                            }
+                        },
                     )
                 },
             )
@@ -204,19 +208,19 @@ class SettingsActivity : Activity() {
             )
         }
 
-        val testSummary = if (scanActive) "Prueba activa" else "Prueba de lectura"
+        val testSummary = if (scanActive) "Prueba activa" else "Prueba y diagnóstico en vivo"
 
         addSectionBlock(
             root = root,
             section = PedalSettingsSection.LIVE_TEST,
-            title = "Comprobación en vivo (prueba)",
+            title = "Prueba y diagnóstico en vivo",
             summary = testSummary,
             accent = green,
             hasActiveOption = scanActive,
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Comprueba si el medidor responde y envía potencia, cadencia y dinámicas antes de salir.",
+                    "Comprueba el enlace ANT+, las dinámicas, la vista en vivo y los contadores de tramas.",
                     quiet = true,
                 ).apply { setPadding(0, 0, 0, dpi(6)) },
             )
@@ -236,12 +240,13 @@ class SettingsActivity : Activity() {
             )
 
             val pv = PedalLinkPreviewView(this).apply {
+                val n = currentState.now
                 updateTelemetry(
                     deviceNumber = prefs.deviceNumber,
-                    status = currentStatus,
-                    powerW = currentPowerW,
-                    cadenceRpm = currentCadenceRpm,
-                    hasDynamics = currentHasDynamics,
+                    status = currentState.status,
+                    powerW = n.powerW,
+                    cadenceRpm = n.cadenceRpm,
+                    hasDynamics = n.hasDynamics,
                 )
             }
             previewView = pv
@@ -255,6 +260,35 @@ class SettingsActivity : Activity() {
             }
             liveStatusView = infoTv
             box.addFull(infoTv)
+
+            if (scanActive) {
+                val lfv = LiveFieldView(this).apply {
+                    state = currentState
+                }
+                liveFieldView = lfv
+                box.addFull(lfv, heightPx = dpi(300))
+
+                val dTv = bodyText(
+                    "ANT: iniciando\n" + DynamicsHub.pageCountsSummary(),
+                    quiet = true,
+                ).apply {
+                    setPadding(0, dpi(6), 0, dpi(2))
+                }
+                diagView = dTv
+                box.addFull(dTv)
+
+                box.addFull(
+                    bodyText(
+                        "ANT: estado del enlace y datos básicos de potencia y cadencia.\n" +
+                            "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
+                            "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
+                        quiet = true,
+                    ).apply {
+                        textSize = 12.5f
+                        setPadding(0, dpi(4), 0, dpi(2))
+                    },
+                )
+            }
         }
 
         scrollView.removeAllViews()

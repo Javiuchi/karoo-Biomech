@@ -41,10 +41,9 @@ fun Context.dpi(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 fun Context.isNight(): Boolean =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 fun Context.uiTheme(): Theme = Theme(isNight())
-fun Context.bodyTextPx(): Float = 18f * resources.displayMetrics.scaledDensity
+fun Context.bodyTextPx(): Float = 19f * resources.displayMetrics.scaledDensity
 
 private val accentCyan = Color.rgb(0, 229, 255)
-private val accentAmber = Color.rgb(255, 145, 0)
 private val cardDarkBg = Color.rgb(18, 24, 34)
 private val cardLightBg = Color.rgb(236, 240, 246)
 private val cardDarkBorder = Color.rgb(42, 58, 82)
@@ -100,13 +99,8 @@ private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
             canvas.drawPath(p, paint)
         }
 
-        override fun setAlpha(alpha: Int) {
-            paint.alpha = alpha
-        }
-
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
-            paint.colorFilter = colorFilter
-        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
 
         @Deprecated("Deprecated in Java")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
@@ -147,9 +141,7 @@ fun Context.styledCheckBox(
     setOnCheckedChangeListener { _, checked -> onChanged(checked) }
 }
 
-fun Context.cardContainer(
-    accentBorder: Boolean = false,
-): LinearLayout {
+fun Context.cardContainer(accentBorder: Boolean = false): LinearLayout {
     val night = isNight()
     val bg = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -288,7 +280,7 @@ class PedalsView(context: Context) : View(context) {
     }
 }
 
-/** El campo completo en vivo, para probar los pedales sin empezar una actividad. */
+/** Vista en vivo para prueba y diagnóstico. */
 class LiveFieldView(context: Context) : View(context) {
     var state: LiveState = LiveState()
         set(v) { field = v; invalidate() }
@@ -377,10 +369,7 @@ class SplitBarView(context: Context) : View(context) {
     }
 }
 
-/**
- * Gráfica temporal sencilla: varias series con huecos (NaN), eje Y automático o fijo y, opcionalmente,
- * una franja inferior con la posición (sentado / de pie).
- */
+/** Gráfica temporal sencilla. */
 class TimeSeriesView(context: Context) : View(context) {
     data class Series(val name: String, val values: FloatArray, val color: Int)
 

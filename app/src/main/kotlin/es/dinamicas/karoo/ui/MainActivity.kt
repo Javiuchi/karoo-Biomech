@@ -9,26 +9,11 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import es.dinamicas.karoo.ant.AntLinkStatus
-import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.Prefs
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /** Pantalla principal de KAROO BIOMECH. */
 class MainActivity : Activity() {
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var liveJob: Job? = null
     private lateinit var status: TextView
-    private lateinit var live: LiveFieldView
-    private lateinit var liveCard: LinearLayout
-    private lateinit var liveHelpCard: LinearLayout
-    private lateinit var liveHelp: TextView
-    private var liveOn = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +52,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row1.addView(
-            equalMenuButton("Pedales ANT+") {
+            equalMenuButton("Vinculación dispositivo") {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
@@ -110,42 +95,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         row3.addView(
-            equalMenuButton("Actividades") {
+            equalMenuButton("Actividades", accent = Color.rgb(0, 230, 118)) {
                 startActivity(Intent(this, ActivitiesActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
-        )
-        row3.addView(
-            equalMenuButton("Probar en vivo", accent = Color.rgb(0, 230, 118)) { toggleLive() },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f),
         )
         menuCard.addFull(row3)
 
         root.addCard(menuCard, bottomMarginDp = 10)
-
-        liveCard = cardContainer(accentBorder = true).apply {
-            visibility = LinearLayout.GONE
-            setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
-            live = LiveFieldView(this@MainActivity)
-            addFull(live, dpi(300))
-        }
-        root.addCard(liveCard, bottomMarginDp = 10)
-
-        liveHelpCard = cardContainer(accentBorder = false).apply {
-            visibility = LinearLayout.GONE
-            addFull(sectionText("DIAGNÓSTICO ANT+"))
-            liveHelp = bodyText(
-                "ANT: estado del enlace y datos básicos de potencia y cadencia.\n" +
-                    "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
-                    "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
-                quiet = true,
-            ).apply {
-                setPadding(0, dpi(2), 0, dpi(4))
-                setLineSpacing(dpi(2).toFloat(), 1.15f)
-            }
-            addFull(liveHelp)
-        }
-        root.addCard(liveHelpCard, bottomMarginDp = 8)
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(uiTheme().background)
@@ -159,45 +116,10 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
-    override fun onPause() {
-        super.onPause()
-        if (liveOn) toggleLive()
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
-
     private fun refreshStatus() {
         val p = Prefs(this)
         val dn = p.deviceNumber
         val device = if (dn == 0) "automático (ID 0)" else "ID ANT+ #$dn"
-        status.text = "Pedales: $device"
-    }
-
-    private fun toggleLive() {
-        liveOn = !liveOn
-        if (liveOn) {
-            liveCard.visibility = LinearLayout.VISIBLE
-            liveHelpCard.visibility = LinearLayout.VISIBLE
-            AntController.acquire(this, HOLDER)
-            liveJob = scope.launch {
-                AntController.live.collect { st ->
-                    live.state = st
-                    if (st.status == AntLinkStatus.TRACKING) refreshStatus()
-                }
-            }
-        } else {
-            liveJob?.cancel()
-            liveJob = null
-            AntController.release(HOLDER)
-            liveCard.visibility = LinearLayout.GONE
-            liveHelpCard.visibility = LinearLayout.GONE
-        }
-    }
-
-    companion object {
-        private const val HOLDER = "main-live"
+        status.text = "Pedales: $device · FTP: ${p.deviceUserFtpWatts} W"
     }
 }
