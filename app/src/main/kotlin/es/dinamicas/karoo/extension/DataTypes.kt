@@ -74,7 +74,6 @@ class GraphicDynamicsType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        @Volatile
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
 
         fun render(state: LiveState) {

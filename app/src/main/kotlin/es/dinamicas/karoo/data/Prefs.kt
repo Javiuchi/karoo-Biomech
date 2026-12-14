@@ -134,6 +134,19 @@ class Prefs(private val context: Context) {
         sp.edit().putString(key, tone.name).apply()
     }
 
+    // --- FTP del usuario y sesión activa ---
+    var deviceUserFtpWatts: Int
+        get() = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50)
+        set(value) = sp.edit().putInt(KEY_FTP_WATTS, value.coerceAtLeast(50)).apply()
+
+    var currentRideId: Long?
+        get() = if (sp.contains(KEY_CURRENT_RIDE_ID)) sp.getLong(KEY_CURRENT_RIDE_ID, 0L) else null
+        set(value) {
+            val ed = sp.edit()
+            if (value == null) ed.remove(KEY_CURRENT_RIDE_ID) else ed.putLong(KEY_CURRENT_RIDE_ID, value)
+            ed.apply()
+        }
+
     // --- Vinculación de dispositivo ANT+ ---
     var deviceNumber: Int
         get() = sp.getInt(KEY_DEVICE_NUMBER, 0)
@@ -435,7 +448,7 @@ class Prefs(private val context: Context) {
         val pppEnabled = showNowPpp || showAvgPpp || showNowPppRange || showAvgPppRange
 
         return PhaseDisplayConfig(
-            ftpWatts = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50),
+            ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks,
             crankCenterMode = crankCenterMode,
             showLeftRightLabels = showLeftRightLabels,
@@ -478,7 +491,7 @@ class Prefs(private val context: Context) {
         val pppEnabled = showNowPpp4L || showAvgPpp4L || showNowPppRange4L || showAvgPppRange4L
 
         return PhaseDisplayConfig(
-            ftpWatts = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50),
+            ftpWatts = deviceUserFtpWatts,
             showCranks = showCranks4L,
             crankCenterMode = crankCenterMode4L,
             showLeftRightLabels = showLeftRightLabels4L,
@@ -553,6 +566,7 @@ class Prefs(private val context: Context) {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
         private const val KEY_FTP_WATTS = "ftp_watts"
+        private const val KEY_CURRENT_RIDE_ID = "current_ride_id"
         private const val KEY_DEVICE_NUMBER = "device_number"
         private const val KEY_DEVICE_AUTO_LEARNED = "device_auto_learned"
 
