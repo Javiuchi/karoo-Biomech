@@ -1,11 +1,16 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -19,14 +24,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import kotlin.math.min
 
 private enum class PedalSettingsSection {
-    SELECTION_MODE,
-    MANUAL_ID,
-    LIVE_SCAN,
+    LINK_AND_ID,
+    LIVE_TEST,
 }
 
-/** Configuración desplegable de detección y enlace ANT+ de los pedales. */
+/** Configuración de enlace ANT+ y prueba de lectura de los pedales. */
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -36,6 +41,12 @@ class SettingsActivity : Activity() {
     private var liveJob: Job? = null
     private var scanActive = false
     private var liveStatusView: TextView? = null
+    private var previewView: PedalLinkPreviewView? = null
+
+    private var currentStatus: AntLinkStatus = AntLinkStatus.STOPPED
+    private var currentPowerW: Int? = null
+    private var currentCadenceRpm: Int? = null
+    private var currentHasDynamics: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,18 +81,30 @@ class SettingsActivity : Activity() {
             AntController.live.collect { st ->
                 val n = st.now
                 val dn = prefs.deviceNumber
-                val modeTxt = if (dn == 0) "Automático" else "ID ANT+ #$dn"
+                currentStatus = st.status
+                currentPowerW = n.powerW
+                currentCadenceRpm = n.cadenceRpm
+                currentHasDynamics = n.hasDynamics
+
+                val modeTxt = if (dn == 0) "Automático" else "ID #$dn"
                 val stTxt = when (st.status) {
-                    AntLinkStatus.STARTING -> "Iniciando ANT+…"
-                    AntLinkStatus.SEARCHING -> "Buscando medidor por ANT+…"
-                    AntLinkStatus.TRACKING -> "Enganchado"
+                    AntLinkStatus.STARTING -> "Iniciando ANT+"
+                    AntLinkStatus.SEARCHING -> "Buscando medidor"
+                    AntLinkStatus.TRACKING -> "Conectado"
                     AntLinkStatus.NO_CHANNEL -> "Sin canales ANT+ libres"
                     AntLinkStatus.NO_ANT_SERVICE -> "Sin servicio ANT+"
                     AntLinkStatus.STOPPED -> "Detenido"
                 }
                 liveStatusView?.text =
-                    "Modo: $modeTxt · Estado: $stTxt\n" +
-                        "Potencia: ${n.powerW ?: "—"} W · Cadencia: ${n.cadenceRpm ?: "—"} rpm · Dinámicas: ${if (n.hasDynamics) "SI" else "NO"}"
+                    "$modeTxt · $stTxt\n" +
+                        "Potencia: ${n.powerW ?: "—"} W · Cadencia: ${n.cadenceRpm ?: "—"} rpm · Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
+                previewView?.updateTelemetry(
+                    deviceNumber = dn,
+                    status = st.status,
+                    powerW = n.powerW,
+                    cadenceRpm = n.cadenceRpm,
+                    hasDynamics = n.hasDynamics,
+                )
             }
         }
     }
@@ -92,6 +115,7 @@ class SettingsActivity : Activity() {
         liveJob?.cancel()
         liveJob = null
         AntController.release(HOLDER)
+        currentStatus = AntLinkStatus.STOPPED
         if (updateUi) {
             refreshKeepingScroll()
         }
@@ -104,27 +128,21 @@ class SettingsActivity : Activity() {
         val green = Color.rgb(0, 230, 118)
 
         val topCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("DETECCIÓN DE PEDALES"))
-            addFull(
-                bodyText(
-                    "Pulsa en cada bloque para desplegar u ocultar sus controles de enlace ANT+.",
-                    quiet = true,
-                ),
-            )
+            addFull(titleText("PEDALES ANT+"))
         }
         root.addCard(topCard)
 
-        val currentSummary = if (prefs.deviceNumber == 0) {
-            if (prefs.deviceAutoLearned) "Automático (aprendido)" else "Automático (primer medidor)"
+        val linkSummary = if (prefs.deviceNumber == 0) {
+            if (prefs.deviceAutoLearned) "Automático (aprendido)" else "Automático (ID 0)"
         } else {
-            "Fijo · ID ANT+ #${prefs.deviceNumber}"
+            "ID #${prefs.deviceNumber}"
         }
 
         addSectionBlock(
             root = root,
-            section = PedalSettingsSection.SELECTION_MODE,
-            title = "Modo de detección",
-            summary = currentSummary,
+            section = PedalSettingsSection.LINK_AND_ID,
+            title = "Enlace e ID del medidor",
+            summary = linkSummary,
             accent = cyan,
         ) { box ->
             val isAuto = prefs.deviceNumber == 0
@@ -134,7 +152,7 @@ class SettingsActivity : Activity() {
                     setPadding(0, dpi(2), 0, dpi(4))
                     addView(
                         modernButton(
-                            text = if (isAuto) "✓ Automático (primer medidor ANT+)" else "Automático (primer medidor ANT+)",
+                            text = if (isAuto) "Automático (ID 0) · Activo" else "Automático (ID 0)",
                             selected = isAuto,
                             accent = cyan,
                         ) {
@@ -147,23 +165,14 @@ class SettingsActivity : Activity() {
             )
             box.addFull(
                 bodyText(
-                    "Con ID en 0 busca automáticamente el primer medidor de potencia / dinámicas ANT+ disponible.",
+                    "El ID 0 enlaza con el primer medidor ANT+ disponible; fija un número si usas varios sensores.",
                     quiet = true,
-                ).apply { setPadding(0, dpi(2), 0, dpi(4)) },
+                ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
-        }
-
-        addSectionBlock(
-            root = root,
-            section = PedalSettingsSection.MANUAL_ID,
-            title = "ID manual del medidor ANT+",
-            summary = if (prefs.deviceNumber == 0) "No fijado (0)" else "ID #${prefs.deviceNumber}",
-            accent = amber,
-        ) { box ->
             box.addFull(
                 stepperCard(
-                    title = if (prefs.deviceNumber == 0) "ID ANT+: Automático (0)" else "ID ANT+: #${prefs.deviceNumber}",
-                    subtitle = "Ajusta el número de dispositivo ANT+ (0 = automático)",
+                    title = if (prefs.deviceNumber == 0) "ID del sensor: 0 (Automático)" else "ID del sensor: #${prefs.deviceNumber}",
+                    subtitle = "Rango 0–65535",
                     onMinus = {
                         prefs.deviceNumber = (prefs.deviceNumber - 1).coerceAtLeast(0)
                         prefs.deviceAutoLearned = false
@@ -176,51 +185,55 @@ class SettingsActivity : Activity() {
                     },
                 ),
             )
-            box.addFull(
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(0, dpi(4), 0, dpi(2))
-                    addView(
-                        modernButton(
-                            text = "Restablecer a automático (0)",
-                            selected = false,
-                            accent = cyan,
-                        ) {
-                            prefs.deviceNumber = 0
-                            prefs.deviceAutoLearned = false
-                            refreshKeepingScroll()
-                        },
-                    )
-                },
-            )
         }
+
+        val testSummary = if (scanActive) "Prueba activa" else "Prueba de lectura"
 
         addSectionBlock(
             root = root,
-            section = PedalSettingsSection.LIVE_SCAN,
-            title = "Comprobación de enlace en vivo",
-            summary = if (scanActive) "Escuchando ANT+…" else "Pulsar para probar señal",
+            section = PedalSettingsSection.LIVE_TEST,
+            title = "Comprobación en vivo (prueba)",
+            summary = testSummary,
             accent = green,
         ) { box ->
-            val toggleBtn = modernButton(
-                text = if (scanActive) "Detener comprobación ANT+" else "Iniciar comprobación ANT+",
-                selected = scanActive,
-                accent = if (scanActive) amber else green,
-            ) {
-                if (scanActive) {
-                    stopLiveScan(updateUi = true)
-                } else {
-                    startLiveScan()
-                    refreshKeepingScroll()
-                }
+            box.addFull(
+                bodyText(
+                    "Comprueba si el medidor responde y envía potencia, cadencia y dinámicas antes de salir.",
+                    quiet = true,
+                ).apply { setPadding(0, 0, 0, dpi(6)) },
+            )
+            box.addFull(
+                modernButton(
+                    text = if (scanActive) "Detener prueba" else "Iniciar prueba",
+                    selected = scanActive,
+                    accent = if (scanActive) amber else green,
+                ) {
+                    if (scanActive) {
+                        stopLiveScan(updateUi = true)
+                    } else {
+                        startLiveScan()
+                        refreshKeepingScroll()
+                    }
+                },
+            )
+
+            val pv = PedalLinkPreviewView(this).apply {
+                updateTelemetry(
+                    deviceNumber = prefs.deviceNumber,
+                    status = currentStatus,
+                    powerW = currentPowerW,
+                    cadenceRpm = currentCadenceRpm,
+                    hasDynamics = currentHasDynamics,
+                )
             }
-            box.addFull(toggleBtn)
+            previewView = pv
+            box.addFull(pv, heightPx = dpi(104))
 
             val infoTv = bodyText(
-                if (scanActive) "Esperando tramas ANT+…" else "Activa la comprobación para ver potencia, cadencia y dinámicas.",
+                if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
                 quiet = true,
             ).apply {
-                setPadding(0, dpi(8), 0, dpi(2))
+                setPadding(0, dpi(6), 0, dpi(2))
             }
             liveStatusView = infoTv
             box.addFull(infoTv)
@@ -246,21 +259,21 @@ class SettingsActivity : Activity() {
         val secCard = cardContainer(accentBorder = isOpen)
 
         val headerBtn = modernButton(
-            text = "${if (isOpen) "▾ " else "▸ "}$title\n$summary",
+            text = "$title\n$summary",
             selected = isOpen,
             accent = accent,
         ) {
             val closingThis = expandedSection == section
-            if (closingThis && section == PedalSettingsSection.LIVE_SCAN) {
+            if (closingThis && section == PedalSettingsSection.LIVE_TEST) {
                 stopLiveScan(updateUi = false)
             }
             expandedSection = if (closingThis) null else section
             refreshKeepingScroll()
         }.apply {
             textSize = 14f
-            maxLines = 3
+            maxLines = 2
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = dpi(56)
+            minHeight = dpi(54)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
         }
         secCard.addFull(headerBtn)
@@ -337,6 +350,95 @@ class SettingsActivity : Activity() {
                 LinearLayout.LayoutParams(0, dpi(42), 1f).apply { leftMargin = dpi(6) },
             )
             addView(row)
+        }
+    }
+
+    private inner class PedalLinkPreviewView(context: Context) : View(context) {
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rectF = RectF()
+
+        private var deviceNumber: Int = 0
+        private var status: AntLinkStatus = AntLinkStatus.STOPPED
+        private var powerW: Int? = null
+        private var cadenceRpm: Int? = null
+        private var hasDynamics: Boolean = false
+
+        fun updateTelemetry(
+            deviceNumber: Int,
+            status: AntLinkStatus,
+            powerW: Int?,
+            cadenceRpm: Int?,
+            hasDynamics: Boolean,
+        ) {
+            this.deviceNumber = deviceNumber
+            this.status = status
+            this.powerW = powerW
+            this.cadenceRpm = cadenceRpm
+            this.hasDynamics = hasDynamics
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 8f || h <= 8f) return
+
+            val theme = uiTheme()
+            val pad = max(4f, w * 0.02f)
+            rectF.set(pad, pad, w - pad, h - pad)
+            val r = dp(10f)
+            fillPaint.color = theme.surface
+            canvas.drawRoundRect(rectF, r, r, fillPaint)
+
+            val accent = when (status) {
+                AntLinkStatus.TRACKING -> Color.rgb(0, 230, 118)
+                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> Color.rgb(0, 229, 255)
+                AntLinkStatus.NO_CHANNEL, AntLinkStatus.NO_ANT_SERVICE -> theme.warning
+                AntLinkStatus.STOPPED -> theme.grid
+            }
+            strokePaint.color = accent
+            strokePaint.strokeWidth = max(1.5f, dp(1.5f))
+            canvas.drawRoundRect(rectF, r, r, strokePaint)
+
+            val dotR = min(h * 0.14f, dp(7f))
+            val dotCx = rectF.left + dp(16f)
+            val cy = rectF.centerY()
+            fillPaint.color = accent
+            canvas.drawCircle(dotCx, cy, dotR, fillPaint)
+
+            val leftX = dotCx + dp(14f)
+            val titleSz = min(h * 0.24f, dp(15f))
+            val subSz = min(h * 0.21f, dp(13f))
+
+            val idLabel = if (deviceNumber == 0) "ID AUTO (0)" else "ID #$deviceNumber"
+            val stateLabel = when (status) {
+                AntLinkStatus.TRACKING -> "ENLACE ACTIVO"
+                AntLinkStatus.SEARCHING -> "BUSCANDO"
+                AntLinkStatus.STARTING -> "INICIANDO"
+                AntLinkStatus.NO_CHANNEL -> "SIN CANAL"
+                AntLinkStatus.NO_ANT_SERVICE -> "SIN ANT+"
+                AntLinkStatus.STOPPED -> "EN ESPERA"
+            }
+
+            textPaint.typeface = Typeface.DEFAULT_BOLD
+            textPaint.color = theme.text
+            textPaint.textSize = titleSz
+            textPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText("$idLabel · $stateLabel", leftX, cy - subSz * 0.35f, textPaint)
+
+            textPaint.typeface = Typeface.DEFAULT
+            textPaint.color = theme.quiet
+            textPaint.textSize = subSz
+            val dynTxt = if (hasDynamics) "FP/PICO/PCO OK" else "SIN DINÁMICAS"
+            canvas.drawText(
+                "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt",
+                leftX,
+                cy + titleSz * 0.82f,
+                textPaint,
+            )
         }
     }
 

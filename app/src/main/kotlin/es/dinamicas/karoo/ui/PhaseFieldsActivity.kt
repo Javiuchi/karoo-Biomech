@@ -1,23 +1,31 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.BalanceDisplayMode
 import es.dinamicas.karoo.data.CrankCenterMode
+import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.PowerDialMode
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
+import kotlin.math.min
 
 private enum class PhaseSection {
+    PREVIEW,
     CRANKS,
     CENTER_MODES,
     FTP,
@@ -25,16 +33,18 @@ private enum class PhaseSection {
     PEAK_PPP,
 }
 
-/** Configuración desplegable de diales interiores, auto-loop y líneas de fase. */
+/** Configuración desplegable independiente para Ciclo Dinámico (6L) y Fase / Dinámica (4L). */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
-    private var expandedSection: PhaseSection? = null
+    private var isFourLineMode: Boolean = false
+    private var expandedSection: PhaseSection? = PhaseSection.PREVIEW
     private var expandedMode: CrankCenterMode? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        isFourLineMode = intent.getBooleanExtra(EXTRA_LAYOUT_4L, false)
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
@@ -45,30 +55,169 @@ class PhaseFieldsActivity : Activity() {
         rebuildUi(savedScrollY = currentY)
     }
 
+    private fun currentConfig(): PhaseDisplayConfig =
+        if (isFourLineMode) prefs.phase4LDisplayConfig() else prefs.phaseDisplayConfig()
+
+    private var showCranksProp: Boolean
+        get() = if (isFourLineMode) prefs.showCranks4L else prefs.showCranks
+        set(v) {
+            if (isFourLineMode) prefs.showCranks4L = v else prefs.showCranks = v
+        }
+
+    private var showLrLabelsProp: Boolean
+        get() = if (isFourLineMode) prefs.showLeftRightLabels4L else prefs.showLeftRightLabels
+        set(v) {
+            if (isFourLineMode) prefs.showLeftRightLabels4L = v else prefs.showLeftRightLabels = v
+        }
+
+    private var centerModeProp: CrankCenterMode
+        get() = if (isFourLineMode) prefs.crankCenterMode4L else prefs.crankCenterMode
+        set(v) {
+            if (isFourLineMode) prefs.crankCenterMode4L = v else prefs.crankCenterMode = v
+        }
+
+    private var powerDialProp: PowerDialMode
+        get() = if (isFourLineMode) prefs.powerDialMode4L else prefs.powerDialMode
+        set(v) {
+            if (isFourLineMode) prefs.powerDialMode4L = v else prefs.powerDialMode = v
+        }
+
+    private var balanceModeProp: BalanceDisplayMode
+        get() = if (isFourLineMode) prefs.balanceDisplayMode4L else prefs.balanceDisplayMode
+        set(v) {
+            if (isFourLineMode) prefs.balanceDisplayMode4L = v else prefs.balanceDisplayMode = v
+        }
+
+    private var powerAutoLoopProp: Boolean
+        get() = if (isFourLineMode) prefs.powerAutoLoop4L else prefs.powerAutoLoop
+        set(v) {
+            if (isFourLineMode) prefs.powerAutoLoop4L = v else prefs.powerAutoLoop = v
+        }
+
+    private var balanceAutoLoopProp: Boolean
+        get() = if (isFourLineMode) prefs.balanceAutoLoop4L else prefs.balanceAutoLoop
+        set(v) {
+            if (isFourLineMode) prefs.balanceAutoLoop4L = v else prefs.balanceAutoLoop = v
+        }
+
+    private var autoLoopSecProp: Int
+        get() = if (isFourLineMode) prefs.autoLoopSeconds4L else prefs.autoLoopSeconds
+        set(v) {
+            if (isFourLineMode) prefs.autoLoopSeconds4L = v else prefs.autoLoopSeconds = v
+        }
+
+    private var showNowPpProp: Boolean
+        get() = if (isFourLineMode) prefs.showNowPp4L else prefs.showNowPp
+        set(v) {
+            if (isFourLineMode) prefs.showNowPp4L = v else prefs.showNowPp = v
+        }
+
+    private var showNowPpRangeProp: Boolean
+        get() = if (isFourLineMode) prefs.showNowPpRange4L else prefs.showNowPpRange
+        set(v) {
+            if (isFourLineMode) prefs.showNowPpRange4L = v else prefs.showNowPpRange = v
+        }
+
+    private var showNowPppProp: Boolean
+        get() = if (isFourLineMode) prefs.showNowPpp4L else prefs.showNowPpp
+        set(v) {
+            if (isFourLineMode) prefs.showNowPpp4L = v else prefs.showNowPpp = v
+        }
+
+    private var showNowPppRangeProp: Boolean
+        get() = if (isFourLineMode) prefs.showNowPppRange4L else prefs.showNowPppRange
+        set(v) {
+            if (isFourLineMode) prefs.showNowPppRange4L = v else prefs.showNowPppRange = v
+        }
+
+    private var showAvgPpProp: Boolean
+        get() = if (isFourLineMode) prefs.showAvgPp4L else prefs.showAvgPp
+        set(v) {
+            if (isFourLineMode) prefs.showAvgPp4L = v else prefs.showAvgPp = v
+        }
+
+    private var showAvgPpRangeProp: Boolean
+        get() = if (isFourLineMode) prefs.showAvgPpRange4L else prefs.showAvgPpRange
+        set(v) {
+            if (isFourLineMode) prefs.showAvgPpRange4L = v else prefs.showAvgPpRange = v
+        }
+
+    private var showAvgPppProp: Boolean
+        get() = if (isFourLineMode) prefs.showAvgPpp4L else prefs.showAvgPpp
+        set(v) {
+            if (isFourLineMode) prefs.showAvgPpp4L = v else prefs.showAvgPpp = v
+        }
+
+    private var showAvgPppRangeProp: Boolean
+        get() = if (isFourLineMode) prefs.showAvgPppRange4L else prefs.showAvgPppRange
+        set(v) {
+            if (isFourLineMode) prefs.showAvgPppRange4L = v else prefs.showAvgPppRange = v
+        }
+
     private fun rebuildUi(savedScrollY: Int) {
         val root = vertical()
         val night = isNight()
         val labelColor = uiTheme().text
         val cyan = Color.rgb(0, 229, 255)
         val amber = Color.rgb(255, 145, 0)
+        val cfg = currentConfig()
 
         val topCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("CICLO DINÁMICO"))
-            addFull(
-                bodyText(
-                    "Pulsa en cada apartado para desplegar u ocultar sus opciones.",
-                    quiet = true,
-                ),
-            )
+            addFull(titleText(if (isFourLineMode) "FASE / DINÁMICA (4L)" else "CICLO DINÁMICO (6L)"))
+            if (isFourLineMode) {
+                val activeCount = cfg.activeMetricBlocksCount
+                val exceeds = activeCount > PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS
+                addFull(
+                    bodyText(
+                        if (exceeds) {
+                            "Aviso: tienes $activeCount bloques activos. En 4 líneas, activar más de " +
+                                "${PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS} bloques oculta las gráficas para mantener la legibilidad."
+                        } else {
+                            "En 4 líneas el espacio es reducido: mantén un máximo de " +
+                                "${PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS} bloques de datos activos para conservar las gráficas; si activas todos, las gráficas no saldrán."
+                        },
+                        quiet = !exceeds,
+                    ).apply {
+                        if (exceeds) {
+                            setTextColor(uiTheme().warning)
+                            typeface = Typeface.DEFAULT_BOLD
+                        }
+                        setPadding(0, dpi(2), 0, dpi(2))
+                    },
+                )
+            }
         }
         root.addCard(topCard)
 
         addSectionBlock(
             root = root,
+            section = PhaseSection.PREVIEW,
+            title = "Vista previa de pantalla",
+            summary = if (isFourLineMode) {
+                val blocks = cfg.activeMetricBlocksCount
+                if (blocks > PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS || !cfg.showCranks) {
+                    "Modo solo texto ($blocks bloques)"
+                } else {
+                    "Gráficas + $blocks bloques"
+                }
+            } else {
+                "Diseño completo 6L"
+            },
+            accent = cyan,
+        ) { box ->
+            val previewH = if (isFourLineMode) dpi(156) else dpi(210)
+            box.addFull(
+                LayoutPreviewView(this, cfg, isFourLineMode),
+                heightPx = previewH,
+            )
+        }
+
+        addSectionBlock(
+            root = root,
             section = PhaseSection.CRANKS,
-            title = "Diales de biela (I / D)",
-            summary = if (prefs.showCranks) {
-                if (prefs.showLeftRightLabels) "Visibles · Etiquetas I/D ON" else "Visibles · Etiquetas I/D OFF"
+            title = "Diales de biela",
+            summary = if (showCranksProp) {
+                if (showLrLabelsProp) "Visibles · Etiquetas I/D ON" else "Visibles · Etiquetas I/D OFF"
             } else {
                 "Ocultos"
             },
@@ -77,27 +226,29 @@ class PhaseFieldsActivity : Activity() {
             box.addFull(
                 optionBlock(
                     label = "Gráficos de bielas",
-                    help = "Muestra los círculos izquierdo y derecho con arco exterior de fase (FP) y arco interior de pico (P).",
-                    initial = prefs.showCranks,
+                    help = if (isFourLineMode) {
+                        "Solo se dibujan si mantienes como máximo ${PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS} bloques de datos activos."
+                    } else null,
+                    initial = showCranksProp,
                     textColor = labelColor,
                     onChanged = {
-                        prefs.showCranks = it
+                        showCranksProp = it
                         refreshKeepingScroll()
                     },
                 ),
             )
             box.addFull(
                 optionBlock(
-                    label = "Mostrar Izquierda / Derecha",
-                    help = "Muestra I y D en el centro de los círculos cuando el modo interior está en Izquierda / Derecha.",
-                    initial = prefs.showLeftRightLabels,
+                    label = "Etiquetas Izquierda / Derecha",
+                    help = null,
+                    initial = showLrLabelsProp,
                     textColor = labelColor,
                     onChanged = { checked ->
-                        prefs.showLeftRightLabels = checked
+                        showLrLabelsProp = checked
                         if (checked) {
-                            prefs.crankCenterMode = CrankCenterMode.LEFT_RIGHT
-                            prefs.powerAutoLoop = false
-                            prefs.balanceAutoLoop = false
+                            centerModeProp = CrankCenterMode.LEFT_RIGHT
+                            powerAutoLoopProp = false
+                            balanceAutoLoopProp = false
                         }
                         refreshKeepingScroll()
                     },
@@ -108,7 +259,7 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.CENTER_MODES,
-            title = "Modo interior de círculos",
+            title = "Dato interior de diales",
             summary = centerModeSummary(),
             accent = amber,
         ) { box ->
@@ -117,22 +268,22 @@ class PhaseFieldsActivity : Activity() {
                 CrankCenterMode.POWER to "Potencia (zonas Karoo)",
                 CrankCenterMode.BALANCE to "Equilibrio / Balance",
                 CrankCenterMode.PCO to "PCO (mm por pierna)",
-                CrankCenterMode.CADENCE to "Cadencia (Inst. izq. / Med. der.)",
+                CrankCenterMode.CADENCE to "Cadencia (Inst. / Med.)",
             )
             mainModes.forEach { (mode, title) ->
-                val isSelected = prefs.crankCenterMode == mode
+                val isSelected = centerModeProp == mode
                 val isExpanded = expandedMode == mode
                 val itemCard = innerAccordionCard(expanded = isExpanded, accent = cyan)
 
                 val btn = modernButton(
-                    text = "${if (isExpanded) "▾ " else "▸ "}${if (isSelected) "✓ " else ""}$title",
+                    text = if (isSelected) "$title · Activo" else title,
                     selected = isSelected || isExpanded,
                     accent = if (isSelected) cyan else amber,
                 ) {
-                    prefs.crankCenterMode = mode
-                    if (mode != CrankCenterMode.LEFT_RIGHT) prefs.showLeftRightLabels = false
-                    if (mode != CrankCenterMode.POWER) prefs.powerAutoLoop = false
-                    if (mode != CrankCenterMode.BALANCE) prefs.balanceAutoLoop = false
+                    centerModeProp = mode
+                    if (mode != CrankCenterMode.LEFT_RIGHT) showLrLabelsProp = false
+                    if (mode != CrankCenterMode.POWER) powerAutoLoopProp = false
+                    if (mode != CrankCenterMode.BALANCE) balanceAutoLoopProp = false
                     expandedMode = if (expandedMode == mode) null else mode
                     refreshKeepingScroll()
                 }.apply {
@@ -145,16 +296,20 @@ class PhaseFieldsActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dpi(4), dpi(6), dpi(4), dpi(2))
                     }
+                    detailBox.addFull(
+                        CenterModePreviewView(this, mode, powerDialProp, balanceModeProp),
+                        heightPx = dpi(74),
+                    )
                     when (mode) {
                         CrankCenterMode.LEFT_RIGHT -> {
                             detailBox.addFull(
                                 optionBlock(
-                                    label = "Mostrar etiquetas I / D",
-                                    help = "Muestra las letras I y D dentro de cada círculo.",
-                                    initial = prefs.showLeftRightLabels,
+                                    label = "Mostrar letras I / D",
+                                    help = null,
+                                    initial = showLrLabelsProp,
                                     textColor = labelColor,
                                     onChanged = {
-                                        prefs.showLeftRightLabels = it
+                                        showLrLabelsProp = it
                                         refreshKeepingScroll()
                                     },
                                 ),
@@ -163,24 +318,24 @@ class PhaseFieldsActivity : Activity() {
                         CrankCenterMode.POWER -> {
                             detailBox.addFull(subSectionText("Submodo de Potencia", night, labelColor))
                             val powerModes = listOf(
-                                PowerDialMode.INSTANT_BOTH to "1. Potencia instantánea en ambos",
-                                PowerDialMode.INSTANT_AVG to "2. Instantánea (izq.) + Media (der.)",
-                                PowerDialMode.INSTANT_NORMALIZED to "3. Instantánea (izq.) + Normalizada (der.)",
+                                PowerDialMode.INSTANT_BOTH to "Potencia instantánea en ambos",
+                                PowerDialMode.INSTANT_AVG to "Instantánea (izq.) + Media (der.)",
+                                PowerDialMode.INSTANT_NORMALIZED to "Instantánea (izq.) + Normalizada (der.)",
                             )
                             powerModes.forEach { (pMode, label) ->
-                                val sel = prefs.powerDialMode == pMode && !prefs.powerAutoLoop
+                                val sel = powerDialProp == pMode && !powerAutoLoopProp
                                 detailBox.addFull(
                                     LinearLayout(this).apply {
                                         orientation = LinearLayout.VERTICAL
                                         setPadding(0, dpi(2), 0, dpi(4))
                                         addView(
                                             modernButton(
-                                                text = if (sel) "✓ $label" else label,
+                                                text = if (sel) "$label · Activo" else label,
                                                 selected = sel,
                                                 accent = amber,
                                             ) {
-                                                prefs.powerAutoLoop = false
-                                                prefs.powerDialMode = pMode
+                                                powerAutoLoopProp = false
+                                                powerDialProp = pMode
                                                 refreshKeepingScroll()
                                             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
                                         )
@@ -190,16 +345,16 @@ class PhaseFieldsActivity : Activity() {
                             detailBox.addFull(
                                 optionBlock(
                                     label = "Auto-loop en Potencia",
-                                    help = "Rota automáticamente cada X segundos entre los 3 submodos de potencia.",
-                                    initial = prefs.powerAutoLoop,
+                                    help = "Rota automáticamente entre los 3 submodos de potencia.",
+                                    initial = powerAutoLoopProp,
                                     textColor = labelColor,
                                     onChanged = {
-                                        prefs.powerAutoLoop = it
+                                        powerAutoLoopProp = it
                                         refreshKeepingScroll()
                                     },
                                 ),
                             )
-                            if (prefs.powerAutoLoop) {
+                            if (powerAutoLoopProp) {
                                 detailBox.addFull(autoLoopStepper())
                             }
                         }
@@ -210,19 +365,19 @@ class PhaseFieldsActivity : Activity() {
                                 BalanceDisplayMode.WATTS to "Potencia (W) por pierna",
                             )
                             balModes.forEach { (bMode, label) ->
-                                val sel = prefs.balanceDisplayMode == bMode && !prefs.balanceAutoLoop
+                                val sel = balanceModeProp == bMode && !balanceAutoLoopProp
                                 detailBox.addFull(
                                     LinearLayout(this).apply {
                                         orientation = LinearLayout.VERTICAL
                                         setPadding(0, dpi(2), 0, dpi(4))
                                         addView(
                                             modernButton(
-                                                text = if (sel) "✓ $label" else label,
+                                                text = if (sel) "$label · Activo" else label,
                                                 selected = sel,
                                                 accent = amber,
                                             ) {
-                                                prefs.balanceAutoLoop = false
-                                                prefs.balanceDisplayMode = bMode
+                                                balanceAutoLoopProp = false
+                                                balanceModeProp = bMode
                                                 refreshKeepingScroll()
                                             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
                                         )
@@ -232,33 +387,27 @@ class PhaseFieldsActivity : Activity() {
                             detailBox.addFull(
                                 optionBlock(
                                     label = "Auto-loop en Balance",
-                                    help = "Alterna automáticamente cada X segundos entre % por pierna y W por pierna.",
-                                    initial = prefs.balanceAutoLoop,
+                                    help = "Alterna automáticamente entre % y W por pierna.",
+                                    initial = balanceAutoLoopProp,
                                     textColor = labelColor,
                                     onChanged = {
-                                        prefs.balanceAutoLoop = it
+                                        balanceAutoLoopProp = it
                                         refreshKeepingScroll()
                                     },
                                 ),
                             )
-                            if (prefs.balanceAutoLoop) {
+                            if (balanceAutoLoopProp) {
                                 detailBox.addFull(autoLoopStepper())
                             }
                         }
                         CrankCenterMode.PCO -> {
                             detailBox.addFull(
-                                bodyText(
-                                    "Muestra el PCO instantáneo en mm dentro de cada círculo con aviso en rojo si supera el umbral.",
-                                    quiet = true,
-                                ),
+                                bodyText("Resalta en rojo si supera el umbral configurado.", quiet = true),
                             )
                         }
                         CrankCenterMode.CADENCE -> {
                             detailBox.addFull(
-                                bodyText(
-                                    "Muestra la cadencia instantánea a la izquierda y la cadencia media a la derecha.",
-                                    quiet = true,
-                                ),
+                                bodyText("Cadencia instantánea a la izquierda y media a la derecha.", quiet = true),
                             )
                         }
                     }
@@ -279,7 +428,7 @@ class PhaseFieldsActivity : Activity() {
             box.addFull(
                 stepperCard(
                     title = "FTP de referencia: ${prefs.ftpWatts} W",
-                    subtitle = "Base para calcular zonas Z1–Z7 en los círculos",
+                    subtitle = "Paso de 1 W (50–600 W)",
                     onMinus = {
                         prefs.ftpWatts = (prefs.ftpWatts - 1).coerceAtLeast(50)
                         refreshKeepingScroll()
@@ -295,31 +444,31 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.GENERAL_PP,
-            title = "Fase de potencia general (FP)",
+            title = "Fase de potencia (FP)",
             summary = generalPhaseSummary(),
             accent = cyan,
         ) { box ->
-            box.addFull(subSectionText("Datos instantáneos", night, labelColor))
-            box.addFull(optionBlock("FP instantánea", "Grados de arco FP actual (I y D).", prefs.showNowPp, labelColor) { prefs.showNowPp = it })
-            box.addFull(optionBlock("Rango angular de FP instantánea", "Ángulo de inicio y fin de FP actual.", prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it })
-            box.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
-            box.addFull(optionBlock("Media FP", "Grados medios de FP en la sesión.", prefs.showAvgPp, labelColor) { prefs.showAvgPp = it })
-            box.addFull(optionBlock("Rango angular de media FP", "Rango angular medio acumulado de FP.", prefs.showAvgPpRange, labelColor) { prefs.showAvgPpRange = it })
+            box.addFull(subSectionText("Instantánea", night, labelColor))
+            box.addFull(optionBlock("FP instantánea", null, showNowPpProp, labelColor) { showNowPpProp = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Rango angular FP instantánea", null, showNowPpRangeProp, labelColor) { showNowPpRangeProp = it; refreshKeepingScroll() })
+            box.addFull(subSectionText("Media de sesión", night, labelColor))
+            box.addFull(optionBlock("Media FP", null, showAvgPpProp, labelColor) { showAvgPpProp = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Rango angular media FP", null, showAvgPpRangeProp, labelColor) { showAvgPpRangeProp = it; refreshKeepingScroll() })
         }
 
         addSectionBlock(
             root = root,
             section = PhaseSection.PEAK_PPP,
-            title = "Fase de potencia pico (P)",
+            title = "Pico de potencia (P)",
             summary = peakPhaseSummary(),
             accent = amber,
         ) { box ->
-            box.addFull(subSectionText("Datos instantáneos", night, labelColor))
-            box.addFull(optionBlock("Pico P instantáneo", "Grados de arco de pico actuales.", prefs.showNowPpp, labelColor) { prefs.showNowPpp = it })
-            box.addFull(optionBlock("Rango angular de pico P instantáneo", "Ángulo de inicio y fin de pico actual.", prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it })
-            box.addFull(subSectionText("Datos medios de la sesión", night, labelColor))
-            box.addFull(optionBlock("Media pico P", "Grados medios de pico en la sesión.", prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it })
-            box.addFull(optionBlock("Rango angular de media pico P", "Rango angular medio acumulado de pico.", prefs.showAvgPppRange, labelColor) { prefs.showAvgPppRange = it })
+            box.addFull(subSectionText("Instantáneo", night, labelColor))
+            box.addFull(optionBlock("Pico P instantáneo", null, showNowPppProp, labelColor) { showNowPppProp = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Rango angular Pico P instantáneo", null, showNowPppRangeProp, labelColor) { showNowPppRangeProp = it; refreshKeepingScroll() })
+            box.addFull(subSectionText("Media de sesión", night, labelColor))
+            box.addFull(optionBlock("Media Pico P", null, showAvgPppProp, labelColor) { showAvgPppProp = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Rango angular media Pico P", null, showAvgPppRangeProp, labelColor) { showAvgPppRangeProp = it; refreshKeepingScroll() })
         }
 
         scrollView.removeAllViews()
@@ -330,43 +479,43 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun centerModeSummary(): String = when (prefs.crankCenterMode) {
+    private fun centerModeSummary(): String = when (centerModeProp) {
         CrankCenterMode.LEFT_RIGHT -> "I / D"
-        CrankCenterMode.POWER -> if (prefs.powerAutoLoop) "Potencia · Auto-loop ${prefs.autoLoopSeconds}s" else "Potencia · ${prefs.powerDialMode.name}"
-        CrankCenterMode.BALANCE -> if (prefs.balanceAutoLoop) "Balance · Auto-loop ${prefs.autoLoopSeconds}s" else "Balance · ${prefs.balanceDisplayMode.name}"
+        CrankCenterMode.POWER -> if (powerAutoLoopProp) "Potencia · Auto-loop ${autoLoopSecProp}s" else "Potencia · ${powerDialProp.name}"
+        CrankCenterMode.BALANCE -> if (balanceAutoLoopProp) "Balance · Auto-loop ${autoLoopSecProp}s" else "Balance · ${balanceModeProp.name}"
         CrankCenterMode.PCO -> "PCO (mm)"
         CrankCenterMode.CADENCE -> "Cadencia (rpm)"
     }
 
     private fun generalPhaseSummary(): String {
         val active = listOfNotNull(
-            if (prefs.showNowPp) "FP" else null,
-            if (prefs.showNowPpRange) "Rng" else null,
-            if (prefs.showAvgPp) "Med" else null,
-            if (prefs.showAvgPpRange) "MedRng" else null,
+            if (showNowPpProp) "FP" else null,
+            if (showNowPpRangeProp) "Rng" else null,
+            if (showAvgPpProp) "Med" else null,
+            if (showAvgPpRangeProp) "MedRng" else null,
         )
         return if (active.isEmpty()) "Todo oculto" else active.joinToString(" · ")
     }
 
     private fun peakPhaseSummary(): String {
         val active = listOfNotNull(
-            if (prefs.showNowPpp) "Pico" else null,
-            if (prefs.showNowPppRange) "Rng" else null,
-            if (prefs.showAvgPpp) "Med" else null,
-            if (prefs.showAvgPppRange) "MedRng" else null,
+            if (showNowPppProp) "Pico" else null,
+            if (showNowPppRangeProp) "Rng" else null,
+            if (showAvgPppProp) "Med" else null,
+            if (showAvgPppRangeProp) "MedRng" else null,
         )
         return if (active.isEmpty()) "Todo oculto" else active.joinToString(" · ")
     }
 
     private fun autoLoopStepper(): LinearLayout = stepperCard(
-        title = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s",
-        subtitle = "Tiempo entre rotaciones automáticas",
+        title = "Intervalo auto-loop: ${autoLoopSecProp} s",
+        subtitle = "Rango 2–60 s",
         onMinus = {
-            prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceAtLeast(2)
+            autoLoopSecProp = (autoLoopSecProp - 1).coerceAtLeast(2)
             refreshKeepingScroll()
         },
         onPlus = {
-            prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceAtMost(60)
+            autoLoopSecProp = (autoLoopSecProp + 1).coerceAtMost(60)
             refreshKeepingScroll()
         },
     )
@@ -383,7 +532,7 @@ class PhaseFieldsActivity : Activity() {
         val secCard = cardContainer(accentBorder = isOpen)
 
         val headerBtn = modernButton(
-            text = "${if (isOpen) "▾ " else "▸ "}$title\n$summary",
+            text = "$title\n$summary",
             selected = isOpen,
             accent = accent,
         ) {
@@ -391,9 +540,9 @@ class PhaseFieldsActivity : Activity() {
             refreshKeepingScroll()
         }.apply {
             textSize = 14f
-            maxLines = 3
+            maxLines = 2
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = dpi(56)
+            minHeight = dpi(54)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
         }
         secCard.addFull(headerBtn)
@@ -501,24 +650,175 @@ class PhaseFieldsActivity : Activity() {
 
     private fun optionBlock(
         label: String,
-        help: String,
+        help: String?,
         initial: Boolean,
         textColor: Int,
         onChanged: (Boolean) -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(4), 0, dpi(6))
+        setPadding(0, dpi(4), 0, dpi(4))
         val cb = styledCheckBox(
             label = label,
             initial = initial,
             textColor = textColor,
             onChanged = onChanged,
         )
-        val desc = bodyText(help, quiet = true).apply {
-            textSize = 13f
-            setPadding(dpi(30), dpi(1), 0, dpi(2))
-        }
         addView(cb)
-        addView(desc)
+        if (!help.isNullOrBlank()) {
+            val desc = bodyText(help, quiet = true).apply {
+                textSize = 13f
+                setPadding(dpi(30), dpi(1), 0, dpi(2))
+            }
+            addView(desc)
+        }
+    }
+
+    private inner class LayoutPreviewView(
+        context: Context,
+        private val config: PhaseDisplayConfig,
+        private val is4L: Boolean,
+    ) : View(context) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rect = RectF()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 12f || h <= 12f) return
+            val t = uiTheme()
+
+            rect.set(0f, 0f, w, h)
+            fill.color = t.background
+            canvas.drawRoundRect(rect, dp(8f), dp(8f), fill)
+
+            val showDials = config.showCranks && (!is4L || config.activeMetricBlocksCount <= PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS)
+            val headerH = dp(22f)
+            text.typeface = Typeface.DEFAULT_BOLD
+            text.textSize = dp(11.5f)
+            text.color = t.phase
+            text.textAlign = Paint.Align.LEFT
+            canvas.drawText(if (is4L) "FASE / DINÁMICA (4L)" else "CICLO DINÁMICO (6L)", dp(8f), dp(15f), text)
+
+            text.textAlign = Paint.Align.RIGHT
+            text.color = t.text
+            canvas.drawText("32.4 km/h", w - dp(8f), dp(15f), text)
+
+            val contentTop = headerH + dp(4f)
+            val contentBot = h - dp(6f)
+            if (showDials) {
+                val dialAreaBot = contentTop + (contentBot - contentTop) * 0.52f
+                val r = min((w * 0.22f), (dialAreaBot - contentTop) * 0.44f)
+                val cy = (contentTop + dialAreaBot) * 0.5f
+                val cxL = w * 0.28f
+                val cxR = w * 0.72f
+
+                stroke.strokeWidth = dp(4f)
+                stroke.color = t.phase
+                canvas.drawCircle(cxL, cy, r, stroke)
+                canvas.drawCircle(cxR, cy, r, stroke)
+
+                stroke.strokeWidth = dp(3f)
+                stroke.color = t.peak
+                rect.set(cxL - r * 0.72f, cy - r * 0.72f, cxL + r * 0.72f, cy + r * 0.72f)
+                canvas.drawArc(rect, -90f, 95f, false, stroke)
+                rect.set(cxR - r * 0.72f, cy - r * 0.72f, cxR + r * 0.72f, cy + r * 0.72f)
+                canvas.drawArc(rect, -90f, 95f, false, stroke)
+
+                text.textAlign = Paint.Align.CENTER
+                text.color = t.text
+                text.textSize = max(dp(9f), r * 0.45f)
+                canvas.drawText(if (config.showLeftRightLabels) "I" else "245W", cxL, cy + text.textSize * 0.35f, text)
+                canvas.drawText(if (config.showLeftRightLabels) "D" else "232W", cxR, cy + text.textSize * 0.35f, text)
+
+                val cardTop = dialAreaBot + dp(4f)
+                rect.set(dp(8f), cardTop, w - dp(8f), contentBot)
+                fill.color = t.surface
+                canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
+                text.color = t.text
+                text.textSize = dp(11f)
+                canvas.drawText("FP 144°–241°  |  PICO 33°–106°", w * 0.5f, rect.centerY() + dp(3f), text)
+            } else {
+                rect.set(dp(8f), contentTop, w - dp(8f), contentBot)
+                fill.color = t.surface
+                canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
+                stroke.color = t.warning
+                stroke.strokeWidth = dp(1.5f)
+                canvas.drawRoundRect(rect, dp(6f), dp(6f), stroke)
+                text.textAlign = Paint.Align.CENTER
+                text.color = t.text
+                text.textSize = dp(11.5f)
+                canvas.drawText("Solo datos (sin gráficas)", w * 0.5f, rect.centerY() - dp(4f), text)
+                text.color = t.quiet
+                text.textSize = dp(10.5f)
+                canvas.drawText("Máx. ${PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS} bloques para ver diales", w * 0.5f, rect.centerY() + dp(12f), text)
+            }
+        }
+    }
+
+    private inner class CenterModePreviewView(
+        context: Context,
+        private val mode: CrankCenterMode,
+        private val powerMode: PowerDialMode,
+        private val balanceMode: BalanceDisplayMode,
+    ) : View(context) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rect = RectF()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 8f || h <= 8f) return
+            val t = uiTheme()
+
+            rect.set(0f, 0f, w, h)
+            fill.color = t.background
+            canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
+            stroke.color = t.grid
+            stroke.strokeWidth = dp(1f)
+            canvas.drawRoundRect(rect, dp(6f), dp(6f), stroke)
+
+            val (lText, rText) = when (mode) {
+                CrankCenterMode.LEFT_RIGHT -> "I" to "D"
+                CrankCenterMode.POWER -> when (powerMode) {
+                    PowerDialMode.INSTANT_BOTH -> "245W" to "232W"
+                    PowerDialMode.INSTANT_AVG -> "245W" to "Med 218W"
+                    PowerDialMode.INSTANT_NORMALIZED -> "245W" to "NP 234W"
+                }
+                CrankCenterMode.BALANCE -> when (balanceMode) {
+                    BalanceDisplayMode.PERCENT -> "52%" to "48%"
+                    BalanceDisplayMode.WATTS -> "245W" to "232W"
+                }
+                CrankCenterMode.PCO -> "+2 mm" to "−1 mm"
+                CrankCenterMode.CADENCE -> "92 rpm" to "Med 89"
+            }
+
+            val cy = h * 0.5f
+            val r = min(h * 0.36f, w * 0.14f)
+            val cxL = w * 0.30f
+            val cxR = w * 0.70f
+
+            stroke.strokeWidth = dp(2.5f)
+            stroke.color = t.phase
+            canvas.drawCircle(cxL, cy, r, stroke)
+            stroke.color = t.peak
+            canvas.drawCircle(cxR, cy, r, stroke)
+
+            text.textAlign = Paint.Align.CENTER
+            text.typeface = Typeface.DEFAULT_BOLD
+            text.textSize = dp(12f)
+            text.color = t.text
+            canvas.drawText(lText, cxL, cy + dp(4f), text)
+            canvas.drawText(rText, cxR, cy + dp(4f), text)
+        }
+    }
+
+    companion object {
+        const val EXTRA_LAYOUT_4L = "extra_layout_4l"
     }
 }

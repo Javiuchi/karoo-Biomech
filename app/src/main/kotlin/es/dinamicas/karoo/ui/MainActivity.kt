@@ -67,14 +67,17 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row1.addView(
-            equalMenuButton("Detección pedales") {
+            equalMenuButton("Pedales ANT+") {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton("Power Phase (4L)") {
-                startActivity(Intent(this, PhaseFieldsActivity::class.java))
+            equalMenuButton("Fase / Dinámica (4L)") {
+                startActivity(
+                    Intent(this, PhaseFieldsActivity::class.java)
+                        .putExtra(PhaseFieldsActivity.EXTRA_LAYOUT_4L, true),
+                )
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
@@ -87,7 +90,10 @@ class MainActivity : Activity() {
         }
         row2.addView(
             equalMenuButton("Ciclo Dinámico (6L)") {
-                startActivity(Intent(this, PhaseFieldsActivity::class.java))
+                startActivity(
+                    Intent(this, PhaseFieldsActivity::class.java)
+                        .putExtra(PhaseFieldsActivity.EXTRA_LAYOUT_4L, false),
+                )
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
@@ -129,10 +135,9 @@ class MainActivity : Activity() {
             visibility = LinearLayout.GONE
             addFull(sectionText("DIAGNÓSTICO ANT+"))
             liveHelp = bodyText(
-                "Guía de diagnóstico superior:\n\n" +
-                    "• ANT: estado del enlace ANT+ con los pedales y datos básicos de potencia y cadencia.\n\n" +
-                    "• din:SI / din:NO: indica si el medidor envía páginas de dinámicas de ciclismo.\n\n" +
-                    "• p10, E0, E1, E2, otr: contadores de páginas/eventos ANT+ recibidos.",
+                "ANT: estado del enlace y datos básicos de potencia y cadencia.\n" +
+                    "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
+                    "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
                 quiet = true,
             ).apply {
                 setPadding(0, dpi(2), 0, dpi(4))
@@ -167,7 +172,7 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val p = Prefs(this)
         val dn = p.deviceNumber
-        val device = if (dn == 0) "automático (el primer medidor ANT+ que se encuentre)" else "medidor ANT+ nº $dn"
+        val device = if (dn == 0) "automático (ID 0)" else "ID ANT+ #$dn"
         status.text = "Pedales: $device"
     }
 

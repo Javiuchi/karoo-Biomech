@@ -41,7 +41,7 @@ enum class AlertToneProfile(val label: String) {
     TONE_D("Tono 4 · Alerta aguda"),
 }
 
-/** Configuración granular del campo Ciclo Dinámico / Fase de Potencia. */
+/** Configuración granular del campo Ciclo Dinámico (6L) o Fase / Dinámica (4L). */
 data class PhaseDisplayConfig(
     val showCranks: Boolean = true,
     val showLeftRightLabels: Boolean = true,
@@ -67,11 +67,15 @@ data class PhaseDisplayConfig(
     val hasAnyNowText: Boolean get() = showNowPp || showNowPpp
     val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
 
+    val activeMetricBlocksCount: Int
+        get() = listOf(showNowPp, showNowPpp, showAvgPp, showAvgPpp).count { it }
+
     companion object {
         const val DEFAULT_FTP_WATTS = 278
         const val DEFAULT_AUTO_LOOP_SECONDS = 5
         const val DEFAULT_HEADER_SPEED_CYCLE_SECONDS = 60
         const val DEFAULT_HEADER_SPEED_AVG_SECONDS = 8
+        const val MAX_RECOMMENDED_4L_BLOCKS = 2
     }
 }
 
@@ -234,6 +238,82 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
 
+    var showCranks4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_CRANKS, true)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_CRANKS, v).apply()
+
+    var showLeftRightLabels4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_LR_LABELS, true)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_LR_LABELS, v).apply()
+
+    var crankCenterMode4L: CrankCenterMode
+        get() {
+            val raw = sp.getString(KEY_4L_CRANK_CENTER_MODE, CrankCenterMode.LEFT_RIGHT.name)
+            return runCatching { CrankCenterMode.valueOf(raw ?: CrankCenterMode.LEFT_RIGHT.name) }
+                .getOrDefault(CrankCenterMode.LEFT_RIGHT)
+        }
+        set(v) = sp.edit().putString(KEY_4L_CRANK_CENTER_MODE, v.name).apply()
+
+    var powerDialMode4L: PowerDialMode
+        get() {
+            val raw = sp.getString(KEY_4L_POWER_DIAL_MODE, PowerDialMode.INSTANT_BOTH.name)
+            return runCatching { PowerDialMode.valueOf(raw ?: PowerDialMode.INSTANT_BOTH.name) }
+                .getOrDefault(PowerDialMode.INSTANT_BOTH)
+        }
+        set(v) = sp.edit().putString(KEY_4L_POWER_DIAL_MODE, v.name).apply()
+
+    var balanceDisplayMode4L: BalanceDisplayMode
+        get() {
+            val raw = sp.getString(KEY_4L_BALANCE_DISPLAY_MODE, BalanceDisplayMode.PERCENT.name)
+            return runCatching { BalanceDisplayMode.valueOf(raw ?: BalanceDisplayMode.PERCENT.name) }
+                .getOrDefault(BalanceDisplayMode.PERCENT)
+        }
+        set(v) = sp.edit().putString(KEY_4L_BALANCE_DISPLAY_MODE, v.name).apply()
+
+    var powerAutoLoop4L: Boolean
+        get() = sp.getBoolean(KEY_4L_POWER_AUTO_LOOP, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_POWER_AUTO_LOOP, v).apply()
+
+    var balanceAutoLoop4L: Boolean
+        get() = sp.getBoolean(KEY_4L_BALANCE_AUTO_LOOP, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_BALANCE_AUTO_LOOP, v).apply()
+
+    var autoLoopSeconds4L: Int
+        get() = sp.getInt(KEY_4L_AUTO_LOOP_SECONDS, PhaseDisplayConfig.DEFAULT_AUTO_LOOP_SECONDS).coerceIn(2, 60)
+        set(v) = sp.edit().putInt(KEY_4L_AUTO_LOOP_SECONDS, v.coerceIn(2, 60)).apply()
+
+    var showNowPp4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_NOW_PP, true)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_NOW_PP, v).apply()
+
+    var showNowPpRange4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_NOW_PP_RANGE, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_NOW_PP_RANGE, v).apply()
+
+    var showNowPpp4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_NOW_PPP, true)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_NOW_PPP, v).apply()
+
+    var showNowPppRange4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_NOW_PPP_RANGE, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_NOW_PPP_RANGE, v).apply()
+
+    var showAvgPp4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_AVG_PP, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_AVG_PP, v).apply()
+
+    var showAvgPpRange4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_AVG_PP_RANGE, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_AVG_PP_RANGE, v).apply()
+
+    var showAvgPpp4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_AVG_PPP, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_AVG_PPP, v).apply()
+
+    var showAvgPppRange4L: Boolean
+        get() = sp.getBoolean(KEY_4L_SHOW_AVG_PPP_RANGE, false)
+        set(v) = sp.edit().putBoolean(KEY_4L_SHOW_AVG_PPP_RANGE, v).apply()
+
     var warnPcoLeftMaxMm: Int
         get() = sp.getInt(KEY_WARN_PCO_L_MM, sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)).coerceAtLeast(0)
         set(v) = sp.edit().putInt(KEY_WARN_PCO_L_MM, v.coerceAtLeast(0)).apply()
@@ -334,6 +414,29 @@ class Prefs(context: Context) {
         showAvgPppRange = showAvgPppRange,
     )
 
+    fun phase4LDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
+        showCranks = showCranks4L,
+        showLeftRightLabels = showLeftRightLabels4L,
+        crankCenterMode = crankCenterMode4L,
+        powerDialMode = powerDialMode4L,
+        balanceDisplayMode = balanceDisplayMode4L,
+        powerAutoLoop = powerAutoLoop4L,
+        balanceAutoLoop = balanceAutoLoop4L,
+        autoLoopSeconds = autoLoopSeconds4L,
+        headerSpeedMode = headerSpeedMode,
+        headerSpeedCycleSeconds = headerSpeedCycleSeconds,
+        headerSpeedAvgSeconds = headerSpeedAvgSeconds,
+        ftpWatts = ftpWatts,
+        showNowPp = showNowPp4L,
+        showNowPpRange = showNowPpRange4L,
+        showNowPpp = showNowPpp4L,
+        showNowPppRange = showNowPppRange4L,
+        showAvgPp = showAvgPp4L,
+        showAvgPpRange = showAvgPpRange4L,
+        showAvgPpp = showAvgPpp4L,
+        showAvgPppRange = showAvgPppRange4L,
+    )
+
     fun warningThresholds(): WarningThresholds = WarningThresholds(
         pcoLeftMaxMm = warnPcoLeftMaxMm,
         pcoRightMaxMm = warnPcoRightMaxMm,
@@ -381,6 +484,23 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_AVG_PP_RANGE = "phase_show_avg_pp_range"
         private const val KEY_SHOW_AVG_PPP = "phase_show_avg_ppp"
         private const val KEY_SHOW_AVG_PPP_RANGE = "phase_show_avg_ppp_range"
+
+        private const val KEY_4L_SHOW_CRANKS = "p4l_show_cranks"
+        private const val KEY_4L_SHOW_LR_LABELS = "p4l_show_lr_labels"
+        private const val KEY_4L_CRANK_CENTER_MODE = "p4l_crank_center_mode"
+        private const val KEY_4L_POWER_DIAL_MODE = "p4l_power_dial_mode"
+        private const val KEY_4L_BALANCE_DISPLAY_MODE = "p4l_balance_display_mode"
+        private const val KEY_4L_POWER_AUTO_LOOP = "p4l_power_auto_loop"
+        private const val KEY_4L_BALANCE_AUTO_LOOP = "p4l_balance_auto_loop"
+        private const val KEY_4L_AUTO_LOOP_SECONDS = "p4l_auto_loop_seconds"
+        private const val KEY_4L_SHOW_NOW_PP = "p4l_show_now_pp"
+        private const val KEY_4L_SHOW_NOW_PP_RANGE = "p4l_show_now_pp_range"
+        private const val KEY_4L_SHOW_NOW_PPP = "p4l_show_now_ppp"
+        private const val KEY_4L_SHOW_NOW_PPP_RANGE = "p4l_show_now_ppp_range"
+        private const val KEY_4L_SHOW_AVG_PP = "p4l_show_avg_pp"
+        private const val KEY_4L_SHOW_AVG_PP_RANGE = "p4l_show_avg_pp_range"
+        private const val KEY_4L_SHOW_AVG_PPP = "p4l_show_avg_ppp"
+        private const val KEY_4L_SHOW_AVG_PPP_RANGE = "p4l_show_avg_ppp_range"
 
         private const val KEY_WARN_PCO_MM = "warn_pco_max_mm"
         private const val KEY_WARN_PP_PCT = "warn_pp_tolerance_pct"

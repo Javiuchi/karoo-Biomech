@@ -28,6 +28,7 @@ import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
+import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
@@ -294,6 +295,7 @@ class LiveFieldView(context: Context) : View(context) {
 
     private val diagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val prefs = Prefs(context)
 
     override fun onDraw(canvas: Canvas) {
         val t = context.uiTheme()
@@ -326,10 +328,30 @@ class LiveFieldView(context: Context) : View(context) {
 
             canvas.save()
             canvas.translate(0f, headerH)
-            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h - headerH, context.bodyTextPx(), t)
+            DynamicsPainter.drawFieldContent(
+                canvas,
+                FieldKind.PHASE,
+                state,
+                w,
+                h - headerH,
+                context.bodyTextPx(),
+                t,
+                prefs.phaseDisplayConfig(),
+                prefs.warningThresholds(),
+            )
             canvas.restore()
         } else {
-            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h, context.bodyTextPx(), t)
+            DynamicsPainter.drawFieldContent(
+                canvas,
+                FieldKind.PHASE,
+                state,
+                w,
+                h,
+                context.bodyTextPx(),
+                t,
+                prefs.phaseDisplayConfig(),
+                prefs.warningThresholds(),
+            )
         }
     }
 }
