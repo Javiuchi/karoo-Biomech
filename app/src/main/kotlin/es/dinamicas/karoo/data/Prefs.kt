@@ -42,6 +42,7 @@ enum class PageRotationMode {
 }
 
 data class PhaseDisplayConfig(
+    val ftpWatts: Int = 280,
     val showCranks: Boolean = true,
     val crankCenterMode: CrankCenterMode = CrankCenterMode.POWER,
     val showLeftRightLabels: Boolean = true,
@@ -66,10 +67,25 @@ data class PhaseDisplayConfig(
     val showAvgPpp: Boolean = true,
     val showNowPppRange: Boolean = true,
     val showAvgPppRange: Boolean = false,
+    val pageTapRotation: Boolean = true,
     val pageRotationMode: PageRotationMode = PageRotationMode.TAP,
+    val pageAutoLoop: Boolean = false,
     val pageAutoLoopSeconds: Int = 5,
     val manualPageIndex: Int = 0,
-)
+) {
+    val activeMetricBlocksCount: Int
+        get() = listOf(
+            showPageFp,
+            showPagePpp,
+            showPageBalanceCadence,
+            showPagePco,
+            showPagePosition,
+        ).count { it }
+
+    companion object {
+        const val MAX_RECOMMENDED_4L_BLOCKS = 4
+    }
+}
 
 data class WarningThresholds(
     val pcoEnabled: Boolean = true,
@@ -119,17 +135,206 @@ class Prefs(private val context: Context) {
     }
 
     // --- Vinculación de dispositivo ANT+ ---
-    var deviceNumber: Int?
-        get() = if (sp.contains(KEY_DEVICE_NUMBER)) sp.getInt(KEY_DEVICE_NUMBER, 0) else null
-        set(value) {
-            val ed = sp.edit()
-            if (value == null) ed.remove(KEY_DEVICE_NUMBER) else ed.putInt(KEY_DEVICE_NUMBER, value)
-            ed.apply()
-        }
+    var deviceNumber: Int
+        get() = sp.getInt(KEY_DEVICE_NUMBER, 0)
+        set(value) = sp.edit().putInt(KEY_DEVICE_NUMBER, value.coerceAtLeast(0)).apply()
 
     var deviceAutoLearned: Boolean
         get() = sp.getBoolean(KEY_DEVICE_AUTO_LEARNED, false)
         set(value) = sp.edit().putBoolean(KEY_DEVICE_AUTO_LEARNED, value).apply()
+
+    // --- Propiedades 6L usadas por PhaseFieldsActivity ---
+    var showCranks: Boolean
+        get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_CRANKS, value).apply()
+
+    var showLeftRightLabels: Boolean
+        get() = sp.getBoolean(KEY_SHOW_LR_LABELS, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_LR_LABELS, value).apply()
+
+    var crankCenterMode: CrankCenterMode
+        get() = runCatching {
+            CrankCenterMode.valueOf(sp.getString(KEY_CRANK_CENTER_MODE, CrankCenterMode.POWER.name) ?: CrankCenterMode.POWER.name)
+        }.getOrDefault(CrankCenterMode.POWER)
+        set(value) = sp.edit().putString(KEY_CRANK_CENTER_MODE, value.name).apply()
+
+    var powerDialMode: PowerDialMode
+        get() = runCatching {
+            PowerDialMode.valueOf(sp.getString(KEY_POWER_DIAL_MODE, PowerDialMode.INSTANT_BOTH.name) ?: PowerDialMode.INSTANT_BOTH.name)
+        }.getOrDefault(PowerDialMode.INSTANT_BOTH)
+        set(value) = sp.edit().putString(KEY_POWER_DIAL_MODE, value.name).apply()
+
+    var balanceDisplayMode: BalanceDisplayMode
+        get() = runCatching {
+            BalanceDisplayMode.valueOf(sp.getString(KEY_BALANCE_DISPLAY_MODE, BalanceDisplayMode.PERCENT.name) ?: BalanceDisplayMode.PERCENT.name)
+        }.getOrDefault(BalanceDisplayMode.PERCENT)
+        set(value) = sp.edit().putString(KEY_BALANCE_DISPLAY_MODE, value.name).apply()
+
+    var powerAutoLoop: Boolean
+        get() = sp.getBoolean(KEY_POWER_AUTO_LOOP, false)
+        set(value) = sp.edit().putBoolean(KEY_POWER_AUTO_LOOP, value).apply()
+
+    var balanceAutoLoop: Boolean
+        get() = sp.getBoolean(KEY_BALANCE_AUTO_LOOP, false)
+        set(value) = sp.edit().putBoolean(KEY_BALANCE_AUTO_LOOP, value).apply()
+
+    var pageTapRotation: Boolean
+        get() = sp.getBoolean(KEY_PAGE_TAP_ROTATION, !pageAutoLoop)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_TAP_ROTATION, value).apply()
+
+    var pageAutoLoop: Boolean
+        get() = sp.getBoolean(KEY_PAGE_AUTO_LOOP, false)
+        set(value) {
+            sp.edit()
+                .putBoolean(KEY_PAGE_AUTO_LOOP, value)
+                .putBoolean(KEY_PAGE_TAP_ROTATION, !value)
+                .putString(KEY_PAGE_ROTATION_MODE, if (value) PageRotationMode.AUTO_LOOP.name else PageRotationMode.TAP.name)
+                .apply()
+        }
+
+    var autoLoopSeconds: Int
+        get() = sp.getInt(KEY_AUTO_LOOP_SEC, 4).coerceAtLeast(2)
+        set(value) = sp.edit().putInt(KEY_AUTO_LOOP_SEC, value.coerceAtLeast(2)).apply()
+
+    var showNowPp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_NOW_PP, value).apply()
+
+    var showNowPpRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PP_RANGE, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_NOW_PP_RANGE, value).apply()
+
+    var showNowPpp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PPP, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP, value).apply()
+
+    var showNowPppRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PPP_RANGE, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP_RANGE, value).apply()
+
+    var showAvgPp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PP, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_AVG_PP, value).apply()
+
+    var showAvgPpRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PP_RANGE, false)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_AVG_PP_RANGE, value).apply()
+
+    var showAvgPpp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PPP, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP, value).apply()
+
+    var showAvgPppRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, false)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, value).apply()
+
+    var showPcoPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_PCO, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_PCO, value).apply()
+
+    var showBalanceCadencePage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_BAL_CAD, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_BAL_CAD, value).apply()
+
+    var showPositionPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_POS, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_POS, value).apply()
+
+    // --- Propiedades 4L usadas por PhaseFieldsActivity ---
+    var showCranks4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_CRANKS", showCranks)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_CRANKS", value).apply()
+
+    var showLeftRightLabels4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_LR_LABELS", showLeftRightLabels)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_LR_LABELS", value).apply()
+
+    var crankCenterMode4L: CrankCenterMode
+        get() = runCatching {
+            CrankCenterMode.valueOf(sp.getString("4l_$KEY_CRANK_CENTER_MODE", crankCenterMode.name) ?: crankCenterMode.name)
+        }.getOrDefault(crankCenterMode)
+        set(value) = sp.edit().putString("4l_$KEY_CRANK_CENTER_MODE", value.name).apply()
+
+    var powerDialMode4L: PowerDialMode
+        get() = runCatching {
+            PowerDialMode.valueOf(sp.getString("4l_$KEY_POWER_DIAL_MODE", powerDialMode.name) ?: powerDialMode.name)
+        }.getOrDefault(powerDialMode)
+        set(value) = sp.edit().putString("4l_$KEY_POWER_DIAL_MODE", value.name).apply()
+
+    var balanceDisplayMode4L: BalanceDisplayMode
+        get() = runCatching {
+            BalanceDisplayMode.valueOf(sp.getString("4l_$KEY_BALANCE_DISPLAY_MODE", balanceDisplayMode.name) ?: balanceDisplayMode.name)
+        }.getOrDefault(balanceDisplayMode)
+        set(value) = sp.edit().putString("4l_$KEY_BALANCE_DISPLAY_MODE", value.name).apply()
+
+    var powerAutoLoop4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_POWER_AUTO_LOOP", powerAutoLoop)
+        set(value) = sp.edit().putBoolean("4l_$KEY_POWER_AUTO_LOOP", value).apply()
+
+    var balanceAutoLoop4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_BALANCE_AUTO_LOOP", balanceAutoLoop)
+        set(value) = sp.edit().putBoolean("4l_$KEY_BALANCE_AUTO_LOOP", value).apply()
+
+    var pageTapRotation4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_TAP_ROTATION", !pageAutoLoop4L)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_TAP_ROTATION", value).apply()
+
+    var pageAutoLoop4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_AUTO_LOOP", pageAutoLoop)
+        set(value) {
+            sp.edit()
+                .putBoolean("4l_$KEY_PAGE_AUTO_LOOP", value)
+                .putBoolean("4l_$KEY_PAGE_TAP_ROTATION", !value)
+                .apply()
+        }
+
+    var autoLoopSeconds4L: Int
+        get() = sp.getInt("4l_$KEY_AUTO_LOOP_SEC", autoLoopSeconds).coerceAtLeast(2)
+        set(value) = sp.edit().putInt("4l_$KEY_AUTO_LOOP_SEC", value.coerceAtLeast(2)).apply()
+
+    var showNowPp4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_NOW_PP", showNowPp)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_NOW_PP", value).apply()
+
+    var showNowPpRange4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_NOW_PP_RANGE", showNowPpRange)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_NOW_PP_RANGE", value).apply()
+
+    var showNowPpp4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_NOW_PPP", showNowPpp)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_NOW_PPP", value).apply()
+
+    var showNowPppRange4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_NOW_PPP_RANGE", showNowPppRange)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_NOW_PPP_RANGE", value).apply()
+
+    var showAvgPp4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_AVG_PP", showAvgPp)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_AVG_PP", value).apply()
+
+    var showAvgPpRange4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_AVG_PP_RANGE", showAvgPpRange)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_AVG_PP_RANGE", value).apply()
+
+    var showAvgPpp4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_AVG_PPP", showAvgPpp)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_AVG_PPP", value).apply()
+
+    var showAvgPppRange4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_SHOW_AVG_PPP_RANGE", showAvgPppRange)
+        set(value) = sp.edit().putBoolean("4l_$KEY_SHOW_AVG_PPP_RANGE", value).apply()
+
+    var showPcoPage4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_PCO", showPcoPage)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_PCO", value).apply()
+
+    var showBalanceCadencePage4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_BAL_CAD", showBalanceCadencePage)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_BAL_CAD", value).apply()
+
+    var showPositionPage4L: Boolean
+        get() = sp.getBoolean("4l_$KEY_PAGE_POS", showPositionPage)
+        set(value) = sp.edit().putBoolean("4l_$KEY_PAGE_POS", value).apply()
 
     // --- Propiedades usadas por WarningsActivity ---
     var warnPcoEnabled: Boolean
@@ -225,83 +430,85 @@ class Prefs(private val context: Context) {
             HeaderSpeedMode.valueOf(sp.getString(KEY_HEADER_SPEED_MODE, HeaderSpeedMode.AUTO_LOOP.name) ?: HeaderSpeedMode.AUTO_LOOP.name)
         }.getOrDefault(HeaderSpeedMode.AUTO_LOOP)
 
-        val centerMode = runCatching {
-            CrankCenterMode.valueOf(sp.getString(KEY_CRANK_CENTER_MODE, CrankCenterMode.POWER.name) ?: CrankCenterMode.POWER.name)
-        }.getOrDefault(CrankCenterMode.POWER)
-
-        val powerMode = runCatching {
-            PowerDialMode.valueOf(sp.getString(KEY_POWER_DIAL_MODE, PowerDialMode.INSTANT_BOTH.name) ?: PowerDialMode.INSTANT_BOTH.name)
-        }.getOrDefault(PowerDialMode.INSTANT_BOTH)
-
-        val balanceMode = runCatching {
-            BalanceDisplayMode.valueOf(sp.getString(KEY_BALANCE_DISPLAY_MODE, BalanceDisplayMode.PERCENT.name) ?: BalanceDisplayMode.PERCENT.name)
-        }.getOrDefault(BalanceDisplayMode.PERCENT)
-
-        val rotationMode = runCatching {
-            PageRotationMode.valueOf(sp.getString(KEY_PAGE_ROTATION_MODE, PageRotationMode.TAP.name) ?: PageRotationMode.TAP.name)
-        }.getOrDefault(PageRotationMode.TAP)
+        val storedAutoLoop = pageAutoLoop
+        val fpEnabled = showNowPp || showAvgPp || showNowPpRange || showAvgPpRange
+        val pppEnabled = showNowPpp || showAvgPpp || showNowPppRange || showAvgPppRange
 
         return PhaseDisplayConfig(
-            showCranks = sp.getBoolean(KEY_SHOW_CRANKS, true),
-            crankCenterMode = centerMode,
-            showLeftRightLabels = sp.getBoolean(KEY_SHOW_LR_LABELS, true),
-            powerDialMode = powerMode,
-            powerAutoLoop = sp.getBoolean(KEY_POWER_AUTO_LOOP, false),
-            balanceDisplayMode = balanceMode,
-            balanceAutoLoop = sp.getBoolean(KEY_BALANCE_AUTO_LOOP, false),
-            autoLoopSeconds = sp.getInt(KEY_AUTO_LOOP_SEC, 4).coerceAtLeast(2),
+            ftpWatts = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50),
+            showCranks = showCranks,
+            crankCenterMode = crankCenterMode,
+            showLeftRightLabels = showLeftRightLabels,
+            powerDialMode = powerDialMode,
+            powerAutoLoop = powerAutoLoop,
+            balanceDisplayMode = balanceDisplayMode,
+            balanceAutoLoop = balanceAutoLoop,
+            autoLoopSeconds = autoLoopSeconds,
             headerSpeedMode = headerMode,
             headerSpeedCycleSeconds = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 12).coerceAtLeast(10),
             headerSpeedAvgSeconds = sp.getInt(KEY_HEADER_SPEED_AVG_SEC, 3).coerceAtLeast(2),
-            showPageFp = sp.getBoolean(KEY_PAGE_FP, true),
-            showPagePpp = sp.getBoolean(KEY_PAGE_PPP, true),
-            showPageBalanceCadence = sp.getBoolean(KEY_PAGE_BAL_CAD, true),
-            showPagePco = sp.getBoolean(KEY_PAGE_PCO, true),
-            showPagePosition = sp.getBoolean(KEY_PAGE_POS, true),
-            showNowPp = sp.getBoolean(KEY_SHOW_NOW_PP, true),
-            showAvgPp = sp.getBoolean(KEY_SHOW_AVG_PP, true),
-            showNowPpRange = sp.getBoolean(KEY_SHOW_NOW_PP_RANGE, true),
-            showAvgPpRange = sp.getBoolean(KEY_SHOW_AVG_PP_RANGE, false),
-            showNowPpp = sp.getBoolean(KEY_SHOW_NOW_PPP, true),
-            showAvgPpp = sp.getBoolean(KEY_SHOW_AVG_PPP, true),
-            showNowPppRange = sp.getBoolean(KEY_SHOW_NOW_PPP_RANGE, true),
-            showAvgPppRange = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, false),
-            pageRotationMode = rotationMode,
-            pageAutoLoopSeconds = sp.getInt(KEY_PAGE_AUTO_LOOP_SEC, 5).coerceAtLeast(2),
-            manualPageIndex = sp.getInt(KEY_MANUAL_PAGE_INDEX, 0).coerceAtLeast(0),
+            showPageFp = fpEnabled,
+            showPagePpp = pppEnabled,
+            showPageBalanceCadence = showBalanceCadencePage,
+            showPagePco = showPcoPage,
+            showPagePosition = showPositionPage,
+            showNowPp = showNowPp,
+            showAvgPp = showAvgPp,
+            showNowPpRange = showNowPpRange,
+            showAvgPpRange = showAvgPpRange,
+            showNowPpp = showNowPpp,
+            showAvgPpp = showAvgPpp,
+            showNowPppRange = showNowPppRange,
+            showAvgPppRange = showAvgPppRange,
+            pageTapRotation = pageTapRotation && !storedAutoLoop,
+            pageRotationMode = if (storedAutoLoop) PageRotationMode.AUTO_LOOP else PageRotationMode.TAP,
+            pageAutoLoop = storedAutoLoop,
+            pageAutoLoopSeconds = autoLoopSeconds,
+            manualPageIndex = getManualPageIndex(),
         )
     }
 
-    fun savePhaseDisplayConfig(config: PhaseDisplayConfig) {
-        sp.edit()
-            .putBoolean(KEY_SHOW_CRANKS, config.showCranks)
-            .putString(KEY_CRANK_CENTER_MODE, config.crankCenterMode.name)
-            .putBoolean(KEY_SHOW_LR_LABELS, config.showLeftRightLabels)
-            .putString(KEY_POWER_DIAL_MODE, config.powerDialMode.name)
-            .putBoolean(KEY_POWER_AUTO_LOOP, config.powerAutoLoop)
-            .putString(KEY_BALANCE_DISPLAY_MODE, config.balanceDisplayMode.name)
-            .putBoolean(KEY_BALANCE_AUTO_LOOP, config.balanceAutoLoop)
-            .putInt(KEY_AUTO_LOOP_SEC, config.autoLoopSeconds.coerceAtLeast(2))
-            .putString(KEY_HEADER_SPEED_MODE, config.headerSpeedMode.name)
-            .putInt(KEY_HEADER_SPEED_CYCLE_SEC, config.headerSpeedCycleSeconds.coerceAtLeast(10))
-            .putInt(KEY_HEADER_SPEED_AVG_SEC, config.headerSpeedAvgSeconds.coerceAtLeast(2))
-            .putBoolean(KEY_PAGE_FP, config.showPageFp)
-            .putBoolean(KEY_PAGE_PPP, config.showPagePpp)
-            .putBoolean(KEY_PAGE_BAL_CAD, config.showPageBalanceCadence)
-            .putBoolean(KEY_PAGE_PCO, config.showPagePco)
-            .putBoolean(KEY_PAGE_POS, config.showPagePosition)
-            .putBoolean(KEY_SHOW_NOW_PP, config.showNowPp)
-            .putBoolean(KEY_SHOW_AVG_PP, config.showAvgPp)
-            .putBoolean(KEY_SHOW_NOW_PP_RANGE, config.showNowPpRange)
-            .putBoolean(KEY_SHOW_AVG_PP_RANGE, config.showAvgPpRange)
-            .putBoolean(KEY_SHOW_NOW_PPP, config.showNowPpp)
-            .putBoolean(KEY_SHOW_AVG_PPP, config.showAvgPpp)
-            .putBoolean(KEY_SHOW_NOW_PPP_RANGE, config.showNowPppRange)
-            .putBoolean(KEY_SHOW_AVG_PPP_RANGE, config.showAvgPppRange)
-            .putString(KEY_PAGE_ROTATION_MODE, config.pageRotationMode.name)
-            .putInt(KEY_PAGE_AUTO_LOOP_SEC, config.pageAutoLoopSeconds.coerceAtLeast(2))
-            .putInt(KEY_MANUAL_PAGE_INDEX, config.manualPageIndex.coerceAtLeast(0))
-            .apply()
+    fun phase4LDisplayConfig(): PhaseDisplayConfig {
+        val headerMode = runCatching {
+            HeaderSpeedMode.valueOf(sp.getString(KEY_HEADER_SPEED_MODE, HeaderSpeedMode.AUTO_LOOP.name) ?: HeaderSpeedMode.AUTO_LOOP.name)
+        }.getOrDefault(HeaderSpeedMode.AUTO_LOOP)
+
+        val storedAutoLoop = pageAutoLoop4L
+        val fpEnabled = showNowPp4L || showAvgPp4L || showNowPpRange4L || showAvgPpRange4L
+        val pppEnabled = showNowPpp4L || showAvgPpp4L || showNowPppRange4L || showAvgPppRange4L
+
+        return PhaseDisplayConfig(
+            ftpWatts = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50),
+            showCranks = showCranks4L,
+            crankCenterMode = crankCenterMode4L,
+            showLeftRightLabels = showLeftRightLabels4L,
+            powerDialMode = powerDialMode4L,
+            powerAutoLoop = powerAutoLoop4L,
+            balanceDisplayMode = balanceDisplayMode4L,
+            balanceAutoLoop = balanceAutoLoop4L,
+            autoLoopSeconds = autoLoopSeconds4L,
+            headerSpeedMode = headerMode,
+            headerSpeedCycleSeconds = sp.getInt(KEY_HEADER_SPEED_CYCLE_SEC, 12).coerceAtLeast(10),
+            headerSpeedAvgSeconds = sp.getInt(KEY_HEADER_SPEED_AVG_SEC, 3).coerceAtLeast(2),
+            showPageFp = fpEnabled,
+            showPagePpp = pppEnabled,
+            showPageBalanceCadence = showBalanceCadencePage4L,
+            showPagePco = showPcoPage4L,
+            showPagePosition = showPositionPage4L,
+            showNowPp = showNowPp4L,
+            showAvgPp = showAvgPp4L,
+            showNowPpRange = showNowPpRange4L,
+            showAvgPpRange = showAvgPpRange4L,
+            showNowPpp = showNowPpp4L,
+            showAvgPpp = showAvgPpp4L,
+            showNowPppRange = showNowPppRange4L,
+            showAvgPppRange = showAvgPppRange4L,
+            pageTapRotation = pageTapRotation4L && !storedAutoLoop,
+            pageRotationMode = if (storedAutoLoop) PageRotationMode.AUTO_LOOP else PageRotationMode.TAP,
+            pageAutoLoop = storedAutoLoop,
+            pageAutoLoopSeconds = autoLoopSeconds4L,
+            manualPageIndex = getManualPageIndex(),
+        )
     }
 
     fun warningThresholds(): WarningThresholds = WarningThresholds(
@@ -329,31 +536,6 @@ class Prefs(private val context: Context) {
         beepCadenceTone = beepCadenceTone,
     )
 
-    fun saveWarningThresholds(t: WarningThresholds) {
-        warnPcoEnabled = t.pcoEnabled
-        warnPcoLeftMaxMm = t.pcoLeftMaxMm
-        warnPcoRightMaxMm = t.pcoRightMaxMm
-        beepPcoEnabled = t.beepPcoEnabled
-        beepPcoTone = t.beepPcoTone
-        warnArcsEnabled = t.arcsEnabled
-        warnPpLeftTolerancePct = t.ppLeftTolerancePct
-        warnPpRightTolerancePct = t.ppRightTolerancePct
-        warnPppLeftTolerancePct = t.pppLeftTolerancePct
-        warnPppRightTolerancePct = t.pppRightTolerancePct
-        beepArcPpEnabled = t.beepArcPpEnabled
-        beepArcPppEnabled = t.beepArcPppEnabled
-        beepArcTone = t.beepArcTone
-        warnBalanceEnabled = t.balanceEnabled
-        warnBalanceMaxImbalancePct = t.balanceMaxImbalancePct
-        beepBalanceEnabled = t.beepBalanceEnabled
-        beepBalanceTone = t.beepBalanceTone
-        warnCadenceEnabled = t.cadenceEnabled
-        warnCadenceMinRpm = t.cadenceMinRpm
-        warnCadenceMaxRpm = t.cadenceMaxRpm
-        beepCadenceEnabled = t.beepCadenceEnabled
-        beepCadenceTone = t.beepCadenceTone
-    }
-
     fun getManualPageIndex(): Int = sp.getInt(KEY_MANUAL_PAGE_INDEX, 0).coerceAtLeast(0)
 
     fun advanceManualPage(totalPages: Int): Int {
@@ -370,6 +552,7 @@ class Prefs(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
+        private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_DEVICE_NUMBER = "device_number"
         private const val KEY_DEVICE_AUTO_LEARNED = "device_auto_learned"
 
@@ -385,8 +568,6 @@ class Prefs(private val context: Context) {
         private const val KEY_HEADER_SPEED_CYCLE_SEC = "header_speed_cycle_sec"
         private const val KEY_HEADER_SPEED_AVG_SEC = "header_speed_avg_sec"
 
-        private const val KEY_PAGE_FP = "show_page_fp"
-        private const val KEY_PAGE_PPP = "show_page_ppp"
         private const val KEY_PAGE_BAL_CAD = "show_page_bal_cad"
         private const val KEY_PAGE_PCO = "show_page_pco"
         private const val KEY_PAGE_POS = "show_page_pos"
@@ -400,8 +581,9 @@ class Prefs(private val context: Context) {
         private const val KEY_SHOW_NOW_PPP_RANGE = "show_now_ppp_range"
         private const val KEY_SHOW_AVG_PPP_RANGE = "show_avg_ppp_range"
 
+        private const val KEY_PAGE_TAP_ROTATION = "page_tap_rotation"
         private const val KEY_PAGE_ROTATION_MODE = "page_rotation_mode"
-        private const val KEY_PAGE_AUTO_LOOP_SEC = "page_auto_loop_sec"
+        private const val KEY_PAGE_AUTO_LOOP = "page_auto_loop"
         private const val KEY_MANUAL_PAGE_INDEX = "manual_page_index"
 
         private const val KEY_WARN_PCO_ENABLED = "warn_pco_enabled"
@@ -429,6 +611,8 @@ class Prefs(private val context: Context) {
         private const val KEY_CADENCE_MAX_RPM = "cadence_max_rpm"
         private const val KEY_BEEP_CADENCE_ENABLED = "beep_cadence_enabled"
         private const val KEY_BEEP_CADENCE_TONE = "beep_cadence_tone"
+
+        const val MAX_RECOMMENDED_4L_BLOCKS = PhaseDisplayConfig.MAX_RECOMMENDED_4L_BLOCKS
 
         fun getManualPageIndex(context: Context): Int = Prefs(context).getManualPageIndex()
 
