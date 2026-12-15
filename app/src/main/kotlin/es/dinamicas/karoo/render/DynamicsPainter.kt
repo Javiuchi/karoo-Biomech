@@ -680,7 +680,7 @@ object DynamicsPainter {
         val dialsH = max(60f, dialsBottom - dialsTop)
 
         val halfW = totalW * 0.5f
-        val cy = dialsTop + dialsH * 0.53f
+        val cy = dialsTop + dialsH * 0.50f
         val maxSideR = halfW * 0.44f
         val r = max(32f, min(maxSideR, dialsH * 0.45f))
         val inwardShift = min(max(4f, halfW * 0.5f - r - 8f), halfW * 0.09f)
@@ -874,7 +874,7 @@ object DynamicsPainter {
 
         val availBoxH = max(24f, footerTop - (bannerTop + bannerH + 4f))
         val compactBoxH = min(availBoxH, max(32f, availBoxH * 0.68f))
-        val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.72f)
+        val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.42f)
         val cardsBottom = cardsTop + compactBoxH
 
         val headerTitle = when (page) {
