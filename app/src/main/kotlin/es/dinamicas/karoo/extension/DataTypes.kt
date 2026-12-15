@@ -121,7 +121,8 @@ class GraphicDynamicsType(
         night: Boolean,
         w: Int,
         h: Int,
-        stripSig: String,
+        topStripSig: String,
+        botStripSig: String,
         hrAlertEnabled: Boolean,
         hrMaxBpm: Int,
     ): String {
@@ -132,7 +133,8 @@ class GraphicDynamicsType(
             append(w).append('x').append(h).append('|')
             append(night).append('|')
             append(pageIdx).append('|')
-            append(stripSig).append('|')
+            append(topStripSig).append('|')
+            append(botStripSig).append('|')
             append(hrAlertEnabled).append(':').append(hrMaxBpm).append('|')
             append(state.status).append('|')
             append(n.powerW).append('|')
@@ -191,14 +193,16 @@ class GraphicDynamicsType(
             val prefs = Prefs(context)
             val cfg = prefs.phaseDisplayConfig()
             val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
-            val stripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
+            val topStripSig = cfg.topStripMetrics.joinToString(",") { it.name }
+            val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
             val sig = stateSignature(
                 state = stableState,
                 pageIdx = pageIdx,
                 night = night,
                 w = w,
                 h = h,
-                stripSig = stripSig,
+                topStripSig = topStripSig,
+                botStripSig = botStripSig,
                 hrAlertEnabled = cfg.hrAlertEnabled,
                 hrMaxBpm = cfg.hrMaxBpm,
             )
@@ -215,6 +219,7 @@ class GraphicDynamicsType(
                     night = night,
                     phaseConfig = cfg,
                     thresholds = prefs.warningThresholds(),
+                    activePageIndex = pageIdx,
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)

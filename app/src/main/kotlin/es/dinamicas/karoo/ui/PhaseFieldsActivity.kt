@@ -24,7 +24,8 @@ import kotlin.math.min
 private enum class PhaseSection {
     PREVIEW,
     CYCLE_STYLE,
-    STRIP_METRICS,
+    TOP_STRIP_METRICS,
+    BOTTOM_STRIP_METRICS,
     ROTATION_MODE,
     PAGES,
 }
@@ -88,7 +89,7 @@ class PhaseFieldsActivity : Activity() {
             else -> "CICLO Y CAMPO DINÁMICO"
         }
         val screenSubtitle = when {
-            isCycleOnly -> "Gráficos circulares I / D y 3 campos nativos inferiores · ${cfg.dynamicCycleStyle.title}"
+            isCycleOnly -> "Gráficos circulares I / D y 3+3 campos nativos · ${cfg.dynamicCycleStyle.title}"
             isFieldOnly -> "Páginas dinámicas y avance · ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}"
             else -> "Ciclo Dinámico: ${cfg.dynamicCycleStyle.title} · Campo Dinámico: ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}"
         }
@@ -214,27 +215,72 @@ class PhaseFieldsActivity : Activity() {
 
             addSectionBlock(
                 root = root,
-                section = PhaseSection.STRIP_METRICS,
+                section = PhaseSection.TOP_STRIP_METRICS,
+                title = "Fila superior (3 campos nativos)",
+                summary = "${cfg.topStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.topStripMetrics.joinToString(" ") { it.tag }}",
+                accent = cyan,
+                hasActiveOption = true,
+            ) { box ->
+                val topSelected = prefs.topStripMetrics
+                val bottomSelected = prefs.bottomStripMetrics
+                box.addFull(
+                    bodyText(
+                        "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas para arriba. Las elegidas abajo quedan bloqueadas aquí.",
+                        quiet = true,
+                    ),
+                )
+                BottomStripMetric.entries.forEach { metric ->
+                    val isChecked = topSelected.contains(metric)
+                    val blockedByBottom = !isChecked && bottomSelected.contains(metric)
+                    val extraHint = when {
+                        isChecked -> " · Arriba ${topSelected.indexOf(metric) + 1}/3"
+                        blockedByBottom -> " · En fila inferior (no disponible)"
+                        else -> ""
+                    }
+                    box.addFull(
+                        exclusiveMetricBlock(
+                            label = "${metric.tag} — ${metric.label}$extraHint",
+                            checked = isChecked,
+                            enabled = !blockedByBottom,
+                            textColor = labelColor,
+                            onChanged = {
+                                prefs.toggleTopStripMetric(metric)
+                                refreshKeepingScroll()
+                            },
+                        ),
+                    )
+                }
+            }
+
+            addSectionBlock(
+                root = root,
+                section = PhaseSection.BOTTOM_STRIP_METRICS,
                 title = "Fila inferior (3 campos nativos)",
                 summary = "${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
                 accent = amber,
                 hasActiveOption = true,
             ) { box ->
-                val selected = prefs.bottomStripMetrics
+                val topSelected = prefs.topStripMetrics
+                val bottomSelected = prefs.bottomStripMetrics
                 box.addFull(
                     bodyText(
-                        "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas nativas de Karoo para la fila inferior.",
+                        "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas para abajo. Las elegidas arriba quedan bloqueadas aquí.",
                         quiet = true,
                     ),
                 )
                 BottomStripMetric.entries.forEach { metric ->
-                    val isChecked = selected.contains(metric)
-                    val slotHint = if (isChecked) " · Hueco ${selected.indexOf(metric) + 1}/3" else ""
+                    val isChecked = bottomSelected.contains(metric)
+                    val blockedByTop = !isChecked && topSelected.contains(metric)
+                    val extraHint = when {
+                        isChecked -> " · Abajo ${bottomSelected.indexOf(metric) + 1}/3"
+                        blockedByTop -> " · En fila superior (no disponible)"
+                        else -> ""
+                    }
                     box.addFull(
-                        optionBlock(
-                            label = "${metric.tag} — ${metric.label}$slotHint",
-                            help = null,
-                            initial = isChecked,
+                        exclusiveMetricBlock(
+                            label = "${metric.tag} — ${metric.label}$extraHint",
+                            checked = isChecked,
+                            enabled = !blockedByTop,
                             textColor = labelColor,
                             onChanged = {
                                 prefs.toggleBottomStripMetric(metric)
@@ -249,7 +295,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.PREVIEW,
                 title = "Vista previa de Ciclo Dinámico",
-                summary = "${cfg.dynamicCycleStyle.title} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
+                summary = "Sup: ${cfg.topStripMetrics.joinToString(" ") { it.tag }} · Inf: ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
                 accent = cyan,
                 hasActiveOption = false,
             ) { box ->
@@ -266,6 +312,34 @@ class PhaseFieldsActivity : Activity() {
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
         }
+    }
+
+    private fun exclusiveMetricBlock(
+        label: String,
+        checked: Boolean,
+        enabled: Boolean,
+        textColor: Int,
+        onChanged: (Boolean) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dpi(4), 0, dpi(4))
+        val effectiveColor = when {
+            checked -> Color.rgb(0, 230, 118)
+            !enabled -> uiTheme().quiet
+            else -> textColor
+        }
+        val cb = styledCheckBox(
+            label = label,
+            initial = checked,
+            textColor = effectiveColor,
+            onChanged = { newChecked ->
+                if (enabled) onChanged(newChecked)
+            },
+        ).apply {
+            isEnabled = enabled
+            alpha = if (enabled) 1f else 0.48f
+        }
+        addView(cb)
     }
 
     private fun pagesSummary(): String {
@@ -444,9 +518,14 @@ class PhaseFieldsActivity : Activity() {
             text.textAlign = Paint.Align.LEFT
             canvas.drawText("CICLO DINÁMICO · ${config.dynamicCycleStyle.title.uppercase()}", dp(8f), dp(14f), text)
 
-            val contentTop = headerH + dp(4f)
-            val contentBot = h - dp(6f)
-            val r = min(w * 0.22f, (contentBot - contentTop) * 0.31f)
+            text.textAlign = Paint.Align.CENTER
+            text.textSize = dp(10.5f)
+            text.color = t.quiet
+            canvas.drawText(config.topStripMetrics.joinToString(" · ") { it.tag }, w * 0.5f, headerH + dp(8f), text)
+
+            val contentTop = headerH + dp(14f)
+            val contentBot = h - dp(16f)
+            val r = min(w * 0.20f, (contentBot - contentTop) * 0.34f)
             val cy = (contentTop + contentBot) * 0.5f
             val cxL = w * 0.29f
             val cxR = w * 0.71f
@@ -470,7 +549,6 @@ class PhaseFieldsActivity : Activity() {
             rect.set(cxR - r * 0.74f, cy - r * 0.74f, cxR + r * 0.74f, cy + r * 0.74f)
             canvas.drawArc(rect, -90f, 110f, false, stroke)
 
-            text.textAlign = Paint.Align.CENTER
             text.color = t.text
             text.textSize = max(dp(11f), r * 0.55f)
             canvas.drawText("I", cxL, cy + text.textSize * 0.35f, text)
@@ -478,8 +556,7 @@ class PhaseFieldsActivity : Activity() {
 
             text.textSize = dp(10.5f)
             text.color = t.quiet
-            val stripSummary = config.bottomStripMetrics.joinToString(" · ") { it.tag }
-            canvas.drawText(stripSummary, w * 0.5f, contentBot, text)
+            canvas.drawText(config.bottomStripMetrics.joinToString(" · ") { it.tag }, w * 0.5f, h - dp(4f), text)
         }
     }
 

@@ -85,6 +85,8 @@ object DynamicsPainter {
     private val reuseFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val reuseRect = RectF()
+    private val reusePath = Path()
 
     private fun textPaint(
         color: Int,
@@ -269,6 +271,16 @@ object DynamicsPainter {
         return pages[idx] to idx
     }
 
+    fun resolveActivePageAtIndex(
+        config: PhaseDisplayConfig,
+        pageIndex: Int,
+    ): Pair<PhasePageKind, Int> {
+        val pages = buildEnabledPages(config)
+        val total = pages.size
+        val idx = ((pageIndex % total) + total) % total
+        return pages[idx] to idx
+    }
+
     fun duration(s: Int): String {
         val safe = max(0, s)
         val h = safe / 3600
@@ -322,14 +334,14 @@ object DynamicsPainter {
         fillAlpha: Int = 255, borderAlpha: Int = 210, secondColor: Int? = null,
     ) {
         if (right - left <= 4f || bottom - top <= 4f) return
-        val rect = RectF(left, top, right, bottom)
+        reuseRect.set(left, top, right, bottom)
         val p = fillPaint(fillColor, alpha = fillAlpha)
         if (secondColor != null) {
             p.shader = LinearGradient(left, top, right, bottom, fillColor, secondColor, Shader.TileMode.CLAMP)
         }
-        c.drawRoundRect(rect, radiusPx, radiusPx, p)
+        c.drawRoundRect(reuseRect, radiusPx, radiusPx, p)
         p.shader = null
-        c.drawRoundRect(rect, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
+        c.drawRoundRect(reuseRect, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
     }
 
     private fun drawPageSymbol(
@@ -344,20 +356,20 @@ object DynamicsPainter {
         val sw = max(2.4f, sizePx * 0.14f)
         when (page) {
             PhasePageKind.FP -> {
-                c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -140f, 220f, false, strokePaint(color, sw))
+                reuseRect.set(cx - r, cy - r, cx + r, cy + r)
+                c.drawArc(reuseRect, -140f, 220f, false, strokePaint(color, sw))
                 c.drawCircle(cx, cy, max(2.8f, r * 0.25f), fillPaint(color))
             }
             PhasePageKind.PPP -> {
-                val bolt = Path().apply {
-                    moveTo(cx + r * 0.25f, cy - r)
-                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
-                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
-                    lineTo(cx - r * 0.25f, cy + r)
-                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
-                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
-                    close()
-                }
-                c.drawPath(bolt, fillPaint(color))
+                reusePath.reset()
+                reusePath.moveTo(cx + r * 0.25f, cy - r)
+                reusePath.lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                reusePath.lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                reusePath.lineTo(cx - r * 0.25f, cy + r)
+                reusePath.lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                reusePath.lineTo(cx - r * 0.05f, cy - r * 0.08f)
+                reusePath.close()
+                c.drawPath(reusePath, fillPaint(color))
             }
             PhasePageKind.BALANCE -> {
                 c.drawLine(cx, cy - r, cx, cy + r, strokePaint(color, sw))
@@ -380,16 +392,15 @@ object DynamicsPainter {
                 c.drawLine(cx, cy - r * 0.35f, cx + r * 0.52f, cy + r * 0.35f, strokePaint(color, sw * 0.95f))
             }
             PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> {
-                val bolt = Path().apply {
-                    moveTo(cx + r * 0.25f, cy - r)
-                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
-                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
-                    lineTo(cx - r * 0.25f, cy + r)
-                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
-                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
-                    close()
-                }
-                c.drawPath(bolt, fillPaint(color))
+                reusePath.reset()
+                reusePath.moveTo(cx + r * 0.25f, cy - r)
+                reusePath.lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                reusePath.lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                reusePath.lineTo(cx - r * 0.25f, cy + r)
+                reusePath.lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                reusePath.lineTo(cx - r * 0.05f, cy - r * 0.08f)
+                reusePath.close()
+                c.drawPath(reusePath, fillPaint(color))
             }
         }
     }
@@ -398,9 +409,9 @@ object DynamicsPainter {
         c: Canvas, left: Float, top: Float, right: Float, heightPx: Float,
         page: PhasePageKind, title: String, accentColor: Int, theme: Theme,
     ) {
-        val bannerRect = RectF(left, top, right, top + heightPx)
-        c.drawRoundRect(bannerRect, 9f, 9f, fillPaint(accentColor, alpha = 52))
-        c.drawRoundRect(bannerRect, 9f, 9f, strokePaint(accentColor, 1.8f, alpha = 210))
+        reuseRect.set(left, top, right, top + heightPx)
+        c.drawRoundRect(reuseRect, 9f, 9f, fillPaint(accentColor, alpha = 52))
+        c.drawRoundRect(reuseRect, 9f, 9f, strokePaint(accentColor, 1.8f, alpha = 210))
 
         val iconSz = 32f
         val iconCx = left + 25f
@@ -494,7 +505,7 @@ object DynamicsPainter {
         val innerFillR = max(14f, innerRingR - innerRingW * 0.5f - centerGap)
 
         val anyWarning = ppWarning || pppWarning
-        val fillBg = innerFillColor ?: if (anyWarning) theme.warningTint else theme.surfaceDeep
+        val fillBg = innerFillColor ?: theme.surfaceDeep
         c.drawCircle(cx, cy, innerFillR, fillPaint(fillBg, alpha = 248))
 
         if (style == DynamicCycleStyle.CONCENTRIC_HALO) {
@@ -509,24 +520,19 @@ object DynamicsPainter {
         val ppColor = if (ppWarning) theme.warning else theme.phase
         if (pp != null) {
             val (startDeg, sweepDeg) = toCanvasSweep(pp)
-            val ppRect = RectF(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR)
 
             if (style == DynamicCycleStyle.FILLED_SECTOR) {
                 val sectorR = outerTrackR + outerRingW * 0.42f
-                val sectorPath = Path().apply {
-                    moveTo(cx, cy)
-                    arcTo(
-                        RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR),
-                        startDeg,
-                        sweepDeg,
-                        false,
-                    )
-                    close()
-                }
-                c.drawPath(sectorPath, fillPaint(ppColor, alpha = if (ppWarning) 95 else 56))
+                reusePath.reset()
+                reusePath.moveTo(cx, cy)
+                reuseRect.set(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR)
+                reusePath.arcTo(reuseRect, startDeg, sweepDeg, false)
+                reusePath.close()
+                c.drawPath(reusePath, fillPaint(ppColor, alpha = if (ppWarning) 95 else 56))
             }
 
-            c.drawArc(ppRect, startDeg, sweepDeg, false, strokePaint(ppColor, outerRingW, alpha = 255))
+            reuseRect.set(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR)
+            c.drawArc(reuseRect, startDeg, sweepDeg, false, strokePaint(ppColor, outerRingW, alpha = 255))
 
             if (showAngles) {
                 val degSz = max(19f, min(25f, safeR * 0.29f))
@@ -538,24 +544,19 @@ object DynamicsPainter {
         val pppColor = if (pppWarning) theme.warning else theme.peak
         if (ppp != null) {
             val (startDeg, sweepDeg) = toCanvasSweep(ppp)
-            val pppRect = RectF(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR)
 
             if (style == DynamicCycleStyle.FILLED_SECTOR) {
                 val innerSectorR = innerRingR + innerRingW * 0.40f
-                val innerSectorPath = Path().apply {
-                    moveTo(cx, cy)
-                    arcTo(
-                        RectF(cx - innerSectorR, cy - innerSectorR, cx + innerSectorR, cy + innerSectorR),
-                        startDeg,
-                        sweepDeg,
-                        false,
-                    )
-                    close()
-                }
-                c.drawPath(innerSectorPath, fillPaint(pppColor, alpha = if (pppWarning) 105 else 68))
+                reusePath.reset()
+                reusePath.moveTo(cx, cy)
+                reuseRect.set(cx - innerSectorR, cy - innerSectorR, cx + innerSectorR, cy + innerSectorR)
+                reusePath.arcTo(reuseRect, startDeg, sweepDeg, false)
+                reusePath.close()
+                c.drawPath(reusePath, fillPaint(pppColor, alpha = if (pppWarning) 105 else 68))
             }
 
-            c.drawArc(pppRect, startDeg, sweepDeg, false, strokePaint(pppColor, innerRingW, alpha = 255))
+            reuseRect.set(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR)
+            c.drawArc(reuseRect, startDeg, sweepDeg, false, strokePaint(pppColor, innerRingW, alpha = 255))
 
             if (showAngles) {
                 val pppDegSz = max(17f, min(22.5f, safeR * 0.25f))
@@ -567,7 +568,7 @@ object DynamicsPainter {
         val mainText = innerCustomText ?: label
         if (mainText.isNotEmpty()) {
             val maxW = min(maxTextWidth, innerFillR * 1.35f)
-            val textColor = innerTextColor ?: if (anyWarning) theme.warning else theme.text
+            val textColor = innerTextColor ?: theme.text
             val mainSize = fitTextSize(
                 desiredPx = min(innerFillR * 0.90f, textPx * 1.70f),
                 minPx = max(21f, innerFillR * 0.56f),
@@ -653,18 +654,22 @@ object DynamicsPainter {
         val pppLeftWarn = isArcOutOfStandardRange(nowSnap.pppLeft, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppLeftTolerancePct, thresholds.arcsEnabled)
         val pppRightWarn = isArcOutOfStandardRange(nowSnap.pppRight, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppRightTolerancePct, thresholds.arcsEnabled)
 
-        val pcoL = nowSnap.pcoLeftMm?.toDouble()
-        val pcoR = nowSnap.pcoRightMm?.toDouble()
-        val pcoLeftWarn = isPcoOutOfRange(pcoL, thresholds.pcoLeftMaxMm, thresholds.pcoEnabled)
-        val pcoRightWarn = isPcoOutOfRange(pcoR, thresholds.pcoRightMaxMm, thresholds.pcoEnabled)
-
         val totalW = area.width()
         val totalH = area.height()
         if (totalW <= 24f || totalH <= 24f) return
 
         val padX = max(4f, totalW * 0.012f)
-        val topStripMetrics = listOf(BottomStripMetric.POWER, BottomStripMetric.CADENCE, BottomStripMetric.HEART_RATE)
-        val botStripMetrics = listOf(BottomStripMetric.SPEED, BottomStripMetric.AVG_SPEED, BottomStripMetric.DISTANCE)
+        val topStripMetrics = config.topStripMetrics
+            .distinct()
+            .take(BottomStripMetric.MAX_STRIP_METRICS)
+            .ifEmpty { BottomStripMetric.DEFAULT_TOP_STRIP }
+        val botStripMetrics = config.bottomStripMetrics
+            .distinct()
+            .filter { !topStripMetrics.contains(it) }
+            .take(BottomStripMetric.MAX_STRIP_METRICS)
+            .ifEmpty {
+                BottomStripMetric.DEFAULT_BOTTOM_STRIP.filter { !topStripMetrics.contains(it) }
+            }
 
         val stripRowH = max(62f, min(72f, totalH * 0.195f))
         val stripGap = 4f
@@ -700,8 +705,8 @@ object DynamicsPainter {
             pp = nowSnap.ppLeft, ppp = nowSnap.pppLeft, label = "I",
             theme = theme, textPx = textPx, showAngles = true,
             ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
-            innerFillColor = if (pcoLeftWarn) theme.warningTint else null,
-            innerTextColor = if (pcoLeftWarn) theme.warning else theme.text,
+            innerFillColor = null,
+            innerTextColor = theme.text,
             innerCustomText = "I",
             style = config.dynamicCycleStyle,
         )
@@ -712,8 +717,8 @@ object DynamicsPainter {
             pp = nowSnap.ppRight, ppp = nowSnap.pppRight, label = "D",
             theme = theme, textPx = textPx, showAngles = true,
             ppWarning = ppRightWarn, pppWarning = pppRightWarn,
-            innerFillColor = if (pcoRightWarn) theme.warningTint else null,
-            innerTextColor = if (pcoRightWarn) theme.warning else theme.text,
+            innerFillColor = null,
+            innerTextColor = theme.text,
             innerCustomText = "D",
             style = config.dynamicCycleStyle,
         )
@@ -731,7 +736,7 @@ object DynamicsPainter {
     fun drawRotaryBlock(
         c: Canvas, left: Float, top: Float, right: Float, bottom: Float,
         state: LiveState, config: PhaseDisplayConfig, thresholds: WarningThresholds,
-        theme: Theme, textPx: Float,
+        theme: Theme, textPx: Float, activePageIndex: Int? = null,
     ) {
         val nowSnap = state.now
         val ride = state.ride
@@ -750,7 +755,8 @@ object DynamicsPainter {
         val balLeft = balRight?.let { 100 - it }
         val balWarn = isBalanceOutOfRange(balRight, thresholds.balanceMaxImbalancePct, thresholds.balanceEnabled)
 
-        val (activePage, pageIdx) = resolveActivePage(config, System.currentTimeMillis())
+        val resolvedIdx = activePageIndex ?: config.manualPageIndex
+        val (activePage, pageIdx) = resolveActivePageAtIndex(config, resolvedIdx)
         val totalPages = pageCount(config)
 
         drawPaginatedHeroCard(
@@ -766,7 +772,8 @@ object DynamicsPainter {
         )
     }
 
-    private fun drawPcoOffsetBar(
+    /** Barra inferior de PCO colocada debajo de los datos con margen y grosor claros. */
+    private fun drawPcoBottomBar(
         c: Canvas,
         boxRect: RectF,
         pcoMm: Double?,
@@ -775,15 +782,15 @@ object DynamicsPainter {
         theme: Theme,
     ) {
         val barW = max(36f, boxRect.width() * 0.86f)
-        val barH = max(8f, min(11f, boxRect.height() * 0.16f))
+        val barH = max(11f, min(14f, boxRect.height() * 0.17f))
         val barCx = boxRect.centerX()
-        val barCy = boxRect.top + barH * 0.5f + 3f
+        val barCy = boxRect.bottom - barH * 0.5f - 6f
         val barRect = RectF(barCx - barW * 0.5f, barCy - barH * 0.5f, barCx + barW * 0.5f, barCy + barH * 0.5f)
         val r = barH * 0.45f
 
         c.drawRoundRect(barRect, r, r, fillPaint(theme.surface))
-        c.drawRoundRect(barRect, r, r, strokePaint(theme.grid, 1.3f))
-        c.drawLine(barCx, barRect.top + 1f, barCx, barRect.bottom - 1f, strokePaint(theme.text, 1.3f, dashed = true, alpha = 160))
+        c.drawRoundRect(barRect, r, r, strokePaint(theme.grid, 1.4f))
+        c.drawLine(barCx, barRect.top + 1.5f, barCx, barRect.bottom - 1.5f, strokePaint(theme.text, 1.4f, dashed = true, alpha = 170))
 
         if (pcoMm != null && pcoMm.isFinite()) {
             val outward = if (isLeft) -1f else 1f
@@ -796,16 +803,16 @@ object DynamicsPainter {
             if (fillEnd - fillStart > 1.5f) {
                 c.drawRoundRect(
                     RectF(fillStart, barRect.top + 1.5f, fillEnd, barRect.bottom - 1.5f),
-                    r * 0.7f,
-                    r * 0.7f,
-                    fillPaint(activeColor, alpha = 140),
+                    r * 0.75f,
+                    r * 0.75f,
+                    fillPaint(activeColor, alpha = 150),
                 )
             }
 
             val dotX = barCx + offsetPx
-            val dotR = max(4.2f, barH * 0.46f)
+            val dotR = max(4.8f, barH * 0.48f)
             c.drawCircle(dotX, barCy, dotR, fillPaint(activeColor))
-            c.drawCircle(dotX, barCy, dotR, strokePaint(Color.WHITE, 1.4f))
+            c.drawCircle(dotX, barCy, dotR, strokePaint(Color.WHITE, 1.5f))
         }
     }
 
@@ -872,8 +879,13 @@ object DynamicsPainter {
         val footerBottom = bottom - 2f
         val footerTop = footerBottom - footerH
 
+        val isPcoPage = page == PhasePageKind.PCO
         val availBoxH = max(24f, footerTop - (bannerTop + bannerH + 4f))
-        val compactBoxH = min(availBoxH, max(32f, availBoxH * 0.68f))
+        val compactBoxH = if (isPcoPage) {
+            min(availBoxH, max(44f, availBoxH * 0.80f))
+        } else {
+            min(availBoxH, max(32f, availBoxH * 0.68f))
+        }
         val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.42f)
         val cardsBottom = cardsTop + compactBoxH
 
@@ -964,10 +976,10 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     lMain, rMain, lSub, rSub,
                     pcoLeftWarn, pcoRightWarn, theme.quiet, theme,
-                    topReservePx = 12f,
+                    bottomReservePx = 22f,
                 )
-                drawPcoOffsetBar(c, RectF(leftCardLeft, cardsTop, leftCardRight, cardsBottom), lMm, isLeft = true, warn = pcoLeftWarn, theme = theme)
-                drawPcoOffsetBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), rMm, isLeft = false, warn = pcoRightWarn, theme = theme)
+                drawPcoBottomBar(c, RectF(leftCardLeft, cardsTop, leftCardRight, cardsBottom), lMm, isLeft = true, warn = pcoLeftWarn, theme = theme)
+                drawPcoBottomBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), rMm, isLeft = false, warn = pcoRightWarn, theme = theme)
             }
 
             PhasePageKind.BALANCE -> {
@@ -1105,6 +1117,7 @@ object DynamicsPainter {
         subColor: Int,
         theme: Theme,
         topReservePx: Float = 0f,
+        bottomReservePx: Float = 0f,
     ) {
         val availH = max(22f, bottomY - topY)
         val maxW = max(24f, colW * 0.90f)
@@ -1140,7 +1153,7 @@ object DynamicsPainter {
         )
 
         val innerTop = topY + 2f + topReservePx
-        val innerBot = bottomY - 2f
+        val innerBot = bottomY - 2f - bottomReservePx
         val innerH = max(16f, innerBot - innerTop)
 
         val subSz = if (hasSub) fitTextSize(min(innerH * 0.34f, 22f), 15.5f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
@@ -1260,16 +1273,15 @@ object DynamicsPainter {
         val headTubeTopX = frontX - (frontX - rearX) * 0.16f
         val headTubeTopY = wheelCy - wheelR * 1.65f
 
-        val framePath = Path().apply {
-            moveTo(rearX, wheelCy)
-            lineTo(bbX, bbY)
-            lineTo(seatPostTopX, seatPostTopY)
-            lineTo(headTubeTopX, headTubeTopY)
-            lineTo(frontX, wheelCy)
-            moveTo(seatPostTopX, seatPostTopY)
-            lineTo(bbX, bbY)
-        }
-        c.drawPath(framePath, strokePaint(color, strokeW * 1.05f))
+        reusePath.reset()
+        reusePath.moveTo(rearX, wheelCy)
+        reusePath.lineTo(bbX, bbY)
+        reusePath.lineTo(seatPostTopX, seatPostTopY)
+        reusePath.lineTo(headTubeTopX, headTubeTopY)
+        reusePath.lineTo(frontX, wheelCy)
+        reusePath.moveTo(seatPostTopX, seatPostTopY)
+        reusePath.lineTo(bbX, bbY)
+        c.drawPath(reusePath, strokePaint(color, strokeW * 1.05f))
 
         val hipX = if (standing) seatPostTopX + w * 0.06f else seatPostTopX - w * 0.02f
         val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
@@ -1286,15 +1298,14 @@ object DynamicsPainter {
         val kneeY = (hipY + footY) * 0.5f - h * 0.02f
 
         c.drawCircle(headX, headY, headR, fillPaint(color))
-        val riderPath = Path().apply {
-            moveTo(hipX, hipY)
-            lineTo(shoulderX, shoulderY)
-            lineTo(handX, handY)
-            moveTo(hipX, hipY)
-            lineTo(kneeX, kneeY)
-            lineTo(footX, footY)
-        }
-        c.drawPath(riderPath, strokePaint(color, strokeW * 1.25f))
+        reusePath.reset()
+        reusePath.moveTo(hipX, hipY)
+        reusePath.lineTo(shoulderX, shoulderY)
+        reusePath.lineTo(handX, handY)
+        reusePath.moveTo(hipX, hipY)
+        reusePath.lineTo(kneeX, kneeY)
+        reusePath.lineTo(footX, footY)
+        c.drawPath(reusePath, strokePaint(color, strokeW * 1.25f))
     }
 
     fun drawPosition(c: Canvas, rect: RectF, position: RiderPosition?, ride: SegmentSummary?, theme: Theme, textPx: Float) {
@@ -1371,9 +1382,10 @@ object DynamicsPainter {
             c.drawRoundRect(barRect, cornerR, cornerR, fillPaint(theme.surface))
             val seatedW = barRect.width() * (seatedPct / 100.0).toFloat().coerceIn(0f, 1f)
             val standingW = barRect.width() * (standingPct / 100.0).toFloat().coerceIn(0f, 1f)
-            val clipPath = Path().apply { addRoundRect(barRect, cornerR, cornerR, Path.Direction.CW) }
+            reusePath.reset()
+            reusePath.addRoundRect(barRect, cornerR, cornerR, Path.Direction.CW)
             c.save()
-            c.clipPath(clipPath)
+            c.clipPath(reusePath)
             if (seatedW > 0.5f) c.drawRect(RectF(barRect.left, barRect.top, barRect.left + seatedW, barRect.bottom), fillPaint(theme.seated, alpha = 240))
             if (standingW > 0.5f) c.drawRect(RectF(barRect.right - standingW, barRect.top, barRect.right, barRect.bottom), fillPaint(theme.standing, alpha = 240))
             c.restore()
@@ -1450,7 +1462,7 @@ object DynamicsPainter {
     fun renderField(
         kind: FieldKind, state: LiveState, widthPx: Int, heightPx: Int, textPx: Float,
         night: Boolean, phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
-        thresholds: WarningThresholds = WarningThresholds(),
+        thresholds: WarningThresholds = WarningThresholds(), activePageIndex: Int? = null,
     ): Bitmap {
         val w0 = max(40, widthPx)
         val h0 = max(30, heightPx)
@@ -1460,14 +1472,14 @@ object DynamicsPainter {
         val theme = Theme(night)
         c.drawColor(theme.background)
         c.scale(s, s)
-        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig, thresholds)
+        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig, thresholds, activePageIndex)
         return bmp
     }
 
     fun drawFieldContent(
         c: Canvas, kind: FieldKind, state: LiveState, w: Float, h: Float, textPx: Float,
         theme: Theme, phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
-        thresholds: WarningThresholds = WarningThresholds(),
+        thresholds: WarningThresholds = WarningThresholds(), activePageIndex: Int? = null,
     ) {
         val area = RectF(0f, 0f, w, h)
         val msg = statusMessage(state.status)
@@ -1484,7 +1496,7 @@ object DynamicsPainter {
                     c = c, left = area.left + padX, top = area.top + 2f,
                     right = area.right - padX, bottom = area.bottom - max(4f, h * 0.02f),
                     state = state, config = phaseConfig, thresholds = thresholds,
-                    theme = theme, textPx = textPx,
+                    theme = theme, textPx = textPx, activePageIndex = activePageIndex,
                 )
             }
             FieldKind.PCO -> drawPedalPair(

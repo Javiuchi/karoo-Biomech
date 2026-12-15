@@ -48,11 +48,17 @@ enum class BottomStripMetric(
     TIME("Tiempo actividad", "TIEMPO", "");
 
     companion object {
-        val DEFAULT_STRIP: List<BottomStripMetric> = listOf(
+        val DEFAULT_TOP_STRIP: List<BottomStripMetric> = listOf(
+            POWER,
+            CADENCE,
+            HEART_RATE,
+        )
+        val DEFAULT_BOTTOM_STRIP: List<BottomStripMetric> = listOf(
             SPEED,
             AVG_SPEED,
             DISTANCE,
         )
+        val DEFAULT_STRIP: List<BottomStripMetric> = DEFAULT_BOTTOM_STRIP
         const val MAX_STRIP_METRICS = 3
     }
 }
@@ -78,7 +84,8 @@ data class PhaseDisplayConfig(
     val pageAutoLoop: Boolean = false,
     val pageAutoLoopSeconds: Int = 5,
     val manualPageIndex: Int = 0,
-    val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_STRIP,
+    val topStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_TOP_STRIP,
+    val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_BOTTOM_STRIP,
     val hrAlertEnabled: Boolean = true,
     val hrMaxBpm: Int = 175,
     val powerAlertEnabled: Boolean = true,
@@ -154,44 +161,94 @@ class Prefs(private val context: Context) {
         get() = sp.getInt(KEY_POWER_MAX_WATTS, 300).coerceIn(50, 1500)
         set(value) = sp.edit().putInt(KEY_POWER_MAX_WATTS, value.coerceIn(50, 1500)).apply()
 
+    private fun parseMetricList(key: String, defaultList: List<BottomStripMetric>): List<BottomStripMetric> {
+        val raw = sp.getString(key, null)
+        if (raw.isNullOrBlank()) return defaultList
+        val parsed = raw.split(",")
+            .mapNotNull { item ->
+                runCatching { BottomStripMetric.valueOf(item.trim()) }.getOrNull()
+            }
+            .distinct()
+            .take(BottomStripMetric.MAX_STRIP_METRICS)
+        return parsed.ifEmpty { defaultList }
+    }
+
+    private fun writeMetricList(key: String, list: List<BottomStripMetric>, defaultList: List<BottomStripMetric>) {
+        val cleaned = list
+            .distinct()
+            .take(BottomStripMetric.MAX_STRIP_METRICS)
+            .ifEmpty { defaultList }
+        sp.edit()
+            .putString(key, cleaned.joinToString(",") { it.name })
+            .apply()
+    }
+
+    var topStripMetrics: List<BottomStripMetric>
+        get() = parseMetricList(KEY_TOP_STRIP_METRICS, BottomStripMetric.DEFAULT_TOP_STRIP)
+        set(value) = writeMetricList(KEY_TOP_STRIP_METRICS, value, BottomStripMetric.DEFAULT_TOP_STRIP)
+
     var bottomStripMetrics: List<BottomStripMetric>
-        get() {
-            val raw = sp.getString(KEY_BOTTOM_STRIP_METRICS, null)
-            if (raw.isNullOrBlank()) return BottomStripMetric.DEFAULT_STRIP
-            val parsed = raw.split(",")
-                .mapNotNull { item ->
-                    runCatching { BottomStripMetric.valueOf(item.trim()) }.getOrNull()
+        get() = parseMetricList(KEY_BOTTOM_STRIP_METRICS, BottomStripMetric.DEFAULT_BOTTOM_STRIP)
+        set(value) = writeMetricList(KEY_BOTTOM_STRIP_METRICS, value, BottomStripMetric.DEFAULT_BOTTOM_STRIP)
+
+    fun toggleTopStripMetric(metric: BottomStripMetric): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
+        val top = topStripMetrics.toMutableList()
+        val bot = bottomStripMetrics.toMutableList()
+
+        if (top.contains(metric)) {
+            if (top.size > 1) {
+                top.remove(metric)
+            }
+        } else {
+            if (bot.contains(metric)) {
+                if (bot.size > 1) {
+                    bot.remove(metric)
+                } else {
+                    val replacement = BottomStripMetric.entries.firstOrNull {
+                        !top.contains(it) && !bot.contains(it) && it != metric
+                    } ?: return topStripMetrics to bottomStripMetrics
+                    bot[bot.indexOf(metric)] = replacement
                 }
-                .distinct()
-                .take(BottomStripMetric.MAX_STRIP_METRICS)
-            return parsed.ifEmpty { BottomStripMetric.DEFAULT_STRIP }
-        }
-        set(value) {
-            val cleaned = value
-                .distinct()
-                .take(BottomStripMetric.MAX_STRIP_METRICS)
-                .ifEmpty { BottomStripMetric.DEFAULT_STRIP }
-            sp.edit()
-                .putString(KEY_BOTTOM_STRIP_METRICS, cleaned.joinToString(",") { it.name })
-                .apply()
+            }
+            if (top.size >= BottomStripMetric.MAX_STRIP_METRICS) {
+                top.removeAt(top.lastIndex)
+            }
+            top.add(metric)
         }
 
-    fun toggleBottomStripMetric(metric: BottomStripMetric): List<BottomStripMetric> {
-        val cur = bottomStripMetrics.toMutableList()
-        val updated = if (cur.contains(metric)) {
-            if (cur.size > 1) cur.apply { remove(metric) } else cur
-        } else {
-            if (cur.size >= BottomStripMetric.MAX_STRIP_METRICS) {
-                cur.apply {
-                    removeAt(lastIndex)
-                    add(metric)
-                }
-            } else {
-                cur.apply { add(metric) }
+        topStripMetrics = top
+        bottomStripMetrics = bot
+        return topStripMetrics to bottomStripMetrics
+    }
+
+    fun toggleBottomStripMetric(metric: BottomStripMetric): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
+        val top = topStripMetrics.toMutableList()
+        val bot = bottomStripMetrics.toMutableList()
+
+        if (bot.contains(metric)) {
+            if (bot.size > 1) {
+                bot.remove(metric)
             }
+        } else {
+            if (top.contains(metric)) {
+                if (top.size > 1) {
+                    top.remove(metric)
+                } else {
+                    val replacement = BottomStripMetric.entries.firstOrNull {
+                        !top.contains(it) && !bot.contains(it) && it != metric
+                    } ?: return topStripMetrics to bottomStripMetrics
+                    top[top.indexOf(metric)] = replacement
+                }
+            }
+            if (bot.size >= BottomStripMetric.MAX_STRIP_METRICS) {
+                bot.removeAt(bot.lastIndex)
+            }
+            bot.add(metric)
         }
-        bottomStripMetrics = updated
-        return bottomStripMetrics
+
+        topStripMetrics = top
+        bottomStripMetrics = bot
+        return topStripMetrics to bottomStripMetrics
     }
 
     var currentRideId: Long
@@ -381,6 +438,7 @@ class Prefs(private val context: Context) {
             pageAutoLoop = storedAutoLoop,
             pageAutoLoopSeconds = autoLoopSeconds,
             manualPageIndex = getManualPageIndex(),
+            topStripMetrics = topStripMetrics,
             bottomStripMetrics = bottomStripMetrics,
             hrAlertEnabled = hrAlertEnabled,
             hrMaxBpm = hrMaxBpm,
@@ -433,6 +491,7 @@ class Prefs(private val context: Context) {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
         private const val KEY_DYNAMIC_CYCLE_STYLE = "dynamic_cycle_style"
+        private const val KEY_TOP_STRIP_METRICS = "top_strip_metrics"
         private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
         private const val KEY_HR_ALERT_ENABLED = "hr_alert_enabled"
         private const val KEY_HR_MAX_BPM = "hr_max_bpm"
