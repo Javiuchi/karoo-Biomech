@@ -76,27 +76,13 @@ object DynamicsPainter {
     private val condensedBold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     private val dashEffect = DashPathEffect(floatArrayOf(6f, 6f), 0f)
 
-    private val reuseTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val reuseStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val reuseFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val reuseRect = RectF()
-    private val reusePath = Path()
-
-    private fun textPaint(
+    private fun makeTextPaint(
         color: Int,
         sizePx: Float,
         bold: Boolean = false,
         condensed: Boolean = false,
         align: Paint.Align = Paint.Align.CENTER,
-    ): Paint = reuseTextPaint.apply {
-        reset()
-        isAntiAlias = true
+    ): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = sizePx
         textAlign = align
@@ -107,14 +93,12 @@ object DynamicsPainter {
         }
     }
 
-    private fun strokePaint(
+    private fun makeStrokePaint(
         color: Int,
         width: Float,
         dashed: Boolean = false,
         alpha: Int = 255,
-    ): Paint = reuseStrokePaint.apply {
-        reset()
-        isAntiAlias = true
+    ): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -124,9 +108,7 @@ object DynamicsPainter {
         pathEffect = if (dashed) dashEffect else null
     }
 
-    private fun fillPaint(color: Int, alpha: Int = 255): Paint = reuseFillPaint.apply {
-        reset()
-        isAntiAlias = true
+    private fun makeFillPaint(color: Int, alpha: Int = 255): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         this.color = color
         this.alpha = alpha
@@ -320,7 +302,7 @@ object DynamicsPainter {
         condensed: Boolean = false,
     ): Float {
         var sz = max(minPx, desiredPx)
-        val p = textPaint(Color.WHITE, sz, bold = bold, condensed = condensed)
+        val p = makeTextPaint(Color.WHITE, sz, bold = bold, condensed = condensed)
         while (p.measureText(text) > maxWidth && sz > minPx) {
             sz *= 0.94f
             p.textSize = sz
@@ -334,14 +316,14 @@ object DynamicsPainter {
         fillAlpha: Int = 255, borderAlpha: Int = 210, secondColor: Int? = null,
     ) {
         if (right - left <= 4f || bottom - top <= 4f) return
-        reuseRect.set(left, top, right, bottom)
-        val p = fillPaint(fillColor, alpha = fillAlpha)
+        val rect = RectF(left, top, right, bottom)
+        val p = makeFillPaint(fillColor, alpha = fillAlpha)
         if (secondColor != null) {
             p.shader = LinearGradient(left, top, right, bottom, fillColor, secondColor, Shader.TileMode.CLAMP)
         }
-        c.drawRoundRect(reuseRect, radiusPx, radiusPx, p)
+        c.drawRoundRect(rect, radiusPx, radiusPx, p)
         p.shader = null
-        c.drawRoundRect(reuseRect, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
+        c.drawRoundRect(rect, radiusPx, radiusPx, makeStrokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
     }
 
     private fun drawPageSymbol(
@@ -356,51 +338,52 @@ object DynamicsPainter {
         val sw = max(2.4f, sizePx * 0.14f)
         when (page) {
             PhasePageKind.FP -> {
-                reuseRect.set(cx - r, cy - r, cx + r, cy + r)
-                c.drawArc(reuseRect, -140f, 220f, false, strokePaint(color, sw))
-                c.drawCircle(cx, cy, max(2.8f, r * 0.25f), fillPaint(color))
+                c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -140f, 220f, false, makeStrokePaint(color, sw))
+                c.drawCircle(cx, cy, max(2.8f, r * 0.25f), makeFillPaint(color))
             }
             PhasePageKind.PPP -> {
-                reusePath.reset()
-                reusePath.moveTo(cx + r * 0.25f, cy - r)
-                reusePath.lineTo(cx - r * 0.55f, cy + r * 0.08f)
-                reusePath.lineTo(cx + r * 0.05f, cy + r * 0.08f)
-                reusePath.lineTo(cx - r * 0.25f, cy + r)
-                reusePath.lineTo(cx + r * 0.55f, cy - r * 0.08f)
-                reusePath.lineTo(cx - r * 0.05f, cy - r * 0.08f)
-                reusePath.close()
-                c.drawPath(reusePath, fillPaint(color))
+                val path = Path().apply {
+                    moveTo(cx + r * 0.25f, cy - r)
+                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                    lineTo(cx - r * 0.25f, cy + r)
+                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
+                    close()
+                }
+                c.drawPath(path, makeFillPaint(color))
             }
             PhasePageKind.BALANCE -> {
-                c.drawLine(cx, cy - r, cx, cy + r, strokePaint(color, sw))
-                c.drawLine(cx - r, cy - r * 0.35f, cx + r, cy - r * 0.35f, strokePaint(color, sw))
-                c.drawLine(cx - r * 0.55f, cy + r, cx + r * 0.55f, cy + r, strokePaint(color, sw))
+                c.drawLine(cx, cy - r, cx, cy + r, makeStrokePaint(color, sw))
+                c.drawLine(cx - r, cy - r * 0.35f, cx + r, cy - r * 0.35f, makeStrokePaint(color, sw))
+                c.drawLine(cx - r * 0.55f, cy + r, cx + r * 0.55f, cy + r, makeStrokePaint(color, sw))
             }
             PhasePageKind.CADENCE -> {
-                c.drawCircle(cx, cy, r * 0.78f, strokePaint(color, sw))
-                c.drawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.65f, cy - r * 0.65f, strokePaint(color, sw))
+                c.drawCircle(cx, cy, r * 0.78f, makeStrokePaint(color, sw))
+                c.drawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.65f, cy - r * 0.65f, makeStrokePaint(color, sw))
             }
             PhasePageKind.PCO -> {
-                c.drawLine(cx - r, cy, cx + r, cy, strokePaint(color, sw))
-                c.drawCircle(cx, cy, max(3.2f, r * 0.42f), fillPaint(color))
+                c.drawLine(cx - r, cy, cx + r, cy, makeStrokePaint(color, sw))
+                c.drawCircle(cx, cy, max(3.2f, r * 0.42f), makeFillPaint(color))
             }
             PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> {
                 val wr = max(2.8f, r * 0.38f)
-                c.drawCircle(cx - r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.95f))
-                c.drawCircle(cx + r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.95f))
-                c.drawLine(cx - r * 0.52f, cy + r * 0.35f, cx, cy - r * 0.35f, strokePaint(color, sw * 0.95f))
-                c.drawLine(cx, cy - r * 0.35f, cx + r * 0.52f, cy + r * 0.35f, strokePaint(color, sw * 0.95f))
+                c.drawCircle(cx - r * 0.52f, cy + r * 0.35f, wr, makeStrokePaint(color, sw * 0.95f))
+                c.drawCircle(cx + r * 0.52f, cy + r * 0.35f, wr, makeStrokePaint(color, sw * 0.95f))
+                c.drawLine(cx - r * 0.52f, cy + r * 0.35f, cx, cy - r * 0.35f, makeStrokePaint(color, sw * 0.95f))
+                c.drawLine(cx, cy - r * 0.35f, cx + r * 0.52f, cy + r * 0.35f, makeStrokePaint(color, sw * 0.95f))
             }
             PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> {
-                reusePath.reset()
-                reusePath.moveTo(cx + r * 0.25f, cy - r)
-                reusePath.lineTo(cx - r * 0.55f, cy + r * 0.08f)
-                reusePath.lineTo(cx + r * 0.05f, cy + r * 0.08f)
-                reusePath.lineTo(cx - r * 0.25f, cy + r)
-                reusePath.lineTo(cx + r * 0.55f, cy - r * 0.08f)
-                reusePath.lineTo(cx - r * 0.05f, cy - r * 0.08f)
-                reusePath.close()
-                c.drawPath(reusePath, fillPaint(color))
+                val path = Path().apply {
+                    moveTo(cx + r * 0.25f, cy - r)
+                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                    lineTo(cx - r * 0.25f, cy + r)
+                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
+                    close()
+                }
+                c.drawPath(path, makeFillPaint(color))
             }
         }
     }
@@ -409,9 +392,9 @@ object DynamicsPainter {
         c: Canvas, left: Float, top: Float, right: Float, heightPx: Float,
         page: PhasePageKind, title: String, accentColor: Int, theme: Theme,
     ) {
-        reuseRect.set(left, top, right, top + heightPx)
-        c.drawRoundRect(reuseRect, 9f, 9f, fillPaint(accentColor, alpha = 52))
-        c.drawRoundRect(reuseRect, 9f, 9f, strokePaint(accentColor, 1.8f, alpha = 210))
+        val bannerRect = RectF(left, top, right, top + heightPx)
+        c.drawRoundRect(bannerRect, 9f, 9f, makeFillPaint(accentColor, alpha = 52))
+        c.drawRoundRect(bannerRect, 9f, 9f, makeStrokePaint(accentColor, 1.8f, alpha = 210))
 
         val iconSz = 32f
         val iconCx = left + 25f
@@ -421,7 +404,7 @@ object DynamicsPainter {
         val textLeft = left + 50f
         val maxTextW = max(32f, right - textLeft - 8f)
         val fittedSz = fitTextSize(34f, 22f, title, maxTextW, bold = true, condensed = true)
-        val tp = textPaint(theme.text, fittedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
+        val tp = makeTextPaint(theme.text, fittedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
         c.save()
         c.clipRect(textLeft, top + 1f, right - 6f, top + heightPx - 1f)
         c.drawText(title, textLeft, top + heightPx * 0.5f + fittedSz * 0.35f, tp)
@@ -457,7 +440,7 @@ object DynamicsPainter {
             cy + tickInner * sinA,
             cx + tickOuter * cosA,
             cy + tickOuter * sinA,
-            strokePaint(color, 2.2f, alpha = 240),
+            makeStrokePaint(color, 2.2f, alpha = 240),
         )
 
         val radialOffset = if (isOuterArc) {
@@ -473,7 +456,7 @@ object DynamicsPainter {
 
         val px = cx + radialOffset * cosA + tx
         val py = cy + radialOffset * sinA + ty
-        val p = textPaint(color, fontSize, bold = true, condensed = true)
+        val p = makeTextPaint(color, fontSize, bold = true, condensed = true)
         c.drawText(labelText, px, py + p.textSize * 0.35f, p)
     }
 
@@ -506,16 +489,16 @@ object DynamicsPainter {
 
         val anyWarning = ppWarning || pppWarning
         val fillBg = innerFillColor ?: theme.surfaceDeep
-        c.drawCircle(cx, cy, innerFillR, fillPaint(fillBg, alpha = 248))
+        c.drawCircle(cx, cy, innerFillR, makeFillPaint(fillBg, alpha = 248))
 
         if (style == DynamicCycleStyle.CONCENTRIC_HALO) {
             val haloBorderColor = if (anyWarning) theme.warning else theme.phase
-            c.drawCircle(cx, cy, innerFillR, strokePaint(haloBorderColor, 2.4f, alpha = 225))
+            c.drawCircle(cx, cy, innerFillR, makeStrokePaint(haloBorderColor, 2.4f, alpha = 225))
         }
 
         val outerTrackR = safeR - outerRingW * 0.5f
-        c.drawCircle(cx, cy, outerTrackR, strokePaint(theme.grid, outerRingW * 0.52f, alpha = 85))
-        c.drawCircle(cx, cy, innerRingR, strokePaint(theme.grid, innerRingW * 0.52f, alpha = 75))
+        c.drawCircle(cx, cy, outerTrackR, makeStrokePaint(theme.grid, outerRingW * 0.52f, alpha = 85))
+        c.drawCircle(cx, cy, innerRingR, makeStrokePaint(theme.grid, innerRingW * 0.52f, alpha = 75))
 
         val ppColor = if (ppWarning) theme.warning else theme.phase
         if (pp != null) {
@@ -523,16 +506,15 @@ object DynamicsPainter {
 
             if (style == DynamicCycleStyle.FILLED_SECTOR) {
                 val sectorR = outerTrackR + outerRingW * 0.42f
-                reusePath.reset()
-                reusePath.moveTo(cx, cy)
-                reuseRect.set(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR)
-                reusePath.arcTo(reuseRect, startDeg, sweepDeg, false)
-                reusePath.close()
-                c.drawPath(reusePath, fillPaint(ppColor, alpha = if (ppWarning) 95 else 56))
+                val sectorPath = Path().apply {
+                    moveTo(cx, cy)
+                    arcTo(RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR), startDeg, sweepDeg, false)
+                    close()
+                }
+                c.drawPath(sectorPath, makeFillPaint(ppColor, alpha = if (ppWarning) 95 else 56))
             }
 
-            reuseRect.set(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR)
-            c.drawArc(reuseRect, startDeg, sweepDeg, false, strokePaint(ppColor, outerRingW, alpha = 255))
+            c.drawArc(RectF(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR), startDeg, sweepDeg, false, makeStrokePaint(ppColor, outerRingW, alpha = 255))
 
             if (showAngles) {
                 val degSz = max(19f, min(25f, safeR * 0.29f))
@@ -547,16 +529,15 @@ object DynamicsPainter {
 
             if (style == DynamicCycleStyle.FILLED_SECTOR) {
                 val innerSectorR = innerRingR + innerRingW * 0.40f
-                reusePath.reset()
-                reusePath.moveTo(cx, cy)
-                reuseRect.set(cx - innerSectorR, cy - innerSectorR, cx + innerSectorR, cy + innerSectorR)
-                reusePath.arcTo(reuseRect, startDeg, sweepDeg, false)
-                reusePath.close()
-                c.drawPath(reusePath, fillPaint(pppColor, alpha = if (pppWarning) 105 else 68))
+                val innerSectorPath = Path().apply {
+                    moveTo(cx, cy)
+                    arcTo(RectF(cx - innerSectorR, cy - innerSectorR, cx + innerSectorR, cy + innerSectorR), startDeg, sweepDeg, false)
+                    close()
+                }
+                c.drawPath(innerSectorPath, makeFillPaint(pppColor, alpha = if (pppWarning) 105 else 68))
             }
 
-            reuseRect.set(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR)
-            c.drawArc(reuseRect, startDeg, sweepDeg, false, strokePaint(pppColor, innerRingW, alpha = 255))
+            c.drawArc(RectF(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR), startDeg, sweepDeg, false, makeStrokePaint(pppColor, innerRingW, alpha = 255))
 
             if (showAngles) {
                 val pppDegSz = max(17f, min(22.5f, safeR * 0.25f))
@@ -574,7 +555,7 @@ object DynamicsPainter {
                 minPx = max(21f, innerFillR * 0.56f),
                 text = mainText, maxWidth = maxW, bold = true, condensed = true,
             )
-            val mainPaint = textPaint(textColor, mainSize, bold = true, condensed = true)
+            val mainPaint = makeTextPaint(textColor, mainSize, bold = true, condensed = true)
             c.drawText(mainText, cx, cy + mainPaint.textSize * 0.35f, mainPaint)
         }
     }
@@ -634,10 +615,10 @@ object DynamicsPainter {
 
             val innerMaxW = max(14f, cardW - 6f)
             val fittedHeaderSz = fitTextSize(headerSz, 17f, headerTitle, innerMaxW, bold = true, condensed = true)
-            c.drawText(headerTitle, cardCx, headerY, textPaint(tagColor, fittedHeaderSz, bold = true, condensed = true))
+            c.drawText(headerTitle, cardCx, headerY, makeTextPaint(tagColor, fittedHeaderSz, bold = true, condensed = true))
 
             val fittedValSz = fitTextSize(valSz, 24f, rawVal, innerMaxW, bold = true, condensed = true)
-            c.drawText(rawVal, cardCx, valY, textPaint(valColor, fittedValSz, bold = true, condensed = true))
+            c.drawText(rawVal, cardCx, valY, makeTextPaint(valColor, fittedValSz, bold = true, condensed = true))
 
             c.restore()
         }
@@ -788,9 +769,9 @@ object DynamicsPainter {
         val barRect = RectF(barCx - barW * 0.5f, barCy - barH * 0.5f, barCx + barW * 0.5f, barCy + barH * 0.5f)
         val r = barH * 0.45f
 
-        c.drawRoundRect(barRect, r, r, fillPaint(theme.surface))
-        c.drawRoundRect(barRect, r, r, strokePaint(theme.grid, 1.4f))
-        c.drawLine(barCx, barRect.top + 1.5f, barCx, barRect.bottom - 1.5f, strokePaint(theme.text, 1.4f, dashed = true, alpha = 170))
+        c.drawRoundRect(barRect, r, r, makeFillPaint(theme.surface))
+        c.drawRoundRect(barRect, r, r, makeStrokePaint(theme.grid, 1.4f))
+        c.drawLine(barCx, barRect.top + 1.5f, barCx, barRect.bottom - 1.5f, makeStrokePaint(theme.text, 1.4f, dashed = true, alpha = 170))
 
         if (pcoMm != null && pcoMm.isFinite()) {
             val outward = if (isLeft) -1f else 1f
@@ -805,14 +786,14 @@ object DynamicsPainter {
                     RectF(fillStart, barRect.top + 1.5f, fillEnd, barRect.bottom - 1.5f),
                     r * 0.75f,
                     r * 0.75f,
-                    fillPaint(activeColor, alpha = 150),
+                    makeFillPaint(activeColor, alpha = 150),
                 )
             }
 
             val dotX = barCx + offsetPx
             val dotR = max(4.8f, barH * 0.48f)
-            c.drawCircle(dotX, barCy, dotR, fillPaint(activeColor))
-            c.drawCircle(dotX, barCy, dotR, strokePaint(Color.WHITE, 1.5f))
+            c.drawCircle(dotX, barCy, dotR, makeFillPaint(activeColor))
+            c.drawCircle(dotX, barCy, dotR, makeStrokePaint(Color.WHITE, 1.5f))
         }
     }
 
@@ -1061,8 +1042,8 @@ object DynamicsPainter {
                 val subBaseline = mainBaseline + pairGap + subSz * 0.86f
                 val centerX = (fullLeft + fullRight) * 0.5f
 
-                c.drawText(pwText, centerX, mainBaseline, textPaint(if (powerInstWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-                c.drawText(subText, centerX, subBaseline, textPaint(if (powerInstWarn) theme.warning else theme.quiet, subSz, bold = true, condensed = true))
+                c.drawText(pwText, centerX, mainBaseline, makeTextPaint(if (powerInstWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
+                c.drawText(subText, centerX, subBaseline, makeTextPaint(if (powerInstWarn) theme.warning else theme.quiet, subSz, bold = true, condensed = true))
             }
 
             PhasePageKind.POWER_AVG -> {
@@ -1094,7 +1075,7 @@ object DynamicsPainter {
 
         val modeLabel = if (useAutoLoop) "AUTO-LOOP" else "TOQUE"
         val footerStr = "PAG ${pageIdx + 1}/$totalPages · $modeLabel"
-        c.drawText(footerStr, (left + right) * 0.5f, footerBottom - 1f, textPaint(theme.quiet, 13f, bold = true, condensed = true))
+        c.drawText(footerStr, (left + right) * 0.5f, footerBottom - 1f, makeTextPaint(theme.quiet, 13f, bold = true, condensed = true))
     }
 
     private fun drawDualColumnValues(
@@ -1168,12 +1149,12 @@ object DynamicsPainter {
         val mainBaseline = blockTop + mainSz * 0.86f
         val subBaseline = mainBaseline + pairGap + subSz * 0.86f
 
-        c.drawText(leftMain, leftCx, mainBaseline, textPaint(if (leftWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-        c.drawText(rightMain, rightCx, mainBaseline, textPaint(if (rightWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
+        c.drawText(leftMain, leftCx, mainBaseline, makeTextPaint(if (leftWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
+        c.drawText(rightMain, rightCx, mainBaseline, makeTextPaint(if (rightWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
 
         if (hasSub) {
-            if (leftSub.isNotEmpty()) c.drawText(leftSub, leftCx, subBaseline, textPaint(if (leftWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
-            if (rightSub.isNotEmpty()) c.drawText(rightSub, rightCx, subBaseline, textPaint(if (rightWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
+            if (leftSub.isNotEmpty()) c.drawText(leftSub, leftCx, subBaseline, makeTextPaint(if (leftWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
+            if (rightSub.isNotEmpty()) c.drawText(rightSub, rightCx, subBaseline, makeTextPaint(if (rightWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
         }
     }
 
@@ -1219,22 +1200,22 @@ object DynamicsPainter {
         }
 
         val radius = min(body.height() * 0.32f, body.width() * 0.14f)
-        c.drawRoundRect(body, radius, radius, fillPaint(theme.surface))
-        c.drawRoundRect(body, radius, radius, strokePaint(theme.grid, max(1.8f, body.height() * 0.06f)))
-        c.drawLine(body.centerX(), body.top + 2f, body.centerX(), body.bottom - 2f, strokePaint(theme.quiet, max(1.4f, body.height() * 0.045f), dashed = true))
+        c.drawRoundRect(body, radius, radius, makeFillPaint(theme.surface))
+        c.drawRoundRect(body, radius, radius, makeStrokePaint(theme.grid, max(1.8f, body.height() * 0.06f)))
+        c.drawLine(body.centerX(), body.top + 2f, body.centerX(), body.bottom - 2f, makeStrokePaint(theme.quiet, max(1.4f, body.height() * 0.045f), dashed = true))
 
         val leftTag = if (isLeft) "EXT (+)" else "INT (−)"
         val rightTag = if (isLeft) "INT (−)" else "EXT (+)"
-        c.drawText(leftTag, body.left + 2f, topLabelY, textPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.LEFT))
-        c.drawText(rightTag, body.right - 2f, topLabelY, textPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.RIGHT))
-        c.drawText(label, body.centerX(), topLabelY, textPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.CENTER))
+        c.drawText(leftTag, body.left + 2f, topLabelY, makeTextPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.LEFT))
+        c.drawText(rightTag, body.right - 2f, topLabelY, makeTextPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.RIGHT))
+        c.drawText(label, body.centerX(), topLabelY, makeTextPaint(theme.quiet, labelSize, bold = true, align = Paint.Align.CENTER))
 
         if (pcoMm != null) {
             val x = xFor(pcoMm)
             val rDot = max(5f, min(body.height() * 0.34f, 9f))
             val dotColor = if (nowOutOfRange) theme.warning else theme.text
-            c.drawCircle(x, body.centerY(), rDot, fillPaint(dotColor))
-            c.drawCircle(x, body.centerY(), rDot, strokePaint(theme.background, max(1.6f, rDot * 0.28f)))
+            c.drawCircle(x, body.centerY(), rDot, makeFillPaint(dotColor))
+            c.drawCircle(x, body.centerY(), rDot, makeStrokePaint(theme.background, max(1.6f, rDot * 0.28f)))
         }
 
         val valueColor = when {
@@ -1245,9 +1226,9 @@ object DynamicsPainter {
         val avgColor = if (avgOutOfRange) theme.warning else theme.phase
         val nowY = body.bottom + gapPedalToText + valueBaseSize * 0.90f
         val avgY = nowY + avgSize * 1.15f
-        c.drawText(nowStr, body.centerX(), nowY, textPaint(valueColor, valueBaseSize, bold = true, align = Paint.Align.CENTER))
+        c.drawText(nowStr, body.centerX(), nowY, makeTextPaint(valueColor, valueBaseSize, bold = true, align = Paint.Align.CENTER))
         if (showDualLines) {
-            c.drawText(avgStr, body.centerX(), avgY, textPaint(avgColor, avgSize, bold = true, align = Paint.Align.CENTER))
+            c.drawText(avgStr, body.centerX(), avgY, makeTextPaint(avgColor, avgSize, bold = true, align = Paint.Align.CENTER))
         }
     }
 
@@ -1263,8 +1244,8 @@ object DynamicsPainter {
         val wheelCy = baseY - wheelR
 
         val strokeW = max(1.6f, min(w, h) * 0.06f)
-        c.drawCircle(rearX, wheelCy, wheelR, strokePaint(gridColor, strokeW * 0.9f))
-        c.drawCircle(frontX, wheelCy, wheelR, strokePaint(gridColor, strokeW * 0.9f))
+        c.drawCircle(rearX, wheelCy, wheelR, makeStrokePaint(gridColor, strokeW * 0.9f))
+        c.drawCircle(frontX, wheelCy, wheelR, makeStrokePaint(gridColor, strokeW * 0.9f))
 
         val bbX = (rearX + frontX) * 0.52f
         val bbY = wheelCy + wheelR * 0.08f
@@ -1273,15 +1254,16 @@ object DynamicsPainter {
         val headTubeTopX = frontX - (frontX - rearX) * 0.16f
         val headTubeTopY = wheelCy - wheelR * 1.65f
 
-        reusePath.reset()
-        reusePath.moveTo(rearX, wheelCy)
-        reusePath.lineTo(bbX, bbY)
-        reusePath.lineTo(seatPostTopX, seatPostTopY)
-        reusePath.lineTo(headTubeTopX, headTubeTopY)
-        reusePath.lineTo(frontX, wheelCy)
-        reusePath.moveTo(seatPostTopX, seatPostTopY)
-        reusePath.lineTo(bbX, bbY)
-        c.drawPath(reusePath, strokePaint(color, strokeW * 1.05f))
+        val framePath = Path().apply {
+            moveTo(rearX, wheelCy)
+            lineTo(bbX, bbY)
+            lineTo(seatPostTopX, seatPostTopY)
+            lineTo(headTubeTopX, headTubeTopY)
+            lineTo(frontX, wheelCy)
+            moveTo(seatPostTopX, seatPostTopY)
+            lineTo(bbX, bbY)
+        }
+        c.drawPath(framePath, makeStrokePaint(color, strokeW * 1.05f))
 
         val hipX = if (standing) seatPostTopX + w * 0.06f else seatPostTopX - w * 0.02f
         val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
@@ -1297,15 +1279,16 @@ object DynamicsPainter {
         val kneeX = (hipX + footX) * 0.5f + w * 0.06f
         val kneeY = (hipY + footY) * 0.5f - h * 0.02f
 
-        c.drawCircle(headX, headY, headR, fillPaint(color))
-        reusePath.reset()
-        reusePath.moveTo(hipX, hipY)
-        reusePath.lineTo(shoulderX, shoulderY)
-        reusePath.lineTo(handX, handY)
-        reusePath.moveTo(hipX, hipY)
-        reusePath.lineTo(kneeX, kneeY)
-        reusePath.lineTo(footX, footY)
-        c.drawPath(reusePath, strokePaint(color, strokeW * 1.25f))
+        c.drawCircle(headX, headY, headR, makeFillPaint(color))
+        val riderPath = Path().apply {
+            moveTo(hipX, hipY)
+            lineTo(shoulderX, shoulderY)
+            lineTo(handX, handY)
+            moveTo(hipX, hipY)
+            lineTo(kneeX, kneeY)
+            lineTo(footX, footY)
+        }
+        c.drawPath(riderPath, makeStrokePaint(color, strokeW * 1.25f))
     }
 
     fun drawPosition(c: Canvas, rect: RectF, position: RiderPosition?, ride: SegmentSummary?, theme: Theme, textPx: Float) {
@@ -1371,7 +1354,7 @@ object DynamicsPainter {
         val bandRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + twoLineBandH)
         val textZoneRight = bandRect.right - iconW - max(6f, contentW * 0.02f)
         val textZoneCenterX = (bandRect.left + textZoneRight) * 0.5f
-        c.drawText(postureWord, textZoneCenterX, bandRect.centerY() + postureSize * 0.35f, textPaint(postureColor, postureSize, bold = true))
+        c.drawText(postureWord, textZoneCenterX, bandRect.centerY() + postureSize * 0.35f, makeTextPaint(postureColor, postureSize, bold = true))
         val iconRect = RectF(bandRect.right - iconW, bandRect.centerY() - iconH * 0.5f, bandRect.right, bandRect.centerY() + iconH * 0.5f)
         drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
         cursorY += twoLineBandH + barGapTop
@@ -1379,17 +1362,16 @@ object DynamicsPainter {
         if (hasSessionData && barH > 0f) {
             val barRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + barH)
             val cornerR = barH * 0.45f
-            c.drawRoundRect(barRect, cornerR, cornerR, fillPaint(theme.surface))
+            c.drawRoundRect(barRect, cornerR, cornerR, makeFillPaint(theme.surface))
             val seatedW = barRect.width() * (seatedPct / 100.0).toFloat().coerceIn(0f, 1f)
             val standingW = barRect.width() * (standingPct / 100.0).toFloat().coerceIn(0f, 1f)
-            reusePath.reset()
-            reusePath.addRoundRect(barRect, cornerR, cornerR, Path.Direction.CW)
+            val clipPath = Path().apply { addRoundRect(barRect, cornerR, cornerR, Path.Direction.CW) }
             c.save()
-            c.clipPath(reusePath)
-            if (seatedW > 0.5f) c.drawRect(RectF(barRect.left, barRect.top, barRect.left + seatedW, barRect.bottom), fillPaint(theme.seated, alpha = 240))
-            if (standingW > 0.5f) c.drawRect(RectF(barRect.right - standingW, barRect.top, barRect.right, barRect.bottom), fillPaint(theme.standing, alpha = 240))
+            c.clipPath(clipPath)
+            if (seatedW > 0.5f) c.drawRect(RectF(barRect.left, barRect.top, barRect.left + seatedW, barRect.bottom), makeFillPaint(theme.seated, alpha = 240))
+            if (standingW > 0.5f) c.drawRect(RectF(barRect.right - standingW, barRect.top, barRect.right, barRect.bottom), makeFillPaint(theme.standing, alpha = 240))
             c.restore()
-            c.drawRoundRect(barRect, cornerR, cornerR, strokePaint(theme.grid, 1.3f))
+            c.drawRoundRect(barRect, cornerR, cornerR, makeStrokePaint(theme.grid, 1.3f))
             cursorY = barRect.bottom + barGapBot
         }
 
@@ -1404,13 +1386,13 @@ object DynamicsPainter {
         val rowTimeY = rowTitleY + interGap + timeValueSize * 0.90f
         val rowSubY = min(rect.bottom - botPad, rowTimeY + interGap + subMetricSize * 0.90f)
 
-        c.drawText("SENTADO", leftCenterX, rowTitleY, textPaint(theme.seated, colTitleSize, bold = true))
-        c.drawText("DE PIE", rightCenterX, rowTitleY, textPaint(theme.standing, colTitleSize, bold = true))
-        c.drawLine(sepX, rowTitleY - colTitleSize * 0.72f, sepX, min(rect.bottom - botPad, rowSubY + subMetricSize * 0.15f), strokePaint(theme.grid, 1.1f, alpha = 160))
-        c.drawText(seatedTimeStr, leftCenterX, rowTimeY, textPaint(theme.text, timeValueSize, bold = true))
-        c.drawText(standingTimeStr, rightCenterX, rowTimeY, textPaint(theme.text, timeValueSize, bold = true))
-        c.drawText(seatedSubStr, leftCenterX, rowSubY, textPaint(theme.quiet, subMetricSize, bold = true, condensed = true))
-        c.drawText(standingSubStr, rightCenterX, rowSubY, textPaint(theme.quiet, subMetricSize, bold = true, condensed = true))
+        c.drawText("SENTADO", leftCenterX, rowTitleY, makeTextPaint(theme.seated, colTitleSize, bold = true))
+        c.drawText("DE PIE", rightCenterX, rowTitleY, makeTextPaint(theme.standing, colTitleSize, bold = true))
+        c.drawLine(sepX, rowTitleY - colTitleSize * 0.72f, sepX, min(rect.bottom - botPad, rowSubY + subMetricSize * 0.15f), makeStrokePaint(theme.grid, 1.1f, alpha = 160))
+        c.drawText(seatedTimeStr, leftCenterX, rowTimeY, makeTextPaint(theme.text, timeValueSize, bold = true))
+        c.drawText(standingTimeStr, rightCenterX, rowTimeY, makeTextPaint(theme.text, timeValueSize, bold = true))
+        c.drawText(seatedSubStr, leftCenterX, rowSubY, makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = true))
+        c.drawText(standingSubStr, rightCenterX, rowSubY, makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = true))
 
         c.restore()
     }
@@ -1426,7 +1408,7 @@ object DynamicsPainter {
 
         var lines = emptyList<String>()
         while (baseSize >= 10f) {
-            val measureP = textPaint(color, baseSize, bold = true, condensed = true)
+            val measureP = makeTextPaint(color, baseSize, bold = true, condensed = true)
             val built = mutableListOf<String>()
             var cur = ""
             for (w in words) {
@@ -1449,7 +1431,7 @@ object DynamicsPainter {
 
         c.save()
         c.clipRect(rect)
-        val p = textPaint(color, baseSize, bold = true, condensed = true)
+        val p = makeTextPaint(color, baseSize, bold = true, condensed = true)
         val lh = baseSize * 1.22f
         var y = rect.centerY() - ((lines.size - 1) * lh) * 0.5f + baseSize * 0.35f
         for (l in lines) {

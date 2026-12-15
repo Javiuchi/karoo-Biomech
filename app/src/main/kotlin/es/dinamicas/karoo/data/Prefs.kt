@@ -191,6 +191,53 @@ class Prefs(private val context: Context) {
         get() = parseMetricList(KEY_BOTTOM_STRIP_METRICS, BottomStripMetric.DEFAULT_BOTTOM_STRIP)
         set(value) = writeMetricList(KEY_BOTTOM_STRIP_METRICS, value, BottomStripMetric.DEFAULT_BOTTOM_STRIP)
 
+    fun setStripSlotMetric(
+        isTopRow: Boolean,
+        slotIndex: Int,
+        metric: BottomStripMetric,
+    ): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
+        val safeSlot = slotIndex.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
+        val top = topStripMetrics.toMutableList()
+        val bot = bottomStripMetrics.toMutableList()
+
+        val target = if (isTopRow) top else bot
+        val other = if (isTopRow) bot else top
+
+        while (target.size <= safeSlot) {
+            val filler = BottomStripMetric.entries.firstOrNull { !top.contains(it) && !bot.contains(it) }
+                ?: BottomStripMetric.SPEED
+            target.add(filler)
+        }
+
+        val previousInSlot = target[safeSlot]
+        if (previousInSlot == metric) {
+            return topStripMetrics to bottomStripMetrics
+        }
+
+        val existingIndexInTarget = target.indexOf(metric)
+        if (existingIndexInTarget >= 0) {
+            target[existingIndexInTarget] = previousInSlot
+            target[safeSlot] = metric
+        } else {
+            val existingIndexInOther = other.indexOf(metric)
+            if (existingIndexInOther >= 0) {
+                if (other.size > 1) {
+                    other.removeAt(existingIndexInOther)
+                } else {
+                    val replacement = BottomStripMetric.entries.firstOrNull {
+                        !top.contains(it) && !bot.contains(it) && it != metric && it != previousInSlot
+                    } ?: return topStripMetrics to bottomStripMetrics
+                    other[existingIndexInOther] = replacement
+                }
+            }
+            target[safeSlot] = metric
+        }
+
+        topStripMetrics = top
+        bottomStripMetrics = bot
+        return topStripMetrics to bottomStripMetrics
+    }
+
     fun toggleTopStripMetric(metric: BottomStripMetric): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
         val top = topStripMetrics.toMutableList()
         val bot = bottomStripMetrics.toMutableList()

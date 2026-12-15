@@ -31,6 +31,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.util.UUID
 import kotlin.math.max
@@ -165,6 +167,7 @@ class GraphicDynamicsType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val renderMutex = Mutex()
         val cache = SampleCache()
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
         var lastRenderedSig: String? = null
@@ -182,53 +185,55 @@ class GraphicDynamicsType(
             null
         }
 
-        fun render(rawState: LiveState, force: Boolean = false) {
-            latestState = rawState
-            val nowMs = System.currentTimeMillis()
-            val stableState = if (config.preview) rawState else cache.stabilize(rawState, nowMs)
-            val density = context.resources.displayMetrics.scaledDensity
-            val textPx = config.textSize * density
-            val (w, h) = config.viewSize
-            val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val prefs = Prefs(context)
-            val cfg = prefs.phaseDisplayConfig()
-            val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
-            val topStripSig = cfg.topStripMetrics.joinToString(",") { it.name }
-            val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
-            val sig = stateSignature(
-                state = stableState,
-                pageIdx = pageIdx,
-                night = night,
-                w = w,
-                h = h,
-                topStripSig = topStripSig,
-                botStripSig = botStripSig,
-                hrAlertEnabled = cfg.hrAlertEnabled,
-                hrMaxBpm = cfg.hrMaxBpm,
-            )
-
-            if (!force && sig == lastRenderedSig) return
-
-            runCatching {
-                val bmp = DynamicsPainter.renderField(
-                    kind = kind,
+        suspend fun render(rawState: LiveState, force: Boolean = false) {
+            renderMutex.withLock {
+                latestState = rawState
+                val nowMs = System.currentTimeMillis()
+                val stableState = if (config.preview) rawState else cache.stabilize(rawState, nowMs)
+                val density = context.resources.displayMetrics.scaledDensity
+                val textPx = config.textSize * density
+                val (w, h) = config.viewSize
+                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                val prefs = Prefs(context)
+                val cfg = prefs.phaseDisplayConfig()
+                val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
+                val topStripSig = cfg.topStripMetrics.joinToString(",") { it.name }
+                val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
+                val sig = stateSignature(
                     state = stableState,
-                    widthPx = w,
-                    heightPx = h,
-                    textPx = textPx,
+                    pageIdx = pageIdx,
                     night = night,
-                    phaseConfig = cfg,
-                    thresholds = prefs.warningThresholds(),
-                    activePageIndex = pageIdx,
+                    w = w,
+                    h = h,
+                    topStripSig = topStripSig,
+                    botStripSig = botStripSig,
+                    hrAlertEnabled = cfg.hrAlertEnabled,
+                    hrMaxBpm = cfg.hrMaxBpm,
                 )
-                val rv = RemoteViews(context.packageName, R.layout.field_image)
-                rv.setImageViewBitmap(R.id.field_image, bmp)
-                if (pendingIntent != null) {
-                    rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
-                }
-                emitter.updateView(rv)
-                lastRenderedSig = sig
-            }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
+
+                if (!force && sig == lastRenderedSig) return
+
+                runCatching {
+                    val bmp = DynamicsPainter.renderField(
+                        kind = kind,
+                        state = stableState,
+                        widthPx = w,
+                        heightPx = h,
+                        textPx = textPx,
+                        night = night,
+                        phaseConfig = cfg,
+                        thresholds = prefs.warningThresholds(),
+                        activePageIndex = pageIdx,
+                    )
+                    val rv = RemoteViews(context.packageName, R.layout.field_image)
+                    rv.setImageViewBitmap(R.id.field_image, bmp)
+                    if (pendingIntent != null) {
+                        rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
+                    }
+                    emitter.updateView(rv)
+                    lastRenderedSig = sig
+                }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
+            }
         }
 
         if (config.preview) {

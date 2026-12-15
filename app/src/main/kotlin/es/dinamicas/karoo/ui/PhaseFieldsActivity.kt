@@ -36,6 +36,8 @@ class PhaseFieldsActivity : Activity() {
     private lateinit var scrollView: ScrollView
     private var focusMode: String? = null
     private var expandedSection: PhaseSection? = null
+    private var activeTopSlot: Int = 0
+    private var activeBottomSlot: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +72,12 @@ class PhaseFieldsActivity : Activity() {
         } else {
             Color.rgb(10, 40, 60)
         }
+    }
+
+    private fun slotName(index: Int): String = when (index) {
+        0 -> "Izquierda"
+        1 -> "Centro"
+        else -> "Derecha"
     }
 
     private fun rebuildUi(savedScrollY: Int) {
@@ -216,35 +224,52 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
-                title = "Fila superior (3 campos nativos)",
-                summary = "${cfg.topStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.topStripMetrics.joinToString(" ") { it.tag }}",
+                title = "Fila superior (Izq · Centro · Der)",
+                summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
                 accent = cyan,
                 hasActiveOption = true,
             ) { box ->
-                val topSelected = prefs.topStripMetrics
-                val bottomSelected = prefs.bottomStripMetrics
+                val topList = cfg.topStripMetrics
+                val bottomList = cfg.bottomStripMetrics
+                val safeSlot = activeTopSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
+                activeTopSlot = safeSlot
+
                 box.addFull(
                     bodyText(
-                        "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas para arriba. Las elegidas abajo quedan bloqueadas aquí.",
+                        "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
                         quiet = true,
                     ),
                 )
+                box.addFull(
+                    slotSelectorRow(
+                        selectedSlot = safeSlot,
+                        slotMetrics = topList,
+                        accent = cyan,
+                        onSelectSlot = { idx ->
+                            activeTopSlot = idx
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+                val currentSlotMetric = topList.getOrNull(safeSlot)
                 BottomStripMetric.entries.forEach { metric ->
-                    val isChecked = topSelected.contains(metric)
-                    val blockedByBottom = !isChecked && bottomSelected.contains(metric)
-                    val extraHint = when {
-                        isChecked -> " · Arriba ${topSelected.indexOf(metric) + 1}/3"
+                    val isInCurrentSlot = currentSlotMetric == metric
+                    val topPos = topList.indexOf(metric)
+                    val blockedByBottom = bottomList.contains(metric)
+                    val statusHint = when {
+                        isInCurrentSlot -> " · En ${slotName(safeSlot)}"
+                        topPos >= 0 -> " · En ${slotName(topPos)} (intercambia)"
                         blockedByBottom -> " · En fila inferior (no disponible)"
                         else -> ""
                     }
                     box.addFull(
                         exclusiveMetricBlock(
-                            label = "${metric.tag} — ${metric.label}$extraHint",
-                            checked = isChecked,
+                            label = "${metric.tag} — ${metric.label}$statusHint",
+                            checked = isInCurrentSlot,
                             enabled = !blockedByBottom,
                             textColor = labelColor,
                             onChanged = {
-                                prefs.toggleTopStripMetric(metric)
+                                prefs.setStripSlotMetric(isTopRow = true, slotIndex = safeSlot, metric = metric)
                                 refreshKeepingScroll()
                             },
                         ),
@@ -255,35 +280,52 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
-                title = "Fila inferior (3 campos nativos)",
-                summary = "${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
+                title = "Fila inferior (Izq · Centro · Der)",
+                summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
                 accent = amber,
                 hasActiveOption = true,
             ) { box ->
-                val topSelected = prefs.topStripMetrics
-                val bottomSelected = prefs.bottomStripMetrics
+                val topList = cfg.topStripMetrics
+                val bottomList = cfg.bottomStripMetrics
+                val safeSlot = activeBottomSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
+                activeBottomSlot = safeSlot
+
                 box.addFull(
                     bodyText(
-                        "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas para abajo. Las elegidas arriba quedan bloqueadas aquí.",
+                        "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
                         quiet = true,
                     ),
                 )
+                box.addFull(
+                    slotSelectorRow(
+                        selectedSlot = safeSlot,
+                        slotMetrics = bottomList,
+                        accent = amber,
+                        onSelectSlot = { idx ->
+                            activeBottomSlot = idx
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+                val currentSlotMetric = bottomList.getOrNull(safeSlot)
                 BottomStripMetric.entries.forEach { metric ->
-                    val isChecked = bottomSelected.contains(metric)
-                    val blockedByTop = !isChecked && topSelected.contains(metric)
-                    val extraHint = when {
-                        isChecked -> " · Abajo ${bottomSelected.indexOf(metric) + 1}/3"
+                    val isInCurrentSlot = currentSlotMetric == metric
+                    val botPos = bottomList.indexOf(metric)
+                    val blockedByTop = topList.contains(metric)
+                    val statusHint = when {
+                        isInCurrentSlot -> " · En ${slotName(safeSlot)}"
+                        botPos >= 0 -> " · En ${slotName(botPos)} (intercambia)"
                         blockedByTop -> " · En fila superior (no disponible)"
                         else -> ""
                     }
                     box.addFull(
                         exclusiveMetricBlock(
-                            label = "${metric.tag} — ${metric.label}$extraHint",
-                            checked = isChecked,
+                            label = "${metric.tag} — ${metric.label}$statusHint",
+                            checked = isInCurrentSlot,
                             enabled = !blockedByTop,
                             textColor = labelColor,
                             onChanged = {
-                                prefs.toggleBottomStripMetric(metric)
+                                prefs.setStripSlotMetric(isTopRow = false, slotIndex = safeSlot, metric = metric)
                                 refreshKeepingScroll()
                             },
                         ),
@@ -295,7 +337,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.PREVIEW,
                 title = "Vista previa de Ciclo Dinámico",
-                summary = "Sup: ${cfg.topStripMetrics.joinToString(" ") { it.tag }} · Inf: ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
+                summary = "Sup: ${cfg.topStripMetrics.joinToString(" · ") { it.tag }} · Inf: ${cfg.bottomStripMetrics.joinToString(" · ") { it.tag }}",
                 accent = cyan,
                 hasActiveOption = false,
             ) { box ->
@@ -311,6 +353,44 @@ class PhaseFieldsActivity : Activity() {
         scrollView.addView(root)
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+    }
+
+    private fun slotSelectorRow(
+        selectedSlot: Int,
+        slotMetrics: List<BottomStripMetric>,
+        accent: Int,
+        onSelectSlot: (Int) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            topMargin = dpi(4)
+            bottomMargin = dpi(6)
+        }
+        layoutParams = lp
+
+        for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
+            val tag = slotMetrics.getOrNull(i)?.tag ?: "—"
+            val btn = modernButton(
+                text = "${slotName(i).take(3).uppercase()}\n$tag",
+                selected = selectedSlot == i,
+                accent = accent,
+                onClick = { onSelectSlot(i) },
+            ).apply {
+                textSize = 12.5f
+                maxLines = 2
+                minWidth = 0
+                minimumWidth = 0
+            }
+            val itemLp = LinearLayout.LayoutParams(0, dpi(46), 1f).apply {
+                if (i > 0) leftMargin = dpi(4)
+                if (i < BottomStripMetric.MAX_STRIP_METRICS - 1) rightMargin = dpi(4)
+            }
+            addView(btn, itemLp)
         }
     }
 
