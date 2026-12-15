@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.BottomStripMetric
+import es.dinamicas.karoo.data.DynamicCycleStyle
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
@@ -24,8 +25,8 @@ import kotlin.math.min
 
 private enum class PhaseSection {
     PREVIEW,
+    CYCLE_STYLE,
     ROTATION_MODE,
-    CRANKS,
     STRIP_METRICS,
     PAGES,
 }
@@ -78,7 +79,7 @@ class PhaseFieldsActivity : Activity() {
             addFull(titleText("CICLO DINÁMICO"))
             addFull(
                 bodyText(
-                    "Diales fijos I / D · Hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos (3 arriba / 3 abajo) · Alerta FC ${cfg.hrMaxBpm} ppm",
+                    "Estilo: ${cfg.dynamicCycleStyle.title} · Hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos · Umbral Pot. ${cfg.powerMaxWatts} W / FC ${cfg.hrMaxBpm} ppm",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(2)) },
             )
@@ -89,7 +90,7 @@ class PhaseFieldsActivity : Activity() {
             root = root,
             section = PhaseSection.PREVIEW,
             title = "Vista previa de pantalla",
-            summary = if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Rotación por toque",
+            summary = "${cfg.dynamicCycleStyle.title} · ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Rotación por toque"}",
             accent = cyan,
             hasActiveOption = false,
         ) { box ->
@@ -97,6 +98,40 @@ class PhaseFieldsActivity : Activity() {
                 LayoutPreviewView(this, cfg),
                 heightPx = dpi(220),
             )
+        }
+
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.CYCLE_STYLE,
+            title = "Modelo de gráfica (Ciclo Dinámico)",
+            summary = cfg.dynamicCycleStyle.title,
+            accent = cyan,
+            hasActiveOption = true,
+        ) { box ->
+            box.addFull(
+                bodyText(
+                    "Elige uno de los 3 estilos de diales I / D. Los arcos y picos pasan a rojo al exceder el umbral configurado.",
+                    quiet = true,
+                ),
+            )
+            DynamicCycleStyle.entries.forEach { styleOption ->
+                val isSelected = prefs.dynamicCycleStyle == styleOption
+                box.addFull(
+                    modernButton(
+                        text = "${styleOption.title} — ${styleOption.subtitle}",
+                        selected = isSelected,
+                        accent = cyan,
+                        onClick = {
+                            prefs.dynamicCycleStyle = styleOption
+                            refreshKeepingScroll()
+                        },
+                    ).apply {
+                        minHeight = dpi(44)
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
+                    },
+                )
+            }
         }
 
         addSectionBlock(
@@ -145,24 +180,8 @@ class PhaseFieldsActivity : Activity() {
 
         addSectionBlock(
             root = root,
-            section = PhaseSection.CRANKS,
-            title = "Diales circulares 360°",
-            summary = "FP y Pico 360° · Bielas I / D",
-            accent = cyan,
-            hasActiveOption = true,
-        ) { box ->
-            box.addFull(
-                bodyText(
-                    "Los diales muestran siempre I (izquierda) y D (derecha) con FP (arco exterior) y Pico de potencia (arco interior).",
-                    quiet = true,
-                ),
-            )
-        }
-
-        addSectionBlock(
-            root = root,
             section = PhaseSection.STRIP_METRICS,
-            title = "Campos nativos (2 filas de 3) y alerta FC",
+            title = "Campos nativos (2 filas de 3) y alertas",
             summary = "${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
             accent = amber,
             hasActiveOption = true,
@@ -194,6 +213,34 @@ class PhaseFieldsActivity : Activity() {
                     ),
                 )
             }
+
+            box.addFull(subSectionText("Alerta de potencia (W)", night, labelColor))
+            box.addFull(
+                optionBlock(
+                    label = "Sombrear en rojo al superar umbral de potencia",
+                    help = "Resalta en rojo los valores/cajas de potencia cuando superen el límite indicado.",
+                    initial = prefs.powerAlertEnabled,
+                    textColor = labelColor,
+                    onChanged = {
+                        prefs.powerAlertEnabled = it
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
+            box.addFull(
+                stepperCard(
+                    title = "Umbral de potencia: ${prefs.powerMaxWatts} W",
+                    subtitle = "Rango 50–1500 W (pasos de 5 W)",
+                    onMinus = {
+                        prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500)
+                        refreshKeepingScroll()
+                    },
+                    onPlus = {
+                        prefs.powerMaxWatts = (prefs.powerMaxWatts + 5).coerceIn(50, 1500)
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
 
             box.addFull(subSectionText("Alerta de frecuencia cardíaca (FC)", night, labelColor))
             box.addFull(
@@ -240,10 +287,16 @@ class PhaseFieldsActivity : Activity() {
             box.addFull(optionBlock("Rango angular Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
 
-            box.addFull(subSectionText("Otras páginas", night, labelColor))
-            box.addFull(optionBlock("Página Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
-            box.addFull(optionBlock("Página PCO (mm)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
-            box.addFull(optionBlock("Página Posición (sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
+            box.addFull(subSectionText("Potencia en caja rotatoria", night, labelColor))
+            box.addFull(optionBlock("Potencia instantánea (1 caja completa)", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Potencia instantánea + Media (2 cajas)", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Potencia instantánea + Normalizada (2 cajas)", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
+
+            box.addFull(subSectionText("Posición y otras páginas", night, labelColor))
+            box.addFull(optionBlock("Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Posición (% sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Tiempo sentado / de pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
         }
 
         scrollView.removeAllViews()
@@ -260,7 +313,11 @@ class PhaseFieldsActivity : Activity() {
             if (prefs.showNowPppRange || prefs.showAvgPpp) "Pico" else null,
             if (prefs.showBalanceCadencePage) "Balance" else null,
             if (prefs.showPcoPage) "PCO" else null,
-            if (prefs.showPositionPage) "Posición" else null,
+            if (prefs.showPositionPage) "Pos %" else null,
+            if (prefs.showPositionTimePage) "Tiempo" else null,
+            if (prefs.showPowerInstantPage) "Pot" else null,
+            if (prefs.showPowerAvgPage) "Pot+Med" else null,
+            if (prefs.showPowerNormPage) "Pot+NP" else null,
         )
         return if (active.isEmpty()) "FP" else active.joinToString(" · ")
     }
@@ -423,16 +480,23 @@ class PhaseFieldsActivity : Activity() {
             val headerH = dp(20f)
             text.typeface = Typeface.DEFAULT_BOLD
             text.textSize = dp(11.5f)
-            text.color = t.phase
+            text.color = t.text
             text.textAlign = Paint.Align.LEFT
-            canvas.drawText("CICLO DINÁMICO", dp(8f), dp(14f), text)
+            canvas.drawText("CICLO DINÁMICO · ${config.dynamicCycleStyle.title.uppercase()}", dp(8f), dp(14f), text)
 
             val contentTop = headerH + dp(4f)
             val contentBot = h - dp(6f)
-            val r = min(w * 0.20f, (contentBot - contentTop) * 0.28f)
+            val r = min(w * 0.22f, (contentBot - contentTop) * 0.31f)
             val cy = (contentTop + contentBot) * 0.5f
-            val cxL = w * 0.27f
-            val cxR = w * 0.73f
+            val cxL = w * 0.29f
+            val cxR = w * 0.71f
+
+            if (config.dynamicCycleStyle == DynamicCycleStyle.CONCENTRIC_HALO) {
+                stroke.strokeWidth = dp(1.8f)
+                stroke.color = t.phase
+                canvas.drawCircle(cxL, cy, r * 0.52f, stroke)
+                canvas.drawCircle(cxR, cy, r * 0.52f, stroke)
+            }
 
             stroke.strokeWidth = dp(3.5f)
             stroke.color = t.phase

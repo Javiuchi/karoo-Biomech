@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.ArrayDeque
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 data class NativeRideMetrics(
     val speedKmh: Double? = null,
@@ -23,6 +26,10 @@ data class NativeRideMetrics(
     val temperatureC: Double? = null,
     val heartRateBpm: Int? = null,
     val gradePct: Double? = null,
+    val avgPowerW: Int? = null,
+    val normalizedPowerW: Int? = null,
+    val seatedTimeS: Int? = null,
+    val standingTimeS: Int? = null,
 )
 
 /** Estado en vivo que leen los campos de datos: lectura instantánea, medias y resumen de la actividad. */
@@ -57,6 +64,12 @@ object AntController {
 
     private val window3 = RollingWindow(3)
     private val window10 = RollingWindow(10)
+
+    private var powerSamplesSum = 0.0
+    private var powerSamplesCount = 0
+    private val rolling30sPower = ArrayDeque<Int>(30)
+    private var fourthPowerSum = 0.0
+    private var fourthPowerCount = 0
 
     /** Proveedor del resumen de la actividad en curso (lo registra la extensión). */
     @Volatile var rideSummaryProvider: (() -> Pair<SegmentSummary?, SegmentSummary?>)? = null
@@ -99,11 +112,35 @@ object AntController {
         latestNative = transform(latestNative)
     }
 
+    private fun resetPowerStats() {
+        powerSamplesSum = 0.0
+        powerSamplesCount = 0
+        rolling30sPower.clear()
+        fourthPowerSum = 0.0
+        fourthPowerCount = 0
+    }
+
+    private fun recordPowerSample(powerW: Int?) {
+        val p = powerW?.coerceAtLeast(0) ?: return
+        powerSamplesSum += p.toDouble()
+        powerSamplesCount += 1
+
+        if (rolling30sPower.size == 30) {
+            rolling30sPower.removeFirst()
+        }
+        rolling30sPower.addLast(p)
+
+        val avg30 = rolling30sPower.average()
+        fourthPowerSum += avg30.pow(4.0)
+        fourthPowerCount += 1
+    }
+
     private fun startChannel() {
         val prefs = Prefs(appContext)
         DynamicsHub.reset()
         window3.clear()
         window10.clear()
+        resetPowerStats()
         latestNative = NativeRideMetrics()
 
         val ch = DynamicsAntChannel(
@@ -145,7 +182,19 @@ object AntController {
         val snap = DynamicsHub.snapshot()
         window3.add(snap)
         window10.add(snap)
+        recordPowerSample(snap.powerW)
+
         val (ride, lap) = rideSummaryProvider?.invoke() ?: (null to null)
+        val computedAvgPower = if (powerSamplesCount > 0) (powerSamplesSum / powerSamplesCount).roundToInt() else null
+        val computedNormPower = if (fourthPowerCount > 0) (fourthPowerSum / fourthPowerCount).pow(0.25).roundToInt() else null
+
+        val enrichedNative = latestNative.copy(
+            avgPowerW = latestNative.avgPowerW ?: computedAvgPower,
+            normalizedPowerW = latestNative.normalizedPowerW ?: computedNormPower,
+            seatedTimeS = latestNative.seatedTimeS ?: ride?.seatedS,
+            standingTimeS = latestNative.standingTimeS ?: ride?.standingS,
+        )
+
         _live.value = LiveState(
             status = DynamicsHub.status,
             now = snap,
@@ -153,7 +202,7 @@ object AntController {
             avg10 = window10.average(),
             ride = ride,
             lap = lap,
-            nativeMetrics = latestNative,
+            nativeMetrics = enrichedNative,
         )
     }
 

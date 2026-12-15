@@ -16,6 +16,21 @@ enum class PageRotationMode {
     AUTO_LOOP,
 }
 
+enum class DynamicCycleStyle(
+    val id: Int,
+    val title: String,
+    val subtitle: String,
+) {
+    MINIMAL_ARC(1, "1. Arco Puro", "Minimalista"),
+    FILLED_SECTOR(2, "2. Sector Relleno", "Banda continua"),
+    CONCENTRIC_HALO(3, "3. Halo Concéntrico", "Anillo central");
+
+    companion object {
+        fun fromId(id: Int): DynamicCycleStyle =
+            entries.firstOrNull { it.id == id } ?: MINIMAL_ARC
+    }
+}
+
 enum class BottomStripMetric(
     val label: String,
     val tag: String,
@@ -51,11 +66,16 @@ enum class BottomStripMetric(
 data class PhaseDisplayConfig(
     val ftpWatts: Int = 280,
     val autoLoopSeconds: Int = 4,
+    val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     val showPageFp: Boolean = true,
     val showPagePpp: Boolean = true,
     val showPageBalanceCadence: Boolean = true,
     val showPagePco: Boolean = true,
     val showPagePosition: Boolean = true,
+    val showPagePositionTime: Boolean = true,
+    val showPagePowerInstant: Boolean = true,
+    val showPagePowerAvg: Boolean = true,
+    val showPagePowerNorm: Boolean = true,
     val showNowPpRange: Boolean = true,
     val showAvgPp: Boolean = true,
     val showNowPppRange: Boolean = true,
@@ -68,6 +88,8 @@ data class PhaseDisplayConfig(
     val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_STRIP,
     val hrAlertEnabled: Boolean = true,
     val hrMaxBpm: Int = 175,
+    val powerAlertEnabled: Boolean = true,
+    val powerMaxWatts: Int = 300,
 )
 
 data class WarningThresholds(
@@ -93,6 +115,8 @@ data class WarningThresholds(
     val cadenceMaxRpm: Int = 110,
     val beepCadenceEnabled: Boolean = false,
     val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_D,
+    val powerEnabled: Boolean = true,
+    val powerMaxWatts: Int = 300,
 ) {
     companion object {
         const val DEFAULT_PCO_MAX_MM = 6
@@ -117,6 +141,10 @@ class Prefs(private val context: Context) {
         sp.edit().putString(key, tone.name).apply()
     }
 
+    var dynamicCycleStyle: DynamicCycleStyle
+        get() = DynamicCycleStyle.fromId(sp.getInt(KEY_DYNAMIC_CYCLE_STYLE, DynamicCycleStyle.MINIMAL_ARC.id))
+        set(value) = sp.edit().putInt(KEY_DYNAMIC_CYCLE_STYLE, value.id).apply()
+
     var hrAlertEnabled: Boolean
         get() = sp.getBoolean(KEY_HR_ALERT_ENABLED, true)
         set(value) = sp.edit().putBoolean(KEY_HR_ALERT_ENABLED, value).apply()
@@ -124,6 +152,14 @@ class Prefs(private val context: Context) {
     var hrMaxBpm: Int
         get() = sp.getInt(KEY_HR_MAX_BPM, 175).coerceIn(80, 230)
         set(value) = sp.edit().putInt(KEY_HR_MAX_BPM, value.coerceIn(80, 230)).apply()
+
+    var powerAlertEnabled: Boolean
+        get() = sp.getBoolean(KEY_POWER_ALERT_ENABLED, true)
+        set(value) = sp.edit().putBoolean(KEY_POWER_ALERT_ENABLED, value).apply()
+
+    var powerMaxWatts: Int
+        get() = sp.getInt(KEY_POWER_MAX_WATTS, 300).coerceIn(50, 1500)
+        set(value) = sp.edit().putInt(KEY_POWER_MAX_WATTS, value.coerceIn(50, 1500)).apply()
 
     var bottomStripMetrics: List<BottomStripMetric>
         get() {
@@ -230,6 +266,22 @@ class Prefs(private val context: Context) {
         get() = sp.getBoolean(KEY_PAGE_POS, true)
         set(value) = sp.edit().putBoolean(KEY_PAGE_POS, value).apply()
 
+    var showPositionTimePage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_POS_TIME, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_POS_TIME, value).apply()
+
+    var showPowerInstantPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_POWER_INST, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_POWER_INST, value).apply()
+
+    var showPowerAvgPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_POWER_AVG, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_POWER_AVG, value).apply()
+
+    var showPowerNormPage: Boolean
+        get() = sp.getBoolean(KEY_PAGE_POWER_NORM, true)
+        set(value) = sp.edit().putBoolean(KEY_PAGE_POWER_NORM, value).apply()
+
     var warnPcoEnabled: Boolean
         get() = sp.getBoolean(KEY_WARN_PCO_ENABLED, true)
         set(value) = sp.edit().putBoolean(KEY_WARN_PCO_ENABLED, value).apply()
@@ -326,11 +378,16 @@ class Prefs(private val context: Context) {
         return PhaseDisplayConfig(
             ftpWatts = deviceUserFtpWatts,
             autoLoopSeconds = autoLoopSeconds,
+            dynamicCycleStyle = dynamicCycleStyle,
             showPageFp = fpEnabled,
             showPagePpp = pppEnabled,
             showPageBalanceCadence = showBalanceCadencePage,
             showPagePco = showPcoPage,
             showPagePosition = showPositionPage,
+            showPagePositionTime = showPositionTimePage,
+            showPagePowerInstant = showPowerInstantPage,
+            showPagePowerAvg = showPowerAvgPage,
+            showPagePowerNorm = showPowerNormPage,
             showNowPpRange = showNowPpRange,
             showAvgPp = showAvgPp,
             showNowPppRange = showNowPppRange,
@@ -343,6 +400,8 @@ class Prefs(private val context: Context) {
             bottomStripMetrics = bottomStripMetrics,
             hrAlertEnabled = hrAlertEnabled,
             hrMaxBpm = hrMaxBpm,
+            powerAlertEnabled = powerAlertEnabled,
+            powerMaxWatts = powerMaxWatts,
         )
     }
 
@@ -369,6 +428,8 @@ class Prefs(private val context: Context) {
         cadenceMaxRpm = warnCadenceMaxRpm,
         beepCadenceEnabled = beepCadenceEnabled,
         beepCadenceTone = beepCadenceTone,
+        powerEnabled = powerAlertEnabled,
+        powerMaxWatts = powerMaxWatts,
     )
 
     fun getManualPageIndex(): Int = sp.getInt(KEY_MANUAL_PAGE_INDEX, 0).coerceAtLeast(0)
@@ -387,9 +448,12 @@ class Prefs(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
+        private const val KEY_DYNAMIC_CYCLE_STYLE = "dynamic_cycle_style"
         private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
         private const val KEY_HR_ALERT_ENABLED = "hr_alert_enabled"
         private const val KEY_HR_MAX_BPM = "hr_max_bpm"
+        private const val KEY_POWER_ALERT_ENABLED = "power_alert_enabled"
+        private const val KEY_POWER_MAX_WATTS = "power_max_watts"
         private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_CURRENT_RIDE_ID = "current_ride_id"
         private const val KEY_DEVICE_NUMBER = "device_number"
@@ -399,6 +463,10 @@ class Prefs(private val context: Context) {
         private const val KEY_PAGE_BAL_CAD = "show_page_bal_cad"
         private const val KEY_PAGE_PCO = "show_page_pco"
         private const val KEY_PAGE_POS = "show_page_pos"
+        private const val KEY_PAGE_POS_TIME = "show_page_pos_time"
+        private const val KEY_PAGE_POWER_INST = "show_page_power_inst"
+        private const val KEY_PAGE_POWER_AVG = "show_page_power_avg"
+        private const val KEY_PAGE_POWER_NORM = "show_page_power_norm"
 
         private const val KEY_SHOW_AVG_PP = "show_avg_pp"
         private const val KEY_SHOW_NOW_PP_RANGE = "show_now_pp_range"
