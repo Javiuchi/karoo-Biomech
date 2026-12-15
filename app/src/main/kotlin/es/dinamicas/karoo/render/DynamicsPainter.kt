@@ -924,10 +924,10 @@ object DynamicsPainter {
 
                 val lMain = balLeft?.let { "$it %" } ?: "—"
                 val rMain = balRight?.let { "$it %" } ?: "—"
-                val avgBalR = state.avg3?.balanceRightPct ?: state.avg10?.balanceRightPct ?: ride?.balanceRight
-                val avgBalL = avgBalR?.let { 100.0 - it }
-                val lSub = avgBalL?.let { "MED: ${it.roundToInt()} %" } ?: "MED: —"
-                val rSub = avgBalR?.let { "MED: ${it.roundToInt()} %" } ?: "MED: —"
+                val avgBalR = state.avg3?.balanceRightPct ?: state.avg10?.balanceRightPct
+                val avgBalL = avgBalR?.let { 100 - it }
+                val lSub = avgBalL?.let { "MED: $it %" } ?: "MED: —"
+                val rSub = avgBalR?.let { "MED: $it %" } ?: "MED: —"
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
