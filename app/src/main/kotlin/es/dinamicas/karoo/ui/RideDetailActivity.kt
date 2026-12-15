@@ -93,8 +93,8 @@ class RideDetailActivity : Activity() {
         root.addFull(sectionText("Desplazamiento del centro de la plataforma"))
         root.addFull(
             PedalsView(this).apply {
-                left = a.pcoLeft; right = a.pcoRight
-                histLeft = a.pcoHistLeft; histRight = a.pcoHistRight
+                left = a.pcoLeft
+                right = a.pcoRight
             },
             dpi(150),
         )
@@ -203,3 +203,6 @@ class RideDetailActivity : Activity() {
         const val EXTRA_ID = "ride_id"
     }
 }
+```[cite: 15]
+
+Lánzalo a compilar ahora y dime si ya queda limpio.

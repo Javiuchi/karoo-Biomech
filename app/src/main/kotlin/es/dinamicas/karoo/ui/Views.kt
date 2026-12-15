@@ -508,4 +508,4 @@ class TimeSeriesView(context: Context) : View(context) {
 }
 
 fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
-```[cite: 18]
+```[cite: 17]
