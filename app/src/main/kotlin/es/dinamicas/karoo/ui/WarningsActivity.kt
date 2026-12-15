@@ -35,9 +35,10 @@ private enum class AlertGroup {
     ARCS,
     BALANCE,
     CADENCE,
+    POWER_HR,
 }
 
-/** Configuración modular de umbrales y alertas con checkbox explícito por métrica. */
+/** Configuración unificada de umbrales, alertas visuales y alertas sonoras. */
 class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -74,7 +75,7 @@ class WarningsActivity : Activity() {
         previewJob?.cancel()
         previewJob = previewScope.launch {
             runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95)
+                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)
                 try {
                     when (tone) {
                         AlertToneProfile.OFF -> Unit
@@ -128,7 +129,7 @@ class WarningsActivity : Activity() {
         val labelColor = uiTheme().text
 
         val headerCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("UMBRALES Y ALERTAS"))
+            addFull(titleText("ALERTAS VISUALES Y SONORAS"))
         }
         root.addCard(headerCard)
 
@@ -326,6 +327,66 @@ class WarningsActivity : Activity() {
             })
         }
 
+        val powerHrActive = prefs.powerAlertEnabled || prefs.hrAlertEnabled
+        addGroupBlock(
+            root = root,
+            group = AlertGroup.POWER_HR,
+            title = "Potencia (W) y Frecuencia cardíaca (ppm)",
+            checked = powerHrActive,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.powerAlertEnabled = checked
+                prefs.hrAlertEnabled = checked
+                if (checked) expandedGroup = AlertGroup.POWER_HR
+                refreshKeepingScroll()
+            },
+            summary = "Pot. ${prefs.powerMaxWatts} W · FC ${prefs.hrMaxBpm} ppm",
+        ) { box ->
+            box.addFull(thresholdTitle("Alerta visual de potencia (W)"))
+            box.addFull(
+                optionBlock(
+                    label = "Resaltar en rojo al superar umbral de potencia",
+                    help = "Resalta en rojo las lecturas/cajas de potencia al superar el límite.",
+                    initial = prefs.powerAlertEnabled,
+                    textColor = labelColor,
+                    onChanged = {
+                        prefs.powerAlertEnabled = it
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500); refreshKeepingScroll() },
+                    onPlus = { prefs.powerMaxWatts = (prefs.powerMaxWatts + 5).coerceIn(50, 1500); refreshKeepingScroll() },
+                    onResetZero = { prefs.powerMaxWatts = 50; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(bodyText("Umbral potencia: ${prefs.powerMaxWatts} W", quiet = true))
+
+            box.addFull(thresholdTitle("Alerta visual de frecuencia cardíaca (ppm)"))
+            box.addFull(
+                optionBlock(
+                    label = "Resaltar caja FC en rojo al superar umbral",
+                    help = "Resalta en rojo la caja de FC al superar el límite.",
+                    initial = prefs.hrAlertEnabled,
+                    textColor = labelColor,
+                    onChanged = {
+                        prefs.hrAlertEnabled = it
+                        refreshKeepingScroll()
+                    },
+                ),
+            )
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.hrMaxBpm = (prefs.hrMaxBpm - 1).coerceIn(80, 230); refreshKeepingScroll() },
+                    onPlus = { prefs.hrMaxBpm = (prefs.hrMaxBpm + 1).coerceIn(80, 230); refreshKeepingScroll() },
+                    onResetZero = { prefs.hrMaxBpm = 80; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(bodyText("Umbral máximo FC: ${prefs.hrMaxBpm} ppm", quiet = true))
+        }
+
         scrollView.removeAllViews()
         scrollView.setBackgroundColor(uiTheme().background)
         scrollView.addView(root)
@@ -461,6 +522,28 @@ class WarningsActivity : Activity() {
         addView(equalStepButton("0 (Off)", onResetZero), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap })
     }
 
+    private fun optionBlock(
+        label: String, help: String?, initial: Boolean, textColor: Int, onChanged: (Boolean) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dpi(4), 0, dpi(4))
+        val cb = styledCheckBox(
+            label = label,
+            initial = initial,
+            textColor = if (initial) Color.rgb(0, 230, 118) else textColor,
+            onChanged = onChanged,
+        )
+        addView(cb)
+        if (!help.isNullOrBlank()) {
+            addView(
+                bodyText(help, quiet = true).apply {
+                    textSize = 13f
+                    setPadding(dpi(30), dpi(1), 0, dpi(2))
+                },
+            )
+        }
+    }
+
     private fun formatArcLine(title: String, side: String, pct: Int, minDeg: Double, maxDeg: Double): String {
         if (pct == 0) return "$title $side: desactivado (0 %)"
         val factor = pct / 100.0
@@ -502,6 +585,7 @@ class WarningsActivity : Activity() {
                 AlertGroup.ARCS -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
                 AlertGroup.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
                 AlertGroup.CADENCE -> (t.cadenceMaxRpm - t.cadenceMinRpm).coerceIn(0, 120) / 120f
+                AlertGroup.POWER_HR -> (prefs.powerMaxWatts.coerceIn(50, 1500) - 50) / 1450f
             }
 
             if (frac > 0f) {
@@ -519,6 +603,7 @@ class WarningsActivity : Activity() {
                 AlertGroup.ARCS -> "Tolerancia FP: ±${t.ppLeftTolerancePct}% / ±${t.ppRightTolerancePct}%"
                 AlertGroup.BALANCE -> "Desviación máx.: ${t.balanceMaxImbalancePct}%"
                 AlertGroup.CADENCE -> "Rango objetivo: ${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm"
+                AlertGroup.POWER_HR -> "Potencia: ${prefs.powerMaxWatts} W · FC: ${prefs.hrMaxBpm} ppm"
             }
             canvas.drawText(summary, dp(12f), h * 0.36f, text)
         }

@@ -9,8 +9,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -26,12 +24,12 @@ import kotlin.math.min
 private enum class PhaseSection {
     PREVIEW,
     CYCLE_STYLE,
-    ROTATION_MODE,
     STRIP_METRICS,
+    ROTATION_MODE,
     PAGES,
 }
 
-/** Configuración de Ciclo Dinámico y bloque rotatorio de Campo Dinámico. */
+/** Configuración de Ciclo Dinámico y Campo Dinámico. */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -83,7 +81,7 @@ class PhaseFieldsActivity : Activity() {
             addFull(titleText("CICLO Y CAMPO DINÁMICO"))
             addFull(
                 bodyText(
-                    "Estilo: ${cfg.dynamicCycleStyle.title} · ${BottomStripMetric.MAX_STRIP_METRICS} campos nativos · Umbral Pot. ${cfg.powerMaxWatts} W / FC ${cfg.hrMaxBpm} ppm",
+                    "Ciclo Dinámico: ${cfg.dynamicCycleStyle.title} · ${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} campos · Campo Dinámico: ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(2)) },
             )
@@ -93,8 +91,8 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.PREVIEW,
-            title = "Vista previa de pantalla",
-            summary = "${cfg.dynamicCycleStyle.title} · ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Rotación por toque"}",
+            title = "Vista previa",
+            summary = "${cfg.dynamicCycleStyle.title} · ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}",
             accent = cyan,
             hasActiveOption = false,
         ) { box ->
@@ -107,14 +105,14 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.CYCLE_STYLE,
-            title = "Ciclo Dinámico — Modelo de gráfica",
+            title = "Ciclo Dinámico — Gráficos circulares",
             summary = cfg.dynamicCycleStyle.title,
             accent = cyan,
             hasActiveOption = true,
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Elige uno de los 3 estilos de diales I / D. Los arcos y picos pasan a rojo al exceder el umbral configurado.",
+                    "Estilo de los diales circulares I y D.",
                     quiet = true,
                 ),
             )
@@ -140,52 +138,8 @@ class PhaseFieldsActivity : Activity() {
 
         addSectionBlock(
             root = root,
-            section = PhaseSection.ROTATION_MODE,
-            title = "Campo Dinámico — Avance de páginas",
-            summary = if (prefs.pageAutoLoop) "Auto-loop ${prefs.autoLoopSeconds}s" else "Toque",
-            accent = green,
-            hasActiveOption = true,
-        ) { box ->
-            box.addFull(
-                optionBlock(
-                    label = "Rotación por toque (por defecto)",
-                    help = "Avanza de página al pulsar Campo Dinámico; si marcas Auto-loop, este modo se desmarca.",
-                    initial = prefs.pageTapRotation && !prefs.pageAutoLoop,
-                    textColor = labelColor,
-                    onChanged = { checked ->
-                        if (checked) {
-                            prefs.pageAutoLoop = false
-                            prefs.pageTapRotation = true
-                            refreshKeepingScroll()
-                        } else if (!prefs.pageAutoLoop) {
-                            prefs.pageTapRotation = true
-                            refreshKeepingScroll()
-                        }
-                    },
-                ),
-            )
-            box.addFull(
-                optionBlock(
-                    label = "Auto-loop (exclusivo)",
-                    help = "Rota las páginas automáticamente cada X segundos y desmarca el modo por toque.",
-                    initial = prefs.pageAutoLoop,
-                    textColor = labelColor,
-                    onChanged = { checked ->
-                        prefs.pageAutoLoop = checked
-                        prefs.pageTapRotation = !checked
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-            if (prefs.pageAutoLoop) {
-                box.addFull(autoLoopStepper())
-            }
-        }
-
-        addSectionBlock(
-            root = root,
             section = PhaseSection.STRIP_METRICS,
-            title = "Ciclo Dinámico — Fila inferior (3 campos nativos)",
+            title = "Ciclo Dinámico — Fila inferior (3 campos)",
             summary = "${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
             accent = amber,
             hasActiveOption = true,
@@ -193,7 +147,7 @@ class PhaseFieldsActivity : Activity() {
             val selected = prefs.bottomStripMetrics
             box.addFull(
                 bodyText(
-                    "Selecciona hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos nativos del Karoo para la fila inferior única.",
+                    "Elige hasta ${BottomStripMetric.MAX_STRIP_METRICS} métricas nativas de Karoo para la fila inferior.",
                     quiet = true,
                 ),
             )
@@ -213,86 +167,74 @@ class PhaseFieldsActivity : Activity() {
                     ),
                 )
             }
+        }
 
-            box.addFull(subSectionText("Alerta de potencia (W)", night, labelColor))
+        addSectionBlock(
+            root = root,
+            section = PhaseSection.ROTATION_MODE,
+            title = "Campo Dinámico — Avance de páginas",
+            summary = if (prefs.pageAutoLoop) "Auto-loop ${prefs.autoLoopSeconds}s" else "Toque",
+            accent = green,
+            hasActiveOption = true,
+        ) { box ->
             box.addFull(
                 optionBlock(
-                    label = "Sombrear en rojo al superar umbral de potencia",
-                    help = "Resalta en rojo los valores/cajas de potencia cuando superen el límite indicado.",
-                    initial = prefs.powerAlertEnabled,
+                    label = "Avance por toque",
+                    help = "Cambia de página al tocar el campo; si activas Auto-loop, se desmarca este modo.",
+                    initial = prefs.pageTapRotation && !prefs.pageAutoLoop,
                     textColor = labelColor,
-                    onChanged = {
-                        prefs.powerAlertEnabled = it
-                        refreshKeepingScroll()
+                    onChanged = { checked ->
+                        if (checked) {
+                            prefs.pageAutoLoop = false
+                            prefs.pageTapRotation = true
+                            refreshKeepingScroll()
+                        } else if (!prefs.pageAutoLoop) {
+                            prefs.pageTapRotation = true
+                            refreshKeepingScroll()
+                        }
                     },
                 ),
             )
-            box.addFull(
-                stepperCard(
-                    title = "Umbral de potencia: ${prefs.powerMaxWatts} W",
-                    subtitle = "Rango 50–1500 W (pasos de 5 W)",
-                    onMinus = {
-                        prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500)
-                        refreshKeepingScroll()
-                    },
-                    onPlus = {
-                        prefs.powerMaxWatts = (prefs.powerMaxWatts + 5).coerceIn(50, 1500)
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
-
-            box.addFull(subSectionText("Alerta de frecuencia cardíaca (FC)", night, labelColor))
             box.addFull(
                 optionBlock(
-                    label = "Sombrear caja FC en rojo al superar umbral",
-                    help = "Resalta en rojo la caja de FC cuando supere el límite indicado.",
-                    initial = prefs.hrAlertEnabled,
+                    label = "Auto-loop",
+                    help = "Rota las páginas automáticamente cada X segundos.",
+                    initial = prefs.pageAutoLoop,
                     textColor = labelColor,
-                    onChanged = {
-                        prefs.hrAlertEnabled = it
+                    onChanged = { checked ->
+                        prefs.pageAutoLoop = checked
+                        prefs.pageTapRotation = !checked
                         refreshKeepingScroll()
                     },
                 ),
             )
-            box.addFull(
-                stepperCard(
-                    title = "Umbral máximo FC: ${prefs.hrMaxBpm} ppm",
-                    subtitle = "Rango 80–230 ppm",
-                    onMinus = {
-                        prefs.hrMaxBpm = (prefs.hrMaxBpm - 1).coerceIn(80, 230)
-                        refreshKeepingScroll()
-                    },
-                    onPlus = {
-                        prefs.hrMaxBpm = (prefs.hrMaxBpm + 1).coerceIn(80, 230)
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
+            if (prefs.pageAutoLoop) {
+                box.addFull(autoLoopStepper())
+            }
         }
 
         addSectionBlock(
             root = root,
             section = PhaseSection.PAGES,
-            title = "Campo Dinámico — Opciones en rotación",
+            title = "Campo Dinámico — Páginas dinámicas",
             summary = pagesSummary(),
             accent = cyan,
             hasActiveOption = true,
         ) { box ->
-            box.addFull(subSectionText("Fase de potencia (FP)", night, labelColor))
+            box.addFull(subSectionText("Fase de potencia (FP)", labelColor))
             box.addFull(optionBlock("Rango angular FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Media FP", null, prefs.showAvgPp, labelColor) { prefs.showAvgPp = it; refreshKeepingScroll() })
 
-            box.addFull(subSectionText("Pico de potencia (PPP)", night, labelColor))
+            box.addFull(subSectionText("Pico de potencia (PPP)", labelColor))
             box.addFull(optionBlock("Rango angular Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
 
-            box.addFull(subSectionText("Potencia en caja rotatoria", night, labelColor))
-            box.addFull(optionBlock("Potencia instantánea (1 caja completa)", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
-            box.addFull(optionBlock("Potencia instantánea + Media (2 cajas)", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
-            box.addFull(optionBlock("Potencia instantánea + Normalizada (2 cajas)", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
+            box.addFull(subSectionText("Potencia", labelColor))
+            box.addFull(optionBlock("Potencia instantánea", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Potencia instantánea + Media", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
+            box.addFull(optionBlock("Potencia instantánea + Normalizada", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
 
-            box.addFull(subSectionText("Cadencia, posición y otras páginas", night, labelColor))
+            box.addFull(subSectionText("Balance, cadencia, PCO y posición", labelColor))
             box.addFull(optionBlock("Balance IZQ / DER y Cadencia", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Posición (% sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
@@ -428,8 +370,7 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun subSectionText(title: String, night: Boolean, color: Int): TextView = bodyText("").apply {
-        text = if (night) SpannableString(title).apply { setSpan(UnderlineSpan(), 0, length, 0) } else title
+    private fun subSectionText(title: String, color: Int): TextView = bodyText(title).apply {
         textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)

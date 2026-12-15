@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.ant.AntLinkStatus
+import es.dinamicas.karoo.ant.AntScanner
+import es.dinamicas.karoo.ant.FoundMeter
 import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
@@ -33,15 +35,20 @@ private enum class PedalSettingsSection {
     LIVE_TEST,
 }
 
-/** Vinculación de dispositivo ANT+ y prueba/diagnóstico en vivo unificados. */
+/** Vinculación manual de dispositivo ANT+ y prueba/diagnóstico en vivo. */
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
-    private var expandedSection: PedalSettingsSection? = null
+    private var expandedSection: PedalSettingsSection? = PedalSettingsSection.LINK_AND_ID
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var liveJob: Job? = null
     private var scanActive = false
+    private var deviceScanner: AntScanner? = null
+    private var scanningDevices = false
+    private var foundMeters: List<FoundMeter> = emptyList()
+    private var scanErrorMsg: String? = null
+
     private var liveStatusView: TextView? = null
     private var diagView: TextView? = null
     private var previewView: PedalLinkPreviewView? = null
@@ -58,11 +65,13 @@ class SettingsActivity : Activity() {
     }
 
     override fun onPause() {
+        stopDeviceDiscovery(updateUi = false)
         stopLiveScan(updateUi = false)
         super.onPause()
     }
 
     override fun onDestroy() {
+        stopDeviceDiscovery(updateUi = false)
         stopLiveScan(updateUi = false)
         scope.cancel()
         super.onDestroy()
@@ -71,6 +80,50 @@ class SettingsActivity : Activity() {
     private fun refreshKeepingScroll() {
         val currentY = if (::scrollView.isInitialized) scrollView.scrollY else 0
         rebuildUi(savedScrollY = currentY)
+    }
+
+    private fun startDeviceDiscovery() {
+        if (scanningDevices) return
+        scanningDevices = true
+        scanErrorMsg = null
+        foundMeters = emptyList()
+        refreshKeepingScroll()
+
+        val scanner = AntScanner(
+            context = applicationContext,
+            onUpdate = { map ->
+                runOnUiThread {
+                    foundMeters = map.values.sortedBy { it.deviceNumber }
+                    refreshKeepingScroll()
+                }
+            },
+            onError = { msg ->
+                runOnUiThread {
+                    scanErrorMsg = msg
+                    scanningDevices = false
+                    refreshKeepingScroll()
+                }
+            },
+        )
+        deviceScanner = scanner
+        scanner.start()
+    }
+
+    private fun stopDeviceDiscovery(updateUi: Boolean = true) {
+        val sc = deviceScanner
+        deviceScanner = null
+        scanningDevices = false
+        sc?.stop()
+        if (updateUi) {
+            refreshKeepingScroll()
+        }
+    }
+
+    private fun selectMeter(deviceNumber: Int) {
+        prefs.deviceNumber = deviceNumber
+        stopDeviceDiscovery(updateUi = false)
+        AntController.restart(this)
+        refreshKeepingScroll()
     }
 
     private fun startLiveScan() {
@@ -83,7 +136,7 @@ class SettingsActivity : Activity() {
                 currentState = st
                 val n = st.now
                 val dn = prefs.deviceNumber
-                val modeTxt = if (dn == 0) "Automático" else "ID #$dn"
+                val modeTxt = if (dn == 0) "Sin sensor fijado" else "ID #$dn"
                 val stTxt = when (st.status) {
                     AntLinkStatus.STARTING -> "Iniciando ANT+"
                     AntLinkStatus.SEARCHING -> "Buscando medidor"
@@ -143,7 +196,6 @@ class SettingsActivity : Activity() {
         val cyan = Color.rgb(0, 229, 255)
         val amber = Color.rgb(255, 145, 0)
         val green = Color.rgb(0, 230, 118)
-        val labelColor = uiTheme().text
 
         val topCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("VINCULACIÓN DISPOSITIVO"))
@@ -151,58 +203,103 @@ class SettingsActivity : Activity() {
         root.addCard(topCard)
 
         val linkSummary = if (prefs.deviceNumber == 0) {
-            if (prefs.deviceAutoLearned) "Automático (aprendido)" else "Automático (ID 0)"
+            "Sin vincular (elige medidor)"
         } else {
-            "ID #${prefs.deviceNumber}"
+            "Vinculado · ID #${prefs.deviceNumber}"
         }
 
         addSectionBlock(
             root = root,
             section = PedalSettingsSection.LINK_AND_ID,
-            title = "Enlace e ID del medidor ANT+",
+            title = "Selección manual de pedales ANT+",
             summary = linkSummary,
             accent = cyan,
-            hasActiveOption = prefs.deviceNumber > 0 || prefs.deviceAutoLearned,
+            hasActiveOption = prefs.deviceNumber > 0,
         ) { box ->
-            val isAuto = prefs.deviceNumber == 0
-            box.addFull(
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(0, dpi(2), 0, dpi(4))
-                    addView(
-                        styledCheckBox(
-                            label = "Automático (ID 0)",
-                            initial = isAuto,
-                            textColor = if (isAuto) green else labelColor,
-                        ) { checked ->
-                            if (checked) {
-                                prefs.deviceNumber = 0
-                                prefs.deviceAutoLearned = false
-                                refreshKeepingScroll()
-                            }
-                        },
-                    )
-                },
-            )
             box.addFull(
                 bodyText(
-                    "El ID 0 enlaza con el primer medidor ANT+ disponible; fija un número si usas varios sensores.",
+                    "Busca los medidores cercanos y pulsa el que quieras asociar (por ejemplo, tus pedales y no el rodillo). No se enlaza ninguno automáticamente.",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
+
+            box.addFull(
+                modernButton(
+                    text = if (scanningDevices) "Detener búsqueda de sensores" else "Buscar sensores ANT+ cercanos",
+                    selected = scanningDevices,
+                    accent = if (scanningDevices) amber else cyan,
+                ) {
+                    if (scanningDevices) stopDeviceDiscovery(updateUi = true)
+                    else startDeviceDiscovery()
+                },
+            )
+
+            if (!scanErrorMsg.isNullOrBlank()) {
+                box.addFull(
+                    bodyText(scanErrorMsg ?: "", quiet = false).apply {
+                        setTextColor(Color.rgb(255, 75, 105))
+                        setPadding(0, dpi(6), 0, dpi(2))
+                    },
+                )
+            }
+
+            if (scanningDevices && foundMeters.isEmpty()) {
+                box.addFull(
+                    bodyText("Buscando emisores ANT+ de potencia… pedalea un momento si no aparece.", quiet = true)
+                        .apply { setPadding(0, dpi(6), 0, dpi(4)) },
+                )
+            }
+
+            if (foundMeters.isNotEmpty()) {
+                box.addFull(
+                    bodyText("Sensores detectados (pulsa para asociar):", quiet = false).apply {
+                        typeface = Typeface.DEFAULT_BOLD
+                        setPadding(0, dpi(8), 0, dpi(4))
+                    },
+                )
+                foundMeters.forEach { meter ->
+                    val isLinked = prefs.deviceNumber == meter.deviceNumber
+                    val dynTag = if (meter.sendsDynamics) " · Dinámicas OK" else " · Solo potencia"
+                    box.addFull(
+                        modernButton(
+                            text = if (isLinked) "✓ ${meter.label}$dynTag (Asociado)" else "${meter.label}$dynTag",
+                            selected = isLinked,
+                            accent = if (isLinked) green else cyan,
+                        ) {
+                            selectMeter(meter.deviceNumber)
+                        }.apply {
+                            minHeight = dpi(48)
+                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                            setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
+                        },
+                    )
+                }
+            }
+
+            if (prefs.deviceNumber > 0) {
+                box.addFull(
+                    modernButton(
+                        text = "Desvincular sensor actual (ID #${prefs.deviceNumber})",
+                        selected = false,
+                        accent = amber,
+                    ) {
+                        selectMeter(0)
+                    }.apply {
+                        minHeight = dpi(44)
+                        setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+                    },
+                )
+            }
+
             box.addFull(
                 stepperCard(
-                    title = if (prefs.deviceNumber == 0) "ID del sensor: 0 (Automático)" else "ID del sensor: #${prefs.deviceNumber}",
-                    subtitle = "Rango 0–65535",
+                    title = if (prefs.deviceNumber == 0) "ID manual: ninguno (0)" else "ID manual: #${prefs.deviceNumber}",
+                    subtitle = "Ajuste directo del ID ANT+ (0–65535)",
                     onMinus = {
-                        prefs.deviceNumber = (prefs.deviceNumber - 1).coerceAtLeast(0)
-                        prefs.deviceAutoLearned = false
-                        refreshKeepingScroll()
+                        selectMeter((prefs.deviceNumber - 1).coerceAtLeast(0))
                     },
                     onPlus = {
-                        prefs.deviceNumber = (prefs.deviceNumber + 1).coerceAtMost(65535)
-                        prefs.deviceAutoLearned = false
-                        refreshKeepingScroll()
+                        selectMeter((prefs.deviceNumber + 1).coerceAtMost(65535))
                     },
                 ),
             )
@@ -475,7 +572,7 @@ class SettingsActivity : Activity() {
             val titleSz = min(h * 0.24f, dp(15f))
             val subSz = min(h * 0.21f, dp(13f))
 
-            val idLabel = if (deviceNumber == 0) "ID AUTO (0)" else "ID #$deviceNumber"
+            val idLabel = if (deviceNumber == 0) "SIN ID" else "ID #$deviceNumber"
             val stateLabel = when (status) {
                 AntLinkStatus.TRACKING -> "ENLACE ACTIVO"
                 AntLinkStatus.SEARCHING -> "BUSCANDO"

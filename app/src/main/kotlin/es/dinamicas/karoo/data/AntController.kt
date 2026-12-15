@@ -152,11 +152,7 @@ object AntController {
                 _live.value = _live.value.copy(status = s)
             },
             onDeviceFound = { dn ->
-                Timber.i("ANT: medidor encontrado nº %d", dn)
-                if (prefs.deviceNumber == 0) {
-                    prefs.deviceNumber = dn
-                    prefs.deviceAutoLearned = true
-                }
+                Timber.i("ANT: medidor detectado nº %d (selección manual)", dn)
             },
         )
         channel = ch

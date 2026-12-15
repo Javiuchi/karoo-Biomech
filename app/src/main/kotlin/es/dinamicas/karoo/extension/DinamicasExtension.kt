@@ -305,7 +305,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
 
     private fun emitBeep(tone: AlertToneProfile, tag: String) {
         if (tone == AlertToneProfile.OFF) return
-        // 1. Disparo nativo del zumbador del Karoo
         runCatching {
             val pattern = when (tone) {
                 AlertToneProfile.OFF -> emptyList()
@@ -333,7 +332,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 karooSystem.dispatch(PlayBeepPattern(pattern))
             }
         }
-        // 2. Respaldo por canal STREAM_ALARM (no silenciado en modo ruta)
         rideScope.launch(Dispatchers.Default) {
             runCatching {
                 val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)

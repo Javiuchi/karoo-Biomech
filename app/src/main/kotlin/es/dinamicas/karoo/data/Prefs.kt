@@ -58,7 +58,6 @@ enum class BottomStripMetric(
 }
 
 data class PhaseDisplayConfig(
-    val ftpWatts: Int = 280,
     val autoLoopSeconds: Int = 4,
     val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     val showPageFp: Boolean = true,
@@ -195,10 +194,6 @@ class Prefs(private val context: Context) {
         return bottomStripMetrics
     }
 
-    var deviceUserFtpWatts: Int
-        get() = sp.getInt(KEY_FTP_WATTS, 280).coerceAtLeast(50)
-        set(value) = sp.edit().putInt(KEY_FTP_WATTS, value.coerceAtLeast(50)).apply()
-
     var currentRideId: Long
         get() = sp.getLong(KEY_CURRENT_RIDE_ID, 0L)
         set(value) = sp.edit().putLong(KEY_CURRENT_RIDE_ID, value).apply()
@@ -206,10 +201,6 @@ class Prefs(private val context: Context) {
     var deviceNumber: Int
         get() = sp.getInt(KEY_DEVICE_NUMBER, 0)
         set(value) = sp.edit().putInt(KEY_DEVICE_NUMBER, value.coerceAtLeast(0)).apply()
-
-    var deviceAutoLearned: Boolean
-        get() = sp.getBoolean(KEY_DEVICE_AUTO_LEARNED, false)
-        set(value) = sp.edit().putBoolean(KEY_DEVICE_AUTO_LEARNED, value).apply()
 
     var pageTapRotation: Boolean
         get() = sp.getBoolean(KEY_PAGE_TAP_ROTATION, !pageAutoLoop)
@@ -370,7 +361,6 @@ class Prefs(private val context: Context) {
         val pppEnabled = showNowPppRange || showAvgPpp
 
         return PhaseDisplayConfig(
-            ftpWatts = deviceUserFtpWatts,
             autoLoopSeconds = autoLoopSeconds,
             dynamicCycleStyle = dynamicCycleStyle,
             showPageFp = fpEnabled,
@@ -448,10 +438,8 @@ class Prefs(private val context: Context) {
         private const val KEY_HR_MAX_BPM = "hr_max_bpm"
         private const val KEY_POWER_ALERT_ENABLED = "power_alert_enabled"
         private const val KEY_POWER_MAX_WATTS = "power_max_watts"
-        private const val KEY_FTP_WATTS = "ftp_watts"
         private const val KEY_CURRENT_RIDE_ID = "current_ride_id"
         private const val KEY_DEVICE_NUMBER = "device_number"
-        private const val KEY_DEVICE_AUTO_LEARNED = "device_auto_learned"
 
         private const val KEY_AUTO_LOOP_SEC = "auto_loop_sec"
         private const val KEY_PAGE_BAL_CAD = "show_page_bal_cad"

@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row2.addView(
-            equalMenuButton("Umbrales y alertas", accent = Color.rgb(255, 145, 0)) {
+            equalMenuButton("Alertas visuales y sonoras", accent = Color.rgb(255, 145, 0)) {
                 startActivity(Intent(this, WarningsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
@@ -119,7 +119,7 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val p = Prefs(this)
         val dn = p.deviceNumber
-        val device = if (dn == 0) "automático (ID 0)" else "ID ANT+ #$dn"
-        status.text = "Pedales: $device · FTP: ${p.deviceUserFtpWatts} W"
+        val device = if (dn == 0) "sin vincular (elige medidor)" else "ID ANT+ #$dn"
+        status.text = "Pedales: $device"
     }
 }
