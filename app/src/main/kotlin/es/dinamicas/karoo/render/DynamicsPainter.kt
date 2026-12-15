@@ -328,7 +328,6 @@ object DynamicsPainter {
         c.drawRoundRect(reuseCardRectF, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
     }
 
-    /** Dibuja un icono pequeño y nítido antes del texto descriptivo de cada página. */
     private fun drawPageIcon(
         c: Canvas,
         page: PhasePageKind,
@@ -853,42 +852,17 @@ object DynamicsPainter {
 
                 val cadNow = nowSnap.cadenceRpm?.let { "$it rpm" } ?: "— rpm"
                 val cadAvg = ride?.avgCadence?.roundToInt()?.let { "MED: $it rpm" } ?: "MED: — rpm"
-                val cadMax = ride?.maxCadence?.let { "MÁX: $it rpm" } ?: "MÁX: — rpm"
-                val cadMin = ride?.minCadence?.let { "MÍN: $it rpm" } ?: "MÍN: — rpm"
+                val minTxt = if (thresholds.cadenceMinRpm > 0) "${thresholds.cadenceMinRpm}" else "—"
+                val maxTxt = if (thresholds.cadenceMaxRpm > 0) "${thresholds.cadenceMaxRpm}" else "—"
+                val cadTarget = "$minTxt–$maxTxt"
+                val cadStatus = if (thresholds.cadenceEnabled) "OBJETIVO (RPM)" else "ALERTA OFF"
 
-                val availH = max(24f, (bodyBottom - 1f) - (titleY + 3f))
-                val cardR = min(10f, max(6f, availH * 0.12f))
-                val maxW = max(24f, colW * 0.93f)
-
-                drawCardSurface(
-                    c = c, left = leftCardLeft, top = titleY + 3f, right = leftCardRight, bottom = bodyBottom - 1f,
-                    radiusPx = cardR,
-                    fillColor = if (cadWarn) theme.warningTint else theme.surfaceDeep,
-                    borderColor = if (cadWarn) theme.warning else theme.grid,
-                    borderWidthPx = if (cadWarn) 2.2f else 1.2f,
-                    fillAlpha = 248, borderAlpha = if (cadWarn) 255 else 140,
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
+                    leftCx, rightCx, colW, titleY + 3f, bodyBottom - 1f,
+                    cadNow, cadTarget, cadAvg, cadStatus,
+                    cadWarn, false, theme.phase, theme,
                 )
-                drawCardSurface(
-                    c = c, left = rightCardLeft, top = titleY + 3f, right = rightCardRight, bottom = bodyBottom - 1f,
-                    radiusPx = cardR,
-                    fillColor = theme.surfaceDeep, borderColor = theme.grid,
-                    borderWidthPx = 1.2f, fillAlpha = 248, borderAlpha = 140,
-                )
-
-                val mainSz = fitTextSize(min(availH * 0.50f, 44f), 20f, cadNow, maxW, bold = true, condensed = true)
-                val subSz = fitTextSize(min(availH * 0.25f, 18f), 13f, maxOf(cadAvg, cadMax, cadMin), maxW, bold = true, condensed = true)
-
-                val innerTop = titleY + 6f
-                val innerBot = bodyBottom - 4f
-                val leftMainY = (innerTop + (innerBot - subSz)) * 0.5f + mainSz * 0.28f
-                val leftSubY = innerBot - 2f
-                c.drawText(cadNow, leftCx, leftMainY, textPaint(if (cadWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-                c.drawText(cadAvg, leftCx, leftSubY, textPaint(if (cadWarn) theme.warning else theme.phase, subSz, bold = true, condensed = true))
-
-                val rightMaxY = innerTop + subSz * 0.92f + 2f
-                val rightMinY = innerBot - 2f
-                c.drawText(cadMax, rightCx, rightMaxY, textPaint(theme.peak, subSz, bold = true, condensed = true))
-                c.drawText(cadMin, rightCx, rightMinY, textPaint(theme.quiet, subSz, bold = true, condensed = true))
             }
 
             PhasePageKind.PCO -> {
