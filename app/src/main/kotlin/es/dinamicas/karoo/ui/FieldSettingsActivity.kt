@@ -15,7 +15,7 @@ import android.widget.TextView
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.WarningThresholds
 
-/** Personalización del campo de Fase de Potencia y umbrales de aviso en rojo por pierna. */
+/** Personalización de rangos/medias dinámicas y umbrales de aviso en rojo por pierna. */
 class FieldSettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var pcoLeftLabel: TextView
@@ -33,42 +33,22 @@ class FieldSettingsActivity : Activity() {
         root.addFull(titleText("Campos y avisos"))
         root.addFull(
             bodyText(
-                "Configura qué elementos se ven en el campo de Fase de Potencia y qué umbrales avisan en rojo " +
-                    "en cada pierna. El diseño se adapta automáticamente al espacio disponible.",
+                "Configura qué rangos o medias se muestran en el bloque rotatorio y qué umbrales avisan en rojo " +
+                    "en cada pierna.",
                 quiet = true,
             ),
         )
 
-        root.addFull(sectionText("Gráficos de bielas"))
-        root.addFull(
-            optionBlock(
-                label = "Gráficos de bielas (I / D)",
-                help = "Dibuja los círculos izquierdo y derecho con el arco exterior de fase (FP) y el arco interior de pico (P) en tiempo real.",
-                initial = prefs.showCranks,
-                onChanged = { prefs.showCranks = it },
-            ),
-        )
-
         root.addFull(sectionText("Fase de potencia general (FP)"))
-        root.addFull(subSectionText("Datos instantáneos (en tiempo real)", night))
-        root.addFull(
-            optionBlock(
-                label = "FP instantánea",
-                help = "Muestra los grados totales de arco propulsor (FP) de cada pedalada en el instante actual (piernas I y D).",
-                initial = prefs.showNowPp,
-                onChanged = { prefs.showNowPp = it },
-            ),
-        )
+        root.addFull(subSectionText("Datos instantáneos y medios", night))
         root.addFull(
             optionBlock(
                 label = "Rango angular de FP instantánea",
-                help = "Muestra entre paréntesis el ángulo de inicio y fin (ej. 359°–199°) del arco de FP instantáneo.",
+                help = "Muestra el ángulo de inicio y fin (ej. 359°–199°) del arco de FP instantáneo.",
                 initial = prefs.showNowPpRange,
                 onChanged = { prefs.showNowPpRange = it },
             ),
         )
-
-        root.addFull(subSectionText("Datos medios de la sesión", night))
         root.addFull(
             optionBlock(
                 label = "Media FP",
@@ -77,49 +57,23 @@ class FieldSettingsActivity : Activity() {
                 onChanged = { prefs.showAvgPp = it },
             ),
         )
-        root.addFull(
-            optionBlock(
-                label = "Rango angular de media FP",
-                help = "Muestra entre paréntesis el ángulo medio de inicio y fin acumulado durante la sesión para FP.",
-                initial = prefs.showAvgPpRange,
-                onChanged = { prefs.showAvgPpRange = it },
-            ),
-        )
 
         root.addFull(sectionText("Fase de potencia pico (P)"))
-        root.addFull(subSectionText("Datos instantáneos (en tiempo real)", night))
-        root.addFull(
-            optionBlock(
-                label = "Pico P instantáneo",
-                help = "Muestra los grados del tramo de mayor fuerza aplicada (pico de potencia) en el instante actual.",
-                initial = prefs.showNowPpp,
-                onChanged = { prefs.showNowPpp = it },
-            ),
-        )
+        root.addFull(subSectionText("Datos instantáneos y medios", night))
         root.addFull(
             optionBlock(
                 label = "Rango angular de pico P instantáneo",
-                help = "Muestra entre paréntesis el ángulo de inicio y fin del pico de potencia instantáneo.",
+                help = "Muestra el ángulo de inicio y fin del pico de potencia instantáneo.",
                 initial = prefs.showNowPppRange,
                 onChanged = { prefs.showNowPppRange = it },
             ),
         )
-
-        root.addFull(subSectionText("Datos medios de la sesión", night))
         root.addFull(
             optionBlock(
                 label = "Media pico P",
                 help = "Muestra el valor medio acumulado de los grados del pico de potencia durante toda la salida.",
                 initial = prefs.showAvgPpp,
                 onChanged = { prefs.showAvgPpp = it },
-            ),
-        )
-        root.addFull(
-            optionBlock(
-                label = "Rango angular de media pico P",
-                help = "Muestra entre paréntesis el ángulo medio de inicio y fin acumulado del pico de potencia.",
-                initial = prefs.showAvgPppRange,
-                onChanged = { prefs.showAvgPppRange = it },
             ),
         )
 
@@ -188,12 +142,11 @@ class FieldSettingsActivity : Activity() {
         root.addFull(
             bodyText(
                 "Por qué se marcan estos rangos predeterminados (0 = desactivado por pierna):\n\n" +
-                    "• PCO (5 mm por defecto): el apoyo de referencia suele centrarse cerca de 0 mm y mantenerse " +
-                    "dentro de unos ±5 mm; salirse de ahí suele relacionarse con posición de cala, factor Q o apoyo lateral.\n\n" +
-                    "• Fase de potencia FP (15 % sobre 170°–210°): el arco propulsor habitual ronda 170°–210°; un 15 % " +
-                    "de margen evita falsos avisos por pequeñas variaciones normales de pedalada.\n\n" +
-                    "• Fase de potencia pico P (25 % sobre 45°–85°): el pico es un arco más corto y variable segundo a " +
-                    "segundo que la FP total, por lo que requiere un margen algo mayor.\n\n" +
+                    "• PCO: el apoyo de referencia suele centrarse cerca de 0 mm y mantenerse dentro de unos ±6 mm; " +
+                    "salirse de ahí suele relacionarse con posición de cala, factor Q o apoyo lateral.\n\n" +
+                    "• Fase de potencia FP (15 % sobre 135°–245°): margen de tolerancia para evitar falsos avisos " +
+                    "por variaciones normales de pedalada.\n\n" +
+                    "• Fase de potencia pico P (15 % sobre 30°–115°): margen de tolerancia para el tramo de mayor fuerza.\n\n" +
                     "• Ajuste por pierna: configurar cada pierna por separado permite respetar adaptaciones morfológicas, " +
                     "asimetrías o posicionamientos de cala indicados en biomecánica sin generar avisos falsos en esa pierna.",
                 quiet = true,
