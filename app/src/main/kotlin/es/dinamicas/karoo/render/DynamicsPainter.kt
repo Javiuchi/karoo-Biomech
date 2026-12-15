@@ -328,18 +328,23 @@ object DynamicsPainter {
         c.drawRoundRect(rect, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
     }
 
-    private fun drawVectorMetricIcon(
+    /** Icono identificativo dibujado por trazo para cada tipo de página dinámica. */
+    private fun drawPageSymbol(
         c: Canvas,
-        metric: BottomStripMetric,
+        page: PhasePageKind,
         cx: Float,
         cy: Float,
         sizePx: Float,
         color: Int,
     ) {
-        val r = max(4.5f, sizePx * 0.45f)
-        val sw = max(1.5f, sizePx * 0.15f)
-        when (metric) {
-            BottomStripMetric.POWER -> {
+        val r = max(5f, sizePx * 0.45f)
+        val sw = max(1.8f, sizePx * 0.14f)
+        when (page) {
+            PhasePageKind.FP -> {
+                c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -140f, 220f, false, strokePaint(color, sw))
+                c.drawCircle(cx, cy, max(2f, r * 0.24f), fillPaint(color))
+            }
+            PhasePageKind.PPP -> {
                 val bolt = Path().apply {
                     moveTo(cx + r * 0.25f, cy - r)
                     lineTo(cx - r * 0.55f, cy + r * 0.08f)
@@ -351,131 +356,98 @@ object DynamicsPainter {
                 }
                 c.drawPath(bolt, fillPaint(color))
             }
-            BottomStripMetric.CADENCE -> {
-                c.drawCircle(cx, cy, r * 0.75f, strokePaint(color, sw))
+            PhasePageKind.BALANCE -> {
+                c.drawLine(cx, cy - r, cx, cy + r, strokePaint(color, sw))
+                c.drawLine(cx - r, cy - r * 0.35f, cx + r, cy - r * 0.35f, strokePaint(color, sw))
+                c.drawLine(cx - r * 0.55f, cy + r, cx + r * 0.55f, cy + r, strokePaint(color, sw))
+            }
+            PhasePageKind.CADENCE -> {
+                c.drawCircle(cx, cy, r * 0.78f, strokePaint(color, sw))
                 c.drawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.65f, cy - r * 0.65f, strokePaint(color, sw))
             }
-            BottomStripMetric.HEART_RATE -> {
-                val heart = Path().apply {
-                    moveTo(cx, cy + r * 0.85f)
-                    cubicTo(cx - r * 1.15f, cy + r * 0.15f, cx - r * 0.95f, cy - r * 0.85f, cx, cy - r * 0.25f)
-                    cubicTo(cx + r * 0.95f, cy - r * 0.85f, cx + r * 1.15f, cy + r * 0.15f, cx, cy + r * 0.85f)
+            PhasePageKind.PCO -> {
+                c.drawLine(cx - r, cy, cx + r, cy, strokePaint(color, sw))
+                c.drawCircle(cx, cy, max(2.5f, r * 0.42f), fillPaint(color))
+            }
+            PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> {
+                val wr = max(2.2f, r * 0.38f)
+                c.drawCircle(cx - r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.95f))
+                c.drawCircle(cx + r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.95f))
+                c.drawLine(cx - r * 0.52f, cy + r * 0.35f, cx, cy - r * 0.35f, strokePaint(color, sw * 0.95f))
+                c.drawLine(cx, cy - r * 0.35f, cx + r * 0.52f, cy + r * 0.35f, strokePaint(color, sw * 0.95f))
+            }
+            PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> {
+                val bolt = Path().apply {
+                    moveTo(cx + r * 0.25f, cy - r)
+                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                    lineTo(cx - r * 0.25f, cy + r)
+                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
                     close()
                 }
-                c.drawPath(heart, fillPaint(color))
-            }
-            BottomStripMetric.SPEED, BottomStripMetric.AVG_SPEED -> {
-                c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 150f, 240f, false, strokePaint(color, sw))
-                c.drawLine(cx, cy, cx + r * 0.55f, cy - r * 0.45f, strokePaint(color, sw))
-            }
-            BottomStripMetric.DISTANCE -> {
-                c.drawLine(cx - r, cy, cx + r, cy, strokePaint(color, sw))
-                c.drawLine(cx - r * 0.45f, cy - r * 0.5f, cx - r, cy, strokePaint(color, sw))
-                c.drawLine(cx - r * 0.45f, cy + r * 0.5f, cx - r, cy, strokePaint(color, sw))
-                c.drawLine(cx + r * 0.45f, cy - r * 0.5f, cx + r, cy, strokePaint(color, sw))
-                c.drawLine(cx + r * 0.45f, cy + r * 0.5f, cx + r, cy, strokePaint(color, sw))
-            }
-            else -> {
-                c.drawCircle(cx, cy, r * 0.55f, strokePaint(color, sw))
+                c.drawPath(bolt, fillPaint(color))
             }
         }
     }
 
-    /** Banda superior fija con tamaño de texto constante y posición estable sin auto-escalado oscilante. */
+    /** Banda superior fija con tamaño de título grande y estable sin fluctuaciones. */
     private fun drawFixedHeaderBanner(
         c: Canvas, left: Float, top: Float, right: Float, heightPx: Float,
         page: PhasePageKind, title: String, accentColor: Int, theme: Theme,
     ) {
         val bannerRect = RectF(left, top, right, top + heightPx)
-        c.drawRoundRect(bannerRect, 6f, 6f, fillPaint(accentColor, alpha = 36))
-        c.drawRoundRect(bannerRect, 6f, 6f, strokePaint(accentColor, 1.3f, alpha = 150))
+        c.drawRoundRect(bannerRect, 7f, 7f, fillPaint(accentColor, alpha = 42))
+        c.drawRoundRect(bannerRect, 7f, 7f, strokePaint(accentColor, 1.5f, alpha = 180))
 
-        val iconSz = 13f
-        val iconCx = left + 14f
+        val iconSz = 18f
+        val iconCx = left + 18f
         val iconCy = top + heightPx * 0.5f
-        val r = iconSz * 0.44f
-        val sw = 1.7f
+        drawPageSymbol(c, page, iconCx, iconCy, iconSz, accentColor)
 
-        when (page) {
-            PhasePageKind.FP, PhasePageKind.PPP -> {
-                c.drawArc(RectF(iconCx - r, iconCy - r, iconCx + r, iconCy + r), -140f, 220f, false, strokePaint(accentColor, sw))
-                c.drawCircle(iconCx, iconCy, max(1.6f, r * 0.25f), fillPaint(accentColor))
-            }
-            PhasePageKind.BALANCE -> {
-                c.drawLine(iconCx, iconCy - r, iconCx, iconCy + r, strokePaint(accentColor, sw))
-                c.drawLine(iconCx - r, iconCy - r * 0.35f, iconCx + r, iconCy - r * 0.35f, strokePaint(accentColor, sw))
-            }
-            PhasePageKind.CADENCE -> {
-                c.drawCircle(iconCx, iconCy, r * 0.72f, strokePaint(accentColor, sw))
-                c.drawLine(iconCx - r * 0.5f, iconCy + r * 0.5f, iconCx + r * 0.6f, iconCy - r * 0.6f, strokePaint(accentColor, sw))
-            }
-            PhasePageKind.PCO -> {
-                c.drawLine(iconCx - r, iconCy, iconCx + r, iconCy, strokePaint(accentColor, sw))
-                c.drawCircle(iconCx, iconCy, max(2f, r * 0.38f), fillPaint(accentColor))
-            }
-            PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> {
-                c.drawCircle(iconCx - r * 0.5f, iconCy + r * 0.35f, max(2f, r * 0.35f), strokePaint(accentColor, sw * 0.9f))
-                c.drawCircle(iconCx + r * 0.5f, iconCy + r * 0.35f, max(2f, r * 0.35f), strokePaint(accentColor, sw * 0.9f))
-                c.drawLine(iconCx - r * 0.5f, iconCy + r * 0.35f, iconCx, iconCy - r * 0.35f, strokePaint(accentColor, sw * 0.9f))
-                c.drawLine(iconCx, iconCy - r * 0.35f, iconCx + r * 0.5f, iconCy + r * 0.35f, strokePaint(accentColor, sw * 0.9f))
-            }
-            PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> {
-                val bolt = Path().apply {
-                    moveTo(iconCx + r * 0.25f, iconCy - r)
-                    lineTo(iconCx - r * 0.55f, iconCy + r * 0.08f)
-                    lineTo(iconCx + r * 0.05f, iconCy + r * 0.08f)
-                    lineTo(iconCx - r * 0.25f, iconCy + r)
-                    lineTo(iconCx + r * 0.55f, iconCy - r * 0.08f)
-                    lineTo(iconCx - r * 0.05f, iconCy - r * 0.08f)
-                    close()
-                }
-                c.drawPath(bolt, fillPaint(accentColor))
-            }
-        }
-
-        val fixedSz = 14.5f
+        val fixedSz = 22f
         val tp = textPaint(theme.text, fixedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
         c.save()
-        c.clipRect(left + 26f, top + 1f, right - 6f, top + heightPx - 1f)
-        c.drawText(title, left + 26f, top + heightPx * 0.5f + fixedSz * 0.35f, tp)
+        c.clipRect(left + 34f, top + 1f, right - 8f, top + heightPx - 1f)
+        c.drawText(title, left + 34f, top + heightPx * 0.5f + fixedSz * 0.35f, tp)
         c.restore()
     }
 
-    /** Indicador gráfico de métrica en el espacio libre inferior de la sección rotatoria. */
+    /** Indicador gráfico con icono en la zona inferior de la tarjeta rotatoria. */
     private fun drawPageGraphicIndicator(
         c: Canvas, left: Float, top: Float, right: Float, bottom: Float,
         page: PhasePageKind, accentColor: Int, theme: Theme,
     ) {
-        if (bottom - top < 8f || right - left < 24f) return
+        if (bottom - top < 10f || right - left < 30f) return
         val midY = (top + bottom) * 0.5f
-        val barLeft = left + 8f
+        val iconSz = 14f
+        drawPageSymbol(c, page, left + 10f, midY, iconSz, accentColor)
+
+        val barLeft = left + 24f
         val barRight = right - 8f
         val barW = max(16f, barRight - barLeft)
+        val h = min(8f, max(5f, bottom - top - 4f))
 
         when (page) {
             PhasePageKind.BALANCE -> {
-                val h = min(8f, max(5f, bottom - top - 3f))
                 val r = RectF(barLeft, midY - h * 0.5f, barRight, midY + h * 0.5f)
                 c.drawRoundRect(r, h * 0.45f, h * 0.45f, fillPaint(theme.surfaceDeep))
-                c.drawRoundRect(RectF(barLeft, midY - h * 0.5f, barLeft + barW * 0.48f, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.phase, alpha = 210))
-                c.drawRoundRect(RectF(barLeft + barW * 0.52f, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.peak, alpha = 210))
+                c.drawRoundRect(RectF(barLeft, midY - h * 0.5f, barLeft + barW * 0.45f, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.phase, alpha = 220))
+                c.drawRoundRect(RectF(barLeft + barW * 0.55f, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.peak, alpha = 220))
                 c.drawLine((barLeft + barRight) * 0.5f, r.top - 1f, (barLeft + barRight) * 0.5f, r.bottom + 1f, strokePaint(theme.text, 1.5f))
             }
             PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> {
-                val h = min(8f, max(5f, bottom - top - 3f))
                 val r = RectF(barLeft, midY - h * 0.5f, barRight, midY + h * 0.5f)
-                c.drawRoundRect(r, h * 0.45f, h * 0.45f, fillPaint(theme.seated, alpha = 200))
-                c.drawRoundRect(RectF(barRight - barW * 0.25f, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.standing, alpha = 230))
+                c.drawRoundRect(r, h * 0.45f, h * 0.45f, fillPaint(theme.seated, alpha = 210))
+                c.drawRoundRect(RectF(barRight - barW * 0.25f, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(theme.standing, alpha = 235))
             }
             PhasePageKind.CADENCE -> {
-                val h = min(6f, max(4f, bottom - top - 4f))
                 val r = RectF(barLeft, midY - h * 0.5f, barRight, midY + h * 0.5f)
                 c.drawRoundRect(r, h * 0.45f, h * 0.45f, fillPaint(theme.surfaceDeep))
-                c.drawRoundRect(RectF(barLeft + barW * 0.25f, midY - h * 0.5f, barLeft + barW * 0.78f, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(accentColor, alpha = 210))
+                c.drawRoundRect(RectF(barLeft + barW * 0.25f, midY - h * 0.5f, barLeft + barW * 0.78f, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(accentColor, alpha = 220))
             }
             else -> {
-                val h = min(5f, max(3f, bottom - top - 5f))
-                c.drawRoundRect(RectF(barLeft, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(accentColor, alpha = 120))
+                c.drawRoundRect(RectF(barLeft, midY - h * 0.5f, barRight, midY + h * 0.5f), h * 0.45f, h * 0.45f, fillPaint(accentColor, alpha = 150))
             }
         }
     }
@@ -513,13 +485,13 @@ object DynamicsPainter {
         )
 
         val radialOffset = if (isOuterArc) {
-            arcRadius + fontSize * 0.74f + 4f
+            arcRadius + fontSize * 0.72f + 4f
         } else {
-            max(15f, arcRadius - fontSize * 0.68f - 3f)
+            max(15f, arcRadius - fontSize * 0.66f - 3f)
         }
 
         val tangentSign = if (isStartTip) -1f else 1f
-        val tangentShift = fontSize * 0.22f * tangentSign
+        val tangentShift = fontSize * 0.20f * tangentSign
         val tx = -sinA * tangentShift
         val ty = cosA * tangentShift
 
@@ -592,7 +564,7 @@ object DynamicsPainter {
             c.drawArc(ppRect, startDeg, sweepDeg, false, strokePaint(ppColor, outerRingW, alpha = 255))
 
             if (showAngles) {
-                val degSz = max(19f, min(25f, safeR * 0.295f))
+                val degSz = max(19f, min(25f, safeR * 0.29f))
                 drawArcTipLabel(c, cx, cy, outerTrackR, pp.start, "${pp.start.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = true)
                 drawArcTipLabel(c, cx, cy, outerTrackR, pp.end, "${pp.end.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = false)
             }
@@ -621,7 +593,7 @@ object DynamicsPainter {
             c.drawArc(pppRect, startDeg, sweepDeg, false, strokePaint(pppColor, innerRingW, alpha = 255))
 
             if (showAngles) {
-                val pppDegSz = max(17f, min(22.5f, safeR * 0.255f))
+                val pppDegSz = max(17f, min(22.5f, safeR * 0.25f))
                 drawArcTipLabel(c, cx, cy, innerRingR, ppp.start, "${ppp.start.roundToInt()}°", pppColor, pppDegSz, isOuterArc = false, isStartTip = true)
                 drawArcTipLabel(c, cx, cy, innerRingR, ppp.end, "${ppp.end.roundToInt()}°", pppColor, pppDegSz, isOuterArc = false, isStartTip = false)
             }
@@ -641,7 +613,7 @@ object DynamicsPainter {
         }
     }
 
-    /** Fila inferior de 3 campos nativos grandes con cabecera (campo + unidad + icono) arriba y valor abajo. */
+    /** Tres campos nativos inferiores sin icono previo y con etiquetas y valores grandes. */
     private fun drawMetricCardsRow(
         c: Canvas,
         rect: RectF,
@@ -657,10 +629,10 @@ object DynamicsPainter {
         val h = rect.height()
         val radius = min(11f, h * 0.20f)
 
-        val headerSz = 16.5f
-        val valSz = min(38f, max(27f, h * 0.56f))
-        val headerY = rect.top + headerSz * 0.95f + 3f
-        val valY = rect.bottom - max(3f, h * 0.08f)
+        val headerSz = 19.5f
+        val valSz = min(40f, max(28f, h * 0.58f))
+        val headerY = rect.top + headerSz * 0.94f + 2f
+        val valY = rect.bottom - max(3f, h * 0.07f)
 
         metrics.forEachIndexed { idx, m ->
             val cardLeft = rect.left + idx * (cardW + gap)
@@ -684,7 +656,7 @@ object DynamicsPainter {
             )
 
             c.save()
-            c.clipRect(cardLeft + 3f, rect.top + 1f, cardRight - 3f, rect.bottom - 1f)
+            c.clipRect(cardLeft + 2f, rect.top + 1f, cardRight - 2f, rect.bottom - 1f)
 
             val rawVal = formatMetricValue(m, state)
             val headerTitle = metricHeaderLabel(m)
@@ -695,15 +667,9 @@ object DynamicsPainter {
             }
             val valColor = if (outOfRange) theme.warning else theme.text
 
-            val iconSz = 13f
-            val iconGap = 4f
-            val innerMaxW = max(14f, cardW - 10f)
-            val hp = textPaint(tagColor, headerSz, bold = true, condensed = true, align = Paint.Align.LEFT)
-            val hTextW = min(innerMaxW - iconSz - iconGap, hp.measureText(headerTitle))
-            val hGroupW = iconSz + iconGap + hTextW
-            val hStartX = cardCx - hGroupW * 0.5f
-            drawVectorMetricIcon(c, m, hStartX + iconSz * 0.5f, headerY - headerSz * 0.34f, iconSz, tagColor)
-            c.drawText(headerTitle, hStartX + iconSz + iconGap, headerY, hp)
+            val innerMaxW = max(14f, cardW - 6f)
+            val fittedHeaderSz = fitTextSize(headerSz, 14f, headerTitle, innerMaxW, bold = true, condensed = true)
+            c.drawText(headerTitle, cardCx, headerY, textPaint(tagColor, fittedHeaderSz, bold = true, condensed = true))
 
             val fittedValSz = fitTextSize(valSz, 20f, rawVal, innerMaxW, bold = true, condensed = true)
             c.drawText(rawVal, cardCx, valY, textPaint(valColor, fittedValSz, bold = true, condensed = true))
@@ -735,7 +701,7 @@ object DynamicsPainter {
         val padX = max(4f, totalW * 0.012f)
         val botStripMetrics = listOf(BottomStripMetric.SPEED, BottomStripMetric.AVG_SPEED, BottomStripMetric.DISTANCE)
 
-        val botRowH = max(54f, min(64f, totalH * 0.175f))
+        val botRowH = max(56f, min(66f, totalH * 0.18f))
         val botRowBottom = area.bottom - 2f
         val botRowTop = botRowBottom - botRowH
 
@@ -745,12 +711,13 @@ object DynamicsPainter {
 
         val halfW = totalW * 0.5f
         val cy = dialsTop + dialsH * 0.5f
-        val r = max(32f, min(halfW * 0.44f, dialsH * 0.43f))
-        val separationShift = min(r * 0.10f, halfW * 0.045f)
+        val maxSideR = halfW * 0.45f
+        val r = max(34f, min(maxSideR, dialsH * 0.45f))
+        val inwardShift = min(max(4f, halfW * 0.5f - r - 8f), halfW * 0.09f)
 
         drawSingleCrankSlot(
             c = c, slotLeft = area.left, slotTop = dialsTop, slotW = halfW, slotH = dialsH,
-            cx = area.left + halfW * 0.5f - separationShift, cy = cy, r = r,
+            cx = area.left + halfW * 0.5f + inwardShift, cy = cy, r = r,
             pp = nowSnap.ppLeft, ppp = nowSnap.pppLeft, label = "I",
             theme = theme, textPx = textPx, showAngles = true,
             ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
@@ -762,7 +729,7 @@ object DynamicsPainter {
 
         drawSingleCrankSlot(
             c = c, slotLeft = area.left + halfW, slotTop = dialsTop, slotW = halfW, slotH = dialsH,
-            cx = area.left + halfW * 1.5f + separationShift, cy = cy, r = r,
+            cx = area.left + halfW * 1.5f - inwardShift, cy = cy, r = r,
             pp = nowSnap.ppRight, ppp = nowSnap.pppRight, label = "D",
             theme = theme, textPx = textPx, showAngles = true,
             ppWarning = ppRightWarn, pppWarning = pppRightWarn,
@@ -829,9 +796,9 @@ object DynamicsPainter {
         theme: Theme,
     ) {
         val barW = max(36f, boxRect.width() * 0.86f)
-        val barH = max(9f, min(12f, boxRect.height() * 0.16f))
+        val barH = max(8f, min(11f, boxRect.height() * 0.16f))
         val barCx = boxRect.centerX()
-        val barCy = boxRect.top + barH * 0.5f + 4f
+        val barCy = boxRect.top + barH * 0.5f + 3f
         val barRect = RectF(barCx - barW * 0.5f, barCy - barH * 0.5f, barCx + barW * 0.5f, barCy + barH * 0.5f)
         val r = barH * 0.45f
 
@@ -857,9 +824,9 @@ object DynamicsPainter {
             }
 
             val dotX = barCx + offsetPx
-            val dotR = max(4.5f, barH * 0.48f)
+            val dotR = max(4.2f, barH * 0.46f)
             c.drawCircle(dotX, barCy, dotR, fillPaint(activeColor))
-            c.drawCircle(dotX, barCy, dotR, strokePaint(Color.WHITE, 1.5f))
+            c.drawCircle(dotX, barCy, dotR, strokePaint(Color.WHITE, 1.4f))
         }
     }
 
@@ -920,19 +887,19 @@ object DynamicsPainter {
         val leftCx = (leftCardLeft + leftCardRight) * 0.5f
         val rightCx = (rightCardLeft + rightCardRight) * 0.5f
 
-        val bannerH = 22f
-        val bannerTop = top + 4f
-        val footerH = 15f
+        val bannerH = 28f
+        val bannerTop = top + 3f
+        val footerH = 14f
         val footerBottom = bottom - 2f
         val footerTop = footerBottom - footerH
 
-        val graphicH = 12f
-        val graphicBottom = footerTop - 3f
+        val graphicH = 13f
+        val graphicBottom = footerTop - 2f
         val graphicTop = graphicBottom - graphicH
 
-        val availBoxH = max(30f, graphicTop - (bannerTop + bannerH + 5f))
-        val compactBoxH = min(availBoxH, max(36f, availBoxH * 0.82f))
-        val cardsTop = bannerTop + bannerH + 4f + max(0f, (availBoxH - compactBoxH) * 0.45f)
+        val availBoxH = max(24f, graphicTop - (bannerTop + bannerH + 4f))
+        val compactBoxH = min(availBoxH, max(30f, availBoxH * 0.64f))
+        val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.40f)
         val cardsBottom = cardsTop + compactBoxH
 
         val headerTitle = when (page) {
@@ -975,6 +942,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     lMain, rMain, lSub, rSub,
                     ppLeftWarn, ppRightWarn, theme.avgPhase, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -989,6 +957,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     lMain, rMain, lSub, rSub,
                     pppLeftWarn, pppRightWarn, theme.avgPeak, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -1006,6 +975,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     cadNow, cadTarget, cadAvg, cadStatus,
                     cadWarn, false, theme.phase, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -1022,7 +992,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     lMain, rMain, lSub, rSub,
                     pcoLeftWarn, pcoRightWarn, theme.quiet, theme,
-                    topReservePx = 14f,
+                    topReservePx = 12f, page = page, accentColor = accent,
                 )
                 drawPcoOffsetBar(c, RectF(leftCardLeft, cardsTop, leftCardRight, cardsBottom), lMm, isLeft = true, warn = pcoLeftWarn, theme = theme)
                 drawPcoOffsetBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), rMm, isLeft = false, warn = pcoRightWarn, theme = theme)
@@ -1041,6 +1011,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     lMain, rMain, lSub, rSub,
                     balWarn, balWarn, theme.quiet, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -1058,6 +1029,7 @@ object DynamicsPainter {
                     if (totS > 0) "$standPct %" else "—",
                     "SENTADO", "DE PIE",
                     false, false, theme.quiet, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -1072,14 +1044,15 @@ object DynamicsPainter {
                     standingS?.let { duration(it) } ?: "—",
                     "SENTADO", "DE PIE",
                     false, false, theme.quiet, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
             PhasePageKind.POWER_INSTANT -> {
                 val fullLeft = left + sideInset
                 val fullRight = right - sideInset
-                val availH = max(24f, cardsBottom - cardsTop)
-                val cardR = min(10f, max(6f, availH * 0.12f))
+                val availH = max(22f, cardsBottom - cardsTop)
+                val cardR = min(9f, max(5f, availH * 0.12f))
 
                 drawCardSurface(
                     c = c,
@@ -1097,8 +1070,8 @@ object DynamicsPainter {
 
                 val pwText = nowSnap.powerW?.let { "$it W" } ?: "— W"
                 val subText = if (config.powerAlertEnabled) "UMBRAL: ${config.powerMaxWatts} W" else "POTENCIA ACTIVA"
-                val mainSz = fitTextSize(min(availH * 0.50f, 42f), 25f, pwText, (fullRight - fullLeft) * 0.88f, bold = true, condensed = true)
-                val subSz = fitTextSize(min(availH * 0.24f, 18f), 14.5f, subText, (fullRight - fullLeft) * 0.88f, bold = true, condensed = true)
+                val mainSz = fitTextSize(min(availH * 0.54f, 40f), 24f, pwText, (fullRight - fullLeft) * 0.84f, bold = true, condensed = true)
+                val subSz = fitTextSize(min(availH * 0.28f, 18f), 14f, subText, (fullRight - fullLeft) * 0.84f, bold = true, condensed = true)
 
                 val pairGap = max(2f, availH * 0.04f)
                 val totalTextH = mainSz + pairGap + subSz
@@ -1107,6 +1080,7 @@ object DynamicsPainter {
                 val subBaseline = mainBaseline + pairGap + subSz * 0.86f
                 val centerX = (fullLeft + fullRight) * 0.5f
 
+                drawPageSymbol(c, page, fullLeft + 14f, (cardsTop + cardsBottom) * 0.5f, 14f, if (powerInstWarn) theme.warning else accent)
                 c.drawText(pwText, centerX, mainBaseline, textPaint(if (powerInstWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
                 c.drawText(subText, centerX, subBaseline, textPaint(if (powerInstWarn) theme.warning else theme.quiet, subSz, bold = true, condensed = true))
             }
@@ -1120,6 +1094,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     instStr, avgStr, "INSTANTÁNEA", "MEDIA",
                     powerInstWarn, powerAvgWarn, theme.quiet, theme,
+                    page = page, accentColor = accent,
                 )
             }
 
@@ -1132,6 +1107,7 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     instStr, normStr, "INSTANTÁNEA", "NORMALIZADA",
                     powerInstWarn, powerNormWarn, theme.quiet, theme,
+                    page = page, accentColor = accent,
                 )
             }
         }
@@ -1174,11 +1150,13 @@ object DynamicsPainter {
         subColor: Int,
         theme: Theme,
         topReservePx: Float = 0f,
+        page: PhasePageKind = PhasePageKind.FP,
+        accentColor: Int = theme.phase,
     ) {
-        val availH = max(24f, bottomY - topY)
-        val maxW = max(24f, colW * 0.92f)
+        val availH = max(22f, bottomY - topY)
+        val maxW = max(24f, colW * 0.90f)
         val hasSub = leftSub.isNotEmpty() || rightSub.isNotEmpty()
-        val cardR = min(10f, max(6f, availH * 0.12f))
+        val cardR = min(9f, max(5f, availH * 0.12f))
 
         drawCardSurface(
             c = c,
@@ -1210,12 +1188,16 @@ object DynamicsPainter {
 
         val innerTop = topY + 2f + topReservePx
         val innerBot = bottomY - 2f
-        val innerH = max(18f, innerBot - innerTop)
+        val innerH = max(16f, innerBot - innerTop)
 
-        val subSz = if (hasSub) fitTextSize(min(innerH * 0.30f, 19.5f), 14.5f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
+        val iconSz = min(12f, max(9f, innerH * 0.24f))
+        drawPageSymbol(c, page, leftCardLeft + 9f, innerTop + iconSz * 0.65f, iconSz, if (leftWarn) theme.warning else accentColor)
+        drawPageSymbol(c, page, rightCardLeft + 9f, innerTop + iconSz * 0.65f, iconSz, if (rightWarn) theme.warning else accentColor)
+
+        val subSz = if (hasSub) fitTextSize(min(innerH * 0.32f, 19.5f), 14.5f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
         val mainSz = fitTextSize(
-            desiredPx = if (hasSub) min(innerH * 0.52f, 44f) else min(innerH * 0.58f, 50f),
-            minPx = 22f, text = maxOf(leftMain, rightMain), maxWidth = maxW, bold = true, condensed = true,
+            desiredPx = if (hasSub) min(innerH * 0.54f, 42f) else min(innerH * 0.60f, 48f),
+            minPx = 21f, text = maxOf(leftMain, rightMain), maxWidth = maxW, bold = true, condensed = true,
         )
 
         val pairGap = if (hasSub) max(2f, innerH * 0.04f) else 0f
