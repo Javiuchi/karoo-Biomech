@@ -1,28 +1,20 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
-import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.BottomStripMetric
 import es.dinamicas.karoo.data.DynamicCycleStyle
-import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
-import kotlin.math.min
 
 private enum class PhaseSection {
-    PREVIEW,
     CYCLE_STYLE,
     TOP_STRIP_METRICS,
     BOTTOM_STRIP_METRICS,
@@ -80,6 +72,22 @@ class PhaseFieldsActivity : Activity() {
         else -> "Derecha"
     }
 
+    private fun hasAnyActivePage(): Boolean =
+        prefs.showNowPpRange ||
+            prefs.showAvgPp ||
+            prefs.showNowPppRange ||
+            prefs.showAvgPpp ||
+            prefs.showPowerInstantPage ||
+            prefs.showPowerAvgPage ||
+            prefs.showPowerNormPage ||
+            prefs.showBalanceCadencePage ||
+            prefs.showPcoPage ||
+            prefs.showPositionPage ||
+            prefs.showPositionTimePage
+
+    private fun hasAnyActiveRotation(): Boolean =
+        (prefs.pageTapRotation && !prefs.pageAutoLoop) || prefs.pageAutoLoop
+
     private fun rebuildUi(savedScrollY: Int) {
         val root = vertical()
         val labelColor = uiTheme().text
@@ -119,7 +127,7 @@ class PhaseFieldsActivity : Activity() {
                 title = "Páginas dinámicas",
                 summary = pagesSummary(),
                 accent = cyan,
-                hasActiveOption = true,
+                checked = hasAnyActivePage(),
             ) { box ->
                 box.addFull(subSectionText("Fase de potencia (FP)", labelColor))
                 box.addFull(optionBlock("Rango angular FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
@@ -147,7 +155,7 @@ class PhaseFieldsActivity : Activity() {
                 title = "Avance de páginas",
                 summary = if (prefs.pageAutoLoop) "Auto-loop ${prefs.autoLoopSeconds}s" else "Toque",
                 accent = green,
-                hasActiveOption = true,
+                checked = hasAnyActiveRotation(),
             ) { box ->
                 box.addFull(
                     optionBlock(
@@ -193,7 +201,7 @@ class PhaseFieldsActivity : Activity() {
                 title = "Gráficos circulares (I / D)",
                 summary = cfg.dynamicCycleStyle.title,
                 accent = cyan,
-                hasActiveOption = true,
+                checked = true,
             ) { box ->
                 box.addFull(
                     bodyText(
@@ -204,19 +212,16 @@ class PhaseFieldsActivity : Activity() {
                 DynamicCycleStyle.entries.forEach { styleOption ->
                     val isSelected = prefs.dynamicCycleStyle == styleOption
                     box.addFull(
-                        modernButton(
+                        selectableStyleRow(
                             text = "${styleOption.title} — ${styleOption.subtitle}",
                             selected = isSelected,
                             accent = cyan,
+                            textColor = labelColor,
                             onClick = {
                                 prefs.dynamicCycleStyle = styleOption
                                 refreshKeepingScroll()
                             },
-                        ).apply {
-                            minHeight = dpi(44)
-                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                            setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
-                        },
+                        ),
                     )
                 }
             }
@@ -227,7 +232,7 @@ class PhaseFieldsActivity : Activity() {
                 title = "Fila superior (Izq · Centro · Der)",
                 summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
                 accent = cyan,
-                hasActiveOption = true,
+                checked = cfg.topStripMetrics.isNotEmpty(),
             ) { box ->
                 val topList = cfg.topStripMetrics
                 val bottomList = cfg.bottomStripMetrics
@@ -283,7 +288,7 @@ class PhaseFieldsActivity : Activity() {
                 title = "Fila inferior (Izq · Centro · Der)",
                 summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
                 accent = amber,
-                hasActiveOption = true,
+                checked = cfg.bottomStripMetrics.isNotEmpty(),
             ) { box ->
                 val topList = cfg.topStripMetrics
                 val bottomList = cfg.bottomStripMetrics
@@ -332,20 +337,6 @@ class PhaseFieldsActivity : Activity() {
                     )
                 }
             }
-
-            addSectionBlock(
-                root = root,
-                section = PhaseSection.PREVIEW,
-                title = "Vista previa de Ciclo Dinámico",
-                summary = "Sup: ${cfg.topStripMetrics.joinToString(" · ") { it.tag }} · Inf: ${cfg.bottomStripMetrics.joinToString(" · ") { it.tag }}",
-                accent = cyan,
-                hasActiveOption = false,
-            ) { box ->
-                box.addFull(
-                    CyclePreviewView(this, cfg),
-                    heightPx = dpi(200),
-                )
-            }
         }
 
         scrollView.removeAllViews()
@@ -353,6 +344,57 @@ class PhaseFieldsActivity : Activity() {
         scrollView.addView(root)
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+    }
+
+    private fun selectableStyleRow(
+        text: String,
+        selected: Boolean,
+        accent: Int,
+        textColor: Int,
+        onClick: () -> Unit,
+    ): LinearLayout {
+        val night = isNight()
+        val rowBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8f)
+            setColor(
+                when {
+                    selected && night -> Color.rgb(16, 48, 68)
+                    selected -> Color.rgb(218, 245, 255)
+                    night -> Color.rgb(15, 21, 31)
+                    else -> Color.rgb(232, 238, 245)
+                },
+            )
+            setStroke(
+                max(1, dpi(if (selected) 2 else 1)),
+                if (selected) accent else if (night) Color.rgb(42, 58, 82) else Color.rgb(182, 194, 210),
+            )
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rowBg
+            setPadding(dpi(8), dpi(6), dpi(10), dpi(6))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dpi(3)
+                bottomMargin = dpi(3)
+            }
+            layoutParams = lp
+            val cb = styledCheckBox(
+                label = text,
+                initial = selected,
+                textColor = if (selected) Color.rgb(0, 230, 118) else textColor,
+                onChanged = { onClick() },
+            ).apply {
+                maxLines = 3
+                ellipsize = null
+            }
+            addView(cb, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            setOnClickListener { onClick() }
         }
     }
 
@@ -375,18 +417,20 @@ class PhaseFieldsActivity : Activity() {
 
         for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
             val tag = slotMetrics.getOrNull(i)?.tag ?: "—"
+            val prefix = if (selectedSlot == i) "✓ " else ""
             val btn = modernButton(
-                text = "${slotName(i).take(3).uppercase()}\n$tag",
+                text = "$prefix${slotName(i).take(3).uppercase()}\n$tag",
                 selected = selectedSlot == i,
                 accent = accent,
                 onClick = { onSelectSlot(i) },
             ).apply {
                 textSize = 12.5f
                 maxLines = 2
+                ellipsize = null
                 minWidth = 0
                 minimumWidth = 0
             }
-            val itemLp = LinearLayout.LayoutParams(0, dpi(46), 1f).apply {
+            val itemLp = LinearLayout.LayoutParams(0, dpi(48), 1f).apply {
                 if (i > 0) leftMargin = dpi(4)
                 if (i < BottomStripMetric.MAX_STRIP_METRICS - 1) rightMargin = dpi(4)
             }
@@ -418,6 +462,8 @@ class PhaseFieldsActivity : Activity() {
         ).apply {
             isEnabled = enabled
             alpha = if (enabled) 1f else 0.48f
+            maxLines = 3
+            ellipsize = null
         }
         addView(cb)
     }
@@ -452,10 +498,10 @@ class PhaseFieldsActivity : Activity() {
 
     private fun addSectionBlock(
         root: LinearLayout, section: PhaseSection, title: String, summary: String,
-        accent: Int, hasActiveOption: Boolean, buildContent: (LinearLayout) -> Unit,
+        accent: Int, checked: Boolean, buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedSection == section
-        val secCard = cardContainer(accentBorder = isOpen).apply {
+        val secCard = cardContainer(accentBorder = isOpen || checked).apply {
             if (isOpen) {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -466,21 +512,42 @@ class PhaseFieldsActivity : Activity() {
             }
         }
 
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpi(4), dpi(2), dpi(4), dpi(2))
+        }
+        val sectionCheck = styledCheckBox(
+            label = "",
+            initial = checked,
+            textColor = if (checked) Color.rgb(0, 230, 118) else uiTheme().text,
+            onChanged = {
+                expandedSection = if (expandedSection == section) null else section
+                refreshKeepingScroll()
+            },
+        ).apply {
+            minWidth = 0
+            minimumWidth = 0
+        }
+        headerRow.addView(sectionCheck, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
         val headerBtn = modernButton(
             text = "$title\n$summary",
-            selected = isOpen || hasActiveOption,
-            accent = if (hasActiveOption && !isOpen) Color.rgb(0, 230, 118) else accent,
+            selected = isOpen || checked,
+            accent = if (checked && !isOpen) Color.rgb(0, 230, 118) else accent,
         ) {
             expandedSection = if (expandedSection == section) null else section
             refreshKeepingScroll()
         }.apply {
             textSize = 14f
-            maxLines = 2
+            maxLines = 3
+            ellipsize = null
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = dpi(54)
+            minHeight = dpi(58)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
         }
-        secCard.addFull(headerBtn)
+        headerRow.addView(headerBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        secCard.addFull(headerRow)
 
         if (isOpen) {
             val content = LinearLayout(this).apply {
@@ -560,7 +627,10 @@ class PhaseFieldsActivity : Activity() {
             initial = initial,
             textColor = if (initial) Color.rgb(0, 230, 118) else textColor,
             onChanged = onChanged,
-        )
+        ).apply {
+            maxLines = 3
+            ellipsize = null
+        }
         addView(cb)
         if (!help.isNullOrBlank()) {
             addView(
@@ -569,74 +639,6 @@ class PhaseFieldsActivity : Activity() {
                     setPadding(dpi(30), dpi(1), 0, dpi(2))
                 },
             )
-        }
-    }
-
-    private inner class CyclePreviewView(
-        context: Context, private val config: PhaseDisplayConfig,
-    ) : View(context) {
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rect = RectF()
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val w = width.toFloat()
-            val h = height.toFloat()
-            if (w <= 12f || h <= 12f) return
-            val t = uiTheme()
-
-            rect.set(0f, 0f, w, h)
-            fill.color = t.background
-            canvas.drawRoundRect(rect, dp(8f), dp(8f), fill)
-
-            val headerH = dp(20f)
-            text.typeface = Typeface.DEFAULT_BOLD
-            text.textSize = dp(11.5f)
-            text.color = t.text
-            text.textAlign = Paint.Align.LEFT
-            canvas.drawText("CICLO DINÁMICO · ${config.dynamicCycleStyle.title.uppercase()}", dp(8f), dp(14f), text)
-
-            text.textAlign = Paint.Align.CENTER
-            text.textSize = dp(10.5f)
-            text.color = t.quiet
-            canvas.drawText(config.topStripMetrics.joinToString(" · ") { it.tag }, w * 0.5f, headerH + dp(8f), text)
-
-            val contentTop = headerH + dp(14f)
-            val contentBot = h - dp(16f)
-            val r = min(w * 0.20f, (contentBot - contentTop) * 0.34f)
-            val cy = (contentTop + contentBot) * 0.5f
-            val cxL = w * 0.29f
-            val cxR = w * 0.71f
-
-            if (config.dynamicCycleStyle == DynamicCycleStyle.CONCENTRIC_HALO) {
-                stroke.strokeWidth = dp(1.8f)
-                stroke.color = t.phase
-                canvas.drawCircle(cxL, cy, r * 0.52f, stroke)
-                canvas.drawCircle(cxR, cy, r * 0.52f, stroke)
-            }
-
-            stroke.strokeWidth = dp(3.5f)
-            stroke.color = t.phase
-            canvas.drawCircle(cxL, cy, r, stroke)
-            canvas.drawCircle(cxR, cy, r, stroke)
-
-            stroke.strokeWidth = dp(2.5f)
-            stroke.color = t.peak
-            rect.set(cxL - r * 0.74f, cy - r * 0.74f, cxL + r * 0.74f, cy + r * 0.74f)
-            canvas.drawArc(rect, -90f, 110f, false, stroke)
-            rect.set(cxR - r * 0.74f, cy - r * 0.74f, cxR + r * 0.74f, cy + r * 0.74f)
-            canvas.drawArc(rect, -90f, 110f, false, stroke)
-
-            text.color = t.text
-            text.textSize = max(dp(11f), r * 0.55f)
-            canvas.drawText("I", cxL, cy + text.textSize * 0.35f, text)
-            canvas.drawText("D", cxR, cy + text.textSize * 0.35f, text)
-
-            text.textSize = dp(10.5f)
-            text.color = t.quiet
-            canvas.drawText(config.bottomStripMetrics.joinToString(" · ") { it.tag }, w * 0.5f, h - dp(4f), text)
         }
     }
 

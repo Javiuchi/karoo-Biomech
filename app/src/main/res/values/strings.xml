@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">KAROO BIOMECH</string>
-    <string name="app_name_v2">KAROO BIOMECH</string>
+    <string name="app_name">Karoo Biomech</string>
+    <string name="app_name_v2">Karoo Biomech</string>
     <string name="extension_name">KAROO BIOMECH</string>
 
     <string name="dt_ciclo">Ciclo dinámico</string>

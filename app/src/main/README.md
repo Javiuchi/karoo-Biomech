@@ -1,23 +1,18 @@
-# K-Dynamics para Hammerhead Karoo (v1.0 — Primera versión de prueba)
+# Karoo Biomech
 
-**K-Dynamics** es una extensión para **Hammerhead Karoo** enfocada en **dinámicas de ciclismo** mediante lectura **ANT+**: **Fase de Potencia (Power Phase — FP)**, **Fase de Potencia Pico (P)**, **PCO (Platform Center Offset)** y **posición (Sentado / De pie)**, con registro de actividades y escritura en campos FIT.
+Extensión para dispositivos **Hammerhead Karoo** enfocada en la visualización en tiempo real y el análisis de dinámicas de pedaleo y métricas de salida de forma clara, estable y configurable.
 
-> **Estado:** Primera versión (`v1.0`) orientada a pruebas en condiciones reales. Si detectas cualquier comportamiento extraño o mejora, ¡bienvenido cualquier reporte!
+## Características principales
 
----
+* **Ciclo Dinámico (`I` / `D`):** visualización circular para pierna izquierda (`I`) y derecha (`D`) con arcos de fase de potencia (FP) y pico de potencia (PPP), estilos configurables (`Arco Puro`, `Sector Relleno`, `Halo Concéntrico`) y **dos filas de 3 campos nativos** (superior e inferior) configurables por hueco (**Izquierda**, **Centro**, **Derecha**) con exclusión mutua para no repetir métricas entre filas.
+* **Campo Dinámico / Bloque Rotatorio:** páginas dinámicas configurables (FP, Pico de potencia PPP, Balance IZQ/DER, Cadencia, PCO, Posición sentado/de pie, Tiempo sentado/de pie y Potencia instantánea / media / normalizada), con avance por toque o rotación automática (`Auto-loop`).
+* **PCO (Platform Centre Offset):** lectura direccional (`EXT (+)` / `INT (−)`), valores medios y barra gráfica inferior para apreciar la desviación lateral del apoyo.
+* **Posición sobre la bicicleta:** seguimiento de tiempo y porcentaje sentado / de pie y número de cambios de postura.
+* **Alertas visuales y sonoras:** umbrales configurables y vista previa del tono al seleccionarlo para PCO, arcos de FP/PPP, balance, cadencia, potencia y frecuencia cardíaca.
+* **Análisis de actividades:** consulta modular por botones de *Fase de potencia*, *PCO*, *Sentado / pie* y evoluciones (*Amplitud FP*, *Amplitud pico* y *PCO*).
+* **Estabilidad de renderizado:** dibujado serializado por vista y tamaños estables para evitar saltos o marcos parásitos en marcha.
 
-## Hardware de pruebas y compatibilidad
+## Créditos y agradecimientos
 
-* **Hardware utilizado en el desarrollo y pruebas:** Pedales **Favero Assioma PRO RS-2 (duales)**.
-* **Compatibilidad con otros potenciómetros:** Ciertos campos y métricas avanzadas funcionarán previsiblemente solo en aquellos medidores de potencia duales que emitan por **ANT+** las páginas y frecuencias estándar de dinámicas de ciclismo (Fase de Potencia, PCO y posición).
-
----
-
-## Cómo funciona (esquema de conexión)
-
-```mermaid
-flowchart LR
-    P["Pedales / Medidor de potencia"] -->|Bluetooth BLE| K["Hammerhead Karoo<br/>(Potencia, cadencia, balance)"]
-    P -->|ANT+ Dinámicas| E["K-Dynamics<br/>(FP, Pico P, PCO, Posición)"]
-    E --> UI["Campos en pantalla +<br/>Avisos fuera de rango"]
-    E --> FIT["Registro de actividad +<br/>Campos FIT"]
+* **Referencia inicial en GitHub:** tomada inicialmente como referencia de ecosistema de **KPower / Karoo Power Extension** (`lockevod` en GitHub), así como de los recursos y ejemplos de la comunidad de extensiones de Hammerhead Karoo (`timklge` y `karoo-ext`).
+* **Diseño y desarrollo asistido:** desarrollada con apoyo iterativo de **Gemini**, tras una fase inicial con **Claude**.

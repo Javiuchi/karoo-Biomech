@@ -129,7 +129,7 @@ class WarningsActivity : Activity() {
         val labelColor = uiTheme().text
 
         val headerCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("ALERTAS VISUALES Y SONORAS"))
+            addFull(titleText("ALERTAS"))
         }
         root.addCard(headerCard)
 

@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row2.addView(
-            equalMenuButton("Alertas visuales y sonoras", accent = Color.rgb(255, 145, 0)) {
+            equalMenuButton("Alertas", accent = Color.rgb(255, 145, 0)) {
                 startActivity(Intent(this, WarningsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },

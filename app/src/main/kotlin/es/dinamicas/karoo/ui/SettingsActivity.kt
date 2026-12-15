@@ -305,7 +305,7 @@ class SettingsActivity : Activity() {
             )
         }
 
-        val testSummary = if (scanActive) "Prueba activa" else "Prueba y diagnóstico en vivo"
+        val testSummary = if (scanActive) "Prueba activa" else "En espera"
 
         addSectionBlock(
             root = root,
