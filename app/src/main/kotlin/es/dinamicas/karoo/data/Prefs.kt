@@ -39,27 +39,21 @@ enum class BottomStripMetric(
     SPEED("Velocidad instantánea", "VEL", "km/h"),
     AVG_SPEED("Velocidad media", "MED", "km/h"),
     DISTANCE("Distancia recorrida", "DIST", "km"),
-    ELEVATION("Desnivel acumulado", "ALT", "m"),
+    GRADE("Pendiente actual", "PEND", "%"),
+    ELEVATION("Ascenso acumulado", "ALT", "m"),
     TEMPERATURE("Temperatura", "TEMP", "°C"),
     HEART_RATE("Frecuencia cardíaca", "FC", "ppm"),
-    GRADE("Pendiente / desnivel", "PEND", "%"),
     CADENCE("Cadencia", "CAD", "rpm"),
     POWER("Potencia", "POT", "W"),
     TIME("Tiempo actividad", "TIEMPO", "");
 
     companion object {
-        val DEFAULT_TOP_STRIP: List<BottomStripMetric> = listOf(
+        val DEFAULT_STRIP: List<BottomStripMetric> = listOf(
             SPEED,
             AVG_SPEED,
             DISTANCE,
         )
-        val DEFAULT_BOTTOM_STRIP: List<BottomStripMetric> = listOf(
-            ELEVATION,
-            TEMPERATURE,
-            HEART_RATE,
-        )
-        val DEFAULT_STRIP: List<BottomStripMetric> = DEFAULT_TOP_STRIP + DEFAULT_BOTTOM_STRIP
-        const val MAX_STRIP_METRICS = 6
+        const val MAX_STRIP_METRICS = 3
     }
 }
 

@@ -31,7 +31,7 @@ private enum class PhaseSection {
     PAGES,
 }
 
-/** Configuración de Ciclo Dinámico y bloque rotatorio de Datos Dinámicos. */
+/** Configuración de Ciclo Dinámico y bloque rotatorio de Campo Dinámico. */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -40,6 +40,10 @@ class PhaseFieldsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        when (intent?.getStringExtra(EXTRA_FOCUS_SECTION)) {
+            SECTION_DYNAMIC_CYCLE -> expandedSection = PhaseSection.CYCLE_STYLE
+            SECTION_DYNAMIC_FIELD -> expandedSection = PhaseSection.PAGES
+        }
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
@@ -76,10 +80,10 @@ class PhaseFieldsActivity : Activity() {
         val cfg = prefs.phaseDisplayConfig()
 
         val topCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("CICLO DINÁMICO"))
+            addFull(titleText("CICLO Y CAMPO DINÁMICO"))
             addFull(
                 bodyText(
-                    "Estilo: ${cfg.dynamicCycleStyle.title} · Hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos · Umbral Pot. ${cfg.powerMaxWatts} W / FC ${cfg.hrMaxBpm} ppm",
+                    "Estilo: ${cfg.dynamicCycleStyle.title} · ${BottomStripMetric.MAX_STRIP_METRICS} campos nativos · Umbral Pot. ${cfg.powerMaxWatts} W / FC ${cfg.hrMaxBpm} ppm",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(2)) },
             )
@@ -103,7 +107,7 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.CYCLE_STYLE,
-            title = "Modelo de gráfica (Ciclo Dinámico)",
+            title = "Ciclo Dinámico — Modelo de gráfica",
             summary = cfg.dynamicCycleStyle.title,
             accent = cyan,
             hasActiveOption = true,
@@ -137,7 +141,7 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.ROTATION_MODE,
-            title = "Avance de páginas (Datos Dinámicos)",
+            title = "Campo Dinámico — Avance de páginas",
             summary = if (prefs.pageAutoLoop) "Auto-loop ${prefs.autoLoopSeconds}s" else "Toque",
             accent = green,
             hasActiveOption = true,
@@ -145,7 +149,7 @@ class PhaseFieldsActivity : Activity() {
             box.addFull(
                 optionBlock(
                     label = "Rotación por toque (por defecto)",
-                    help = "Avanza de página al pulsar Datos Dinámicos; si marcas Auto-loop, este modo se desmarca.",
+                    help = "Avanza de página al pulsar Campo Dinámico; si marcas Auto-loop, este modo se desmarca.",
                     initial = prefs.pageTapRotation && !prefs.pageAutoLoop,
                     textColor = labelColor,
                     onChanged = { checked ->
@@ -181,7 +185,7 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.STRIP_METRICS,
-            title = "Campos nativos (2 filas de 3) y alertas",
+            title = "Ciclo Dinámico — Fila inferior (3 campos nativos)",
             summary = "${cfg.bottomStripMetrics.size}/${BottomStripMetric.MAX_STRIP_METRICS} · ${cfg.bottomStripMetrics.joinToString(" ") { it.tag }}",
             accent = amber,
             hasActiveOption = true,
@@ -189,17 +193,13 @@ class PhaseFieldsActivity : Activity() {
             val selected = prefs.bottomStripMetrics
             box.addFull(
                 bodyText(
-                    "Selecciona hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos: los 3 primeros van arriba de los diales y los 3 siguientes debajo.",
+                    "Selecciona hasta ${BottomStripMetric.MAX_STRIP_METRICS} campos nativos del Karoo para la fila inferior única.",
                     quiet = true,
                 ),
             )
             BottomStripMetric.entries.forEach { metric ->
                 val isChecked = selected.contains(metric)
-                val slotHint = when (val idx = selected.indexOf(metric)) {
-                    in 0..2 -> " · Fila superior (${idx + 1}/3)"
-                    in 3..5 -> " · Fila inferior (${idx - 2}/3)"
-                    else -> ""
-                }
+                val slotHint = if (isChecked) " · Hueco ${selected.indexOf(metric) + 1}/3" else ""
                 box.addFull(
                     optionBlock(
                         label = "${metric.tag} — ${metric.label}$slotHint",
@@ -274,7 +274,7 @@ class PhaseFieldsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PhaseSection.PAGES,
-            title = "Páginas en rotación (Datos Dinámicos)",
+            title = "Campo Dinámico — Opciones en rotación",
             summary = pagesSummary(),
             accent = cyan,
             hasActiveOption = true,
@@ -292,8 +292,8 @@ class PhaseFieldsActivity : Activity() {
             box.addFull(optionBlock("Potencia instantánea + Media (2 cajas)", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Potencia instantánea + Normalizada (2 cajas)", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
 
-            box.addFull(subSectionText("Posición y otras páginas", night, labelColor))
-            box.addFull(optionBlock("Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+            box.addFull(subSectionText("Cadencia, posición y otras páginas", night, labelColor))
+            box.addFull(optionBlock("Balance IZQ / DER y Cadencia", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Posición (% sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
             box.addFull(optionBlock("Tiempo sentado / de pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
@@ -311,7 +311,7 @@ class PhaseFieldsActivity : Activity() {
         val active = listOfNotNull(
             if (prefs.showNowPpRange || prefs.showAvgPp) "FP" else null,
             if (prefs.showNowPppRange || prefs.showAvgPpp) "Pico" else null,
-            if (prefs.showBalanceCadencePage) "Balance" else null,
+            if (prefs.showBalanceCadencePage) "Balance·Cadencia" else null,
             if (prefs.showPcoPage) "PCO" else null,
             if (prefs.showPositionPage) "Pos %" else null,
             if (prefs.showPositionTimePage) "Tiempo" else null,
@@ -524,6 +524,8 @@ class PhaseFieldsActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_LAYOUT_4L = "extra_layout_4l"
+        const val EXTRA_FOCUS_SECTION = "extra_focus_section"
+        const val SECTION_DYNAMIC_CYCLE = "section_dynamic_cycle"
+        const val SECTION_DYNAMIC_FIELD = "section_dynamic_field"
     }
 }

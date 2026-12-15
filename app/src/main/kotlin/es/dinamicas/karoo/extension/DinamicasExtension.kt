@@ -16,9 +16,13 @@ import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
 import io.hammerhead.karooext.internal.Emitter
+import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.FitEffect
 import io.hammerhead.karooext.models.Lap
+import io.hammerhead.karooext.models.OnStreamState
+import io.hammerhead.karooext.models.PlayBeepPattern
 import io.hammerhead.karooext.models.RideState
+import io.hammerhead.karooext.models.StreamState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,8 +35,9 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
-/** Servicio principal de Caru Biomech para Hammerhead Karoo. */
+/** Servicio principal de KAROO BIOMECH para Hammerhead Karoo. */
 class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME) {
 
     private lateinit var karooSystem: KarooSystemService
@@ -45,6 +50,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     private var recorder: RideRecorder? = null
     private var recording = false
     private var ticker: Job? = null
+    private var monitorTicker: Job? = null
     private var holdsAnt = false
     @Volatile private var fitEmitter: Emitter<FitEffect>? = null
     private var lastPosition: RiderPosition? = null
@@ -64,9 +70,48 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             val r = recorder
             if (r == null) null to null else r.lastActivitySummary to r.lastLapSummary
         }
-        karooSystem.connect { connected -> Timber.i("Caru Biomech conectado a Karoo: %b", connected) }
+        karooSystem.connect { connected ->
+            Timber.i("KAROO BIOMECH conectado a Karoo: %b", connected)
+            if (connected) subscribeNativeStreams()
+        }
         consumers += karooSystem.addConsumer { state: RideState -> rideScope.launch { onRideState(state) } }
         consumers += karooSystem.addConsumer { lap: Lap -> rideScope.launch { onLap(lap) } }
+        startMonitorTicker()
+    }
+
+    private fun subscribeNativeStreams() {
+        val streamTypes = listOf(
+            DataType.Type.SPEED,
+            DataType.Type.AVERAGE_SPEED,
+            DataType.Type.DISTANCE,
+            DataType.Type.ELEVATION_GAIN,
+            DataType.Type.TEMPERATURE,
+            DataType.Type.HEART_RATE,
+            DataType.Type.ELEVATION_GRADE,
+            DataType.Type.AVERAGE_POWER,
+            DataType.Type.NORMALIZED_POWER,
+        )
+        streamTypes.forEach { dataTypeId ->
+            consumers += karooSystem.addConsumer(OnStreamState.StartStreaming(dataTypeId)) { event: OnStreamState ->
+                val streaming = event.state as? StreamState.Streaming ?: return@addConsumer
+                val value = streaming.dataPoint.singleValue ?: return@addConsumer
+                if (!value.isFinite()) return@addConsumer
+                AntController.updateNativeMetrics { cur ->
+                    when (dataTypeId) {
+                        DataType.Type.SPEED -> cur.copy(speedKmh = value * 3.6)
+                        DataType.Type.AVERAGE_SPEED -> cur.copy(avgSpeedKmh = value * 3.6)
+                        DataType.Type.DISTANCE -> cur.copy(distanceKm = value / 1000.0)
+                        DataType.Type.ELEVATION_GAIN -> cur.copy(elevationGainM = value)
+                        DataType.Type.TEMPERATURE -> cur.copy(temperatureC = value)
+                        DataType.Type.HEART_RATE -> cur.copy(heartRateBpm = value.roundToInt())
+                        DataType.Type.ELEVATION_GRADE -> cur.copy(gradePct = value)
+                        DataType.Type.AVERAGE_POWER -> cur.copy(avgPowerW = value.roundToInt())
+                        DataType.Type.NORMALIZED_POWER -> cur.copy(normalizedPowerW = value.roundToInt())
+                        else -> cur
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -74,6 +119,8 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         consumers.clear()
         ticker?.cancel()
         ticker = null
+        monitorTicker?.cancel()
+        monitorTicker = null
         runCatching { karooSystem.disconnect() }
         if (holdsAnt) {
             holdsAnt = false
@@ -151,6 +198,20 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         recorder?.newLap()
     }
 
+    /** Evalúa alertas sonoras aunque el usuario esté viendo el campo sin haber iniciado grabación. */
+    private fun startMonitorTicker() {
+        if (monitorTicker?.isActive == true) return
+        monitorTicker = rideScope.launch {
+            while (isActive) {
+                delay(1_000L)
+                if (!recording) {
+                    val snap = AntController.live.value.now
+                    evaluateThresholdBeep(snap, prefs.warningThresholds())
+                }
+            }
+        }
+    }
+
     private fun startTicker() {
         if (ticker?.isActive == true) return
         ticker = rideScope.launch {
@@ -193,15 +254,17 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val now = System.currentTimeMillis()
         if (now - lastBeepMs < BEEP_COOLDOWN_MS) return
 
-        val pcoOut = (t.pcoLeftMaxMm > 0 && snap.pcoLeftMm != null && abs(snap.pcoLeftMm.toDouble()) > t.pcoLeftMaxMm) ||
-            (t.pcoRightMaxMm > 0 && snap.pcoRightMm != null && abs(snap.pcoRightMm.toDouble()) > t.pcoRightMaxMm)
+        val pcoOut = t.pcoEnabled && (
+            (t.pcoLeftMaxMm > 0 && snap.pcoLeftMm != null && abs(snap.pcoLeftMm.toDouble()) > t.pcoLeftMaxMm) ||
+                (t.pcoRightMaxMm > 0 && snap.pcoRightMm != null && abs(snap.pcoRightMm.toDouble()) > t.pcoRightMaxMm)
+            )
         if (pcoOut && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF) {
             emitBeep(t.beepPcoTone, "PCO")
             lastBeepMs = now
             return
         }
 
-        val balOut = t.balanceMaxImbalancePct > 0 && snap.balanceRightPct != null &&
+        val balOut = t.balanceEnabled && t.balanceMaxImbalancePct > 0 && snap.balanceRightPct != null &&
             (abs(snap.balanceRightPct - 50) * 2) > t.balanceMaxImbalancePct
         if (balOut && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) {
             emitBeep(t.beepBalanceTone, "BALANCE")
@@ -209,11 +272,11 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        val ppOut = t.beepArcPpEnabled && (
+        val ppOut = t.arcsEnabled && t.beepArcPpEnabled && (
             outPct(snap.ppLeft?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppLeftTolerancePct) ||
                 outPct(snap.ppRight?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppRightTolerancePct)
             )
-        val pppOut = t.beepArcPppEnabled && (
+        val pppOut = t.arcsEnabled && t.beepArcPppEnabled && (
             outPct(snap.pppLeft?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppLeftTolerancePct) ||
                 outPct(snap.pppRight?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppRightTolerancePct)
             )
@@ -224,7 +287,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         }
 
         val cad = snap.cadenceRpm
-        val cadOut = cad != null && cad > 0 && (
+        val cadOut = t.cadenceEnabled && cad != null && cad > 0 && (
             (t.cadenceMinRpm > 0 && cad < t.cadenceMinRpm) ||
                 (t.cadenceMaxRpm > 0 && cad > t.cadenceMaxRpm)
             )
@@ -242,31 +305,60 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
 
     private fun emitBeep(tone: AlertToneProfile, tag: String) {
         if (tone == AlertToneProfile.OFF) return
+        // 1. Disparo nativo del zumbador del Karoo
+        runCatching {
+            val pattern = when (tone) {
+                AlertToneProfile.OFF -> emptyList()
+                AlertToneProfile.TONE_A -> listOf(
+                    PlayBeepPattern.Tone(2400, 110),
+                    PlayBeepPattern.Tone(0, 80),
+                    PlayBeepPattern.Tone(2400, 110),
+                )
+                AlertToneProfile.TONE_B -> listOf(
+                    PlayBeepPattern.Tone(1800, 100),
+                    PlayBeepPattern.Tone(2800, 160),
+                )
+                AlertToneProfile.TONE_C -> listOf(
+                    PlayBeepPattern.Tone(1200, 260),
+                )
+                AlertToneProfile.TONE_D -> listOf(
+                    PlayBeepPattern.Tone(3000, 90),
+                    PlayBeepPattern.Tone(0, 60),
+                    PlayBeepPattern.Tone(3000, 90),
+                    PlayBeepPattern.Tone(0, 60),
+                    PlayBeepPattern.Tone(3000, 90),
+                )
+            }
+            if (pattern.isNotEmpty()) {
+                karooSystem.dispatch(PlayBeepPattern(pattern))
+            }
+        }
+        // 2. Respaldo por canal STREAM_ALARM (no silenciado en modo ruta)
         rideScope.launch(Dispatchers.Default) {
             runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)
                 try {
                     when (tone) {
                         AlertToneProfile.OFF -> Unit
                         AlertToneProfile.TONE_A -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(140)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(120)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            delay(130)
                         }
                         AlertToneProfile.TONE_B -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
-                            delay(120)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 130)
-                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
+                            delay(130)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
+                            delay(160)
                         }
                         AlertToneProfile.TONE_C -> {
-                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 220)
-                            delay(240)
+                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 240)
+                            delay(250)
                         }
                         AlertToneProfile.TONE_D -> {
-                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 120)
-                            delay(140)
+                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140)
+                            delay(150)
                         }
                     }
                 } finally {

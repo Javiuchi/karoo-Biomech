@@ -58,10 +58,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton("Fase / Dinámica (4L)") {
+            equalMenuButton("Campo Dinámico") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
-                        .putExtra(PhaseFieldsActivity.EXTRA_LAYOUT_4L, true),
+                        .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_FIELD),
                 )
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
@@ -74,10 +74,10 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row2.addView(
-            equalMenuButton("Ciclo Dinámico (6L)") {
+            equalMenuButton("Ciclo Dinámico") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
-                        .putExtra(PhaseFieldsActivity.EXTRA_LAYOUT_4L, false),
+                        .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_CYCLE),
                 )
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },

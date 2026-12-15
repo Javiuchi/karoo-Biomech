@@ -54,6 +54,7 @@ enum class PhasePageKind {
     FP,
     PPP,
     BALANCE,
+    CADENCE,
     PCO,
     POSITION_PCT,
     POSITION_TIME,
@@ -147,16 +148,6 @@ object DynamicsPainter {
         }
     }
 
-    private fun pcoDirectionalHint(v: Double?): String {
-        if (v == null || !v.isFinite()) return ""
-        val rounded = v.roundToInt()
-        return when {
-            rounded > 0 -> "← EXT (+)"
-            rounded < 0 -> "INT (−) →"
-            else -> "CENTRADO"
-        }
-    }
-
     private fun formatMetricValue(metric: BottomStripMetric, state: LiveState): String =
         when (metric) {
             BottomStripMetric.SPEED -> state.nativeMetrics.speedKmh
@@ -168,6 +159,9 @@ object DynamicsPainter {
             BottomStripMetric.DISTANCE -> state.nativeMetrics.distanceKm
                 ?.takeIf { it.isFinite() && it >= 0.0 }
                 ?.let { if (it >= 100.0) String.format(Locale.US, "%.0f", it) else String.format(Locale.US, "%.1f", it) } ?: "—"
+            BottomStripMetric.GRADE -> state.nativeMetrics.gradePct
+                ?.takeIf { it.isFinite() }
+                ?.let { String.format(Locale.US, "%+.1f", it).replace('-', '−') } ?: "—"
             BottomStripMetric.ELEVATION -> state.nativeMetrics.elevationGainM
                 ?.takeIf { it.isFinite() }
                 ?.let { String.format(Locale.US, "%+d", it.roundToInt()).replace('-', '−') } ?: "—"
@@ -177,9 +171,6 @@ object DynamicsPainter {
             BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm
                 ?.takeIf { it > 0 }
                 ?.toString() ?: "—"
-            BottomStripMetric.GRADE -> state.nativeMetrics.gradePct
-                ?.takeIf { it.isFinite() }
-                ?.let { String.format(Locale.US, "%+.1f", it).replace('-', '−') } ?: "—"
             BottomStripMetric.CADENCE -> state.now.cadenceRpm?.toString() ?: "—"
             BottomStripMetric.POWER -> state.now.powerW?.toString() ?: "—"
             BottomStripMetric.TIME -> state.ride?.recordedS?.let { duration(it) } ?: "—"
@@ -232,11 +223,21 @@ object DynamicsPainter {
         return diff > maxImbalancePct
     }
 
+    private fun isCadenceOutOfRange(cadRpm: Int?, thresholds: WarningThresholds): Boolean {
+        if (!thresholds.cadenceEnabled || cadRpm == null || cadRpm <= 0) return false
+        val lowWarn = thresholds.cadenceMinRpm > 0 && cadRpm < thresholds.cadenceMinRpm
+        val highWarn = thresholds.cadenceMaxRpm > 0 && cadRpm > thresholds.cadenceMaxRpm
+        return lowWarn || highWarn
+    }
+
     fun buildEnabledPages(config: PhaseDisplayConfig): List<PhasePageKind> {
         val pages = mutableListOf<PhasePageKind>()
         if (config.showPageFp) pages += PhasePageKind.FP
         if (config.showPagePpp) pages += PhasePageKind.PPP
-        if (config.showPageBalanceCadence) pages += PhasePageKind.BALANCE
+        if (config.showPageBalanceCadence) {
+            pages += PhasePageKind.BALANCE
+            pages += PhasePageKind.CADENCE
+        }
         if (config.showPagePco) pages += PhasePageKind.PCO
         if (config.showPagePosition) pages += PhasePageKind.POSITION_PCT
         if (config.showPagePositionTime) pages += PhasePageKind.POSITION_TIME
@@ -325,6 +326,81 @@ object DynamicsPainter {
         c.drawRoundRect(reuseCardRectF, radiusPx, radiusPx, p)
         p.shader = null
         c.drawRoundRect(reuseCardRectF, radiusPx, radiusPx, strokePaint(borderColor, borderWidthPx, alpha = borderAlpha))
+    }
+
+    /** Dibuja un icono pequeño y nítido antes del texto descriptivo de cada página. */
+    private fun drawPageIcon(
+        c: Canvas,
+        page: PhasePageKind,
+        cx: Float,
+        cy: Float,
+        sizePx: Float,
+        color: Int,
+    ) {
+        val r = max(5f, sizePx * 0.44f)
+        val sw = max(1.5f, sizePx * 0.12f)
+        when (page) {
+            PhasePageKind.FP, PhasePageKind.PPP -> {
+                reuseArcRectF.set(cx - r, cy - r, cx + r, cy + r)
+                c.drawArc(reuseArcRectF, -140f, 220f, false, strokePaint(color, sw))
+                c.drawCircle(cx, cy, max(1.6f, r * 0.25f), fillPaint(color))
+            }
+            PhasePageKind.BALANCE -> {
+                c.drawLine(cx, cy - r, cx, cy + r, strokePaint(color, sw))
+                c.drawLine(cx - r, cy - r * 0.35f, cx + r, cy - r * 0.35f, strokePaint(color, sw))
+                c.drawLine(cx - r * 0.55f, cy + r, cx + r * 0.55f, cy + r, strokePaint(color, sw))
+            }
+            PhasePageKind.CADENCE -> {
+                c.drawCircle(cx, cy, r * 0.72f, strokePaint(color, sw))
+                c.drawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.65f, cy - r * 0.65f, strokePaint(color, sw))
+            }
+            PhasePageKind.PCO -> {
+                c.drawLine(cx - r, cy, cx + r, cy, strokePaint(color, sw))
+                c.drawCircle(cx, cy, max(2.2f, r * 0.36f), fillPaint(color))
+            }
+            PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> {
+                val wr = max(2.4f, r * 0.42f)
+                c.drawCircle(cx - r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.9f))
+                c.drawCircle(cx + r * 0.52f, cy + r * 0.35f, wr, strokePaint(color, sw * 0.9f))
+                c.drawLine(cx - r * 0.52f, cy + r * 0.35f, cx, cy - r * 0.35f, strokePaint(color, sw * 0.9f))
+                c.drawLine(cx, cy - r * 0.35f, cx + r * 0.52f, cy + r * 0.35f, strokePaint(color, sw * 0.9f))
+            }
+            PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> {
+                reusePath.apply {
+                    reset()
+                    moveTo(cx + r * 0.25f, cy - r)
+                    lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.08f)
+                    lineTo(cx - r * 0.25f, cy + r)
+                    lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                    lineTo(cx - r * 0.05f, cy - r * 0.08f)
+                    close()
+                }
+                c.drawPath(reusePath, fillPaint(color))
+            }
+        }
+    }
+
+    private fun drawTitleWithIcon(
+        c: Canvas,
+        page: PhasePageKind,
+        title: String,
+        centerX: Float,
+        baselineY: Float,
+        titleSz: Float,
+        maxTotalW: Float,
+        color: Int,
+    ) {
+        val tp = textPaint(color, titleSz, bold = true, condensed = true, align = Paint.Align.LEFT)
+        val textW = tp.measureText(title)
+        val iconSz = max(12f, titleSz * 0.92f)
+        val gap = max(5f, titleSz * 0.32f)
+        val totalW = min(maxTotalW, iconSz + gap + textW)
+        val startX = centerX - totalW * 0.5f
+        val iconCx = startX + iconSz * 0.5f
+        val iconCy = baselineY - titleSz * 0.34f
+        drawPageIcon(c, page, iconCx, iconCy, iconSz, color)
+        c.drawText(title, startX + iconSz + gap, baselineY, tp)
     }
 
     private fun toCanvasSweep(angles: Angles): Pair<Float, Float> {
@@ -579,24 +655,17 @@ object DynamicsPainter {
         if (totalW <= 24f || totalH <= 24f) return
 
         val padX = max(5f, totalW * 0.015f)
-        val selected = config.bottomStripMetrics.take(BottomStripMetric.MAX_STRIP_METRICS)
-        val topMetrics = selected.take(3)
-        val bottomMetrics = if (selected.size > 3) selected.drop(3).take(3) else emptyList()
+        val stripMetrics = config.bottomStripMetrics.take(BottomStripMetric.MAX_STRIP_METRICS)
 
-        val canFitRows = totalH >= 150f
-        val rowH = if (canFitRows) max(40f, min(50f, totalH * 0.145f)) else 0f
-        val rowGap = if (canFitRows) max(6f, totalH * 0.018f) else 0f
+        val canFitRow = totalH >= 130f && stripMetrics.isNotEmpty()
+        val rowH = if (canFitRow) max(42f, min(52f, totalH * 0.15f)) else 0f
+        val rowGap = if (canFitRow) max(6f, totalH * 0.02f) else 0f
 
-        val hasTopRow = canFitRows && topMetrics.isNotEmpty()
-        val hasBotRow = canFitRows && bottomMetrics.isNotEmpty()
-
-        val topRowTop = area.top + 2f
-        val topRowBottom = topRowTop + rowH
         val botRowBottom = area.bottom - 2f
         val botRowTop = botRowBottom - rowH
 
-        val dialsTop = if (hasTopRow) topRowBottom + rowGap else area.top + 2f
-        val dialsBottom = if (hasBotRow) botRowTop - rowGap else area.bottom - 2f
+        val dialsTop = area.top + 2f
+        val dialsBottom = if (canFitRow) botRowTop - rowGap else area.bottom - 2f
         val dialsH = max(60f, dialsBottom - dialsTop)
 
         val halfW = totalW * 0.5f
@@ -628,22 +697,11 @@ object DynamicsPainter {
             style = config.dynamicCycleStyle,
         )
 
-        if (hasTopRow) {
-            drawMetricCardsRow(
-                c = c,
-                rect = RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom),
-                metrics = topMetrics,
-                state = state,
-                config = config,
-                theme = theme,
-            )
-        }
-
-        if (hasBotRow) {
+        if (canFitRow) {
             drawMetricCardsRow(
                 c = c,
                 rect = RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom),
-                metrics = bottomMetrics,
+                metrics = stripMetrics,
                 state = state,
                 config = config,
                 theme = theme,
@@ -685,7 +743,7 @@ object DynamicsPainter {
             pppLeftWarn = pppLeftWarn, pppRightWarn = pppRightWarn,
             pcoLeftWarn = pcoLeftWarn, pcoRightWarn = pcoRightWarn,
             balLeft = balLeft, balRight = balRight, balWarn = balWarn,
-            config = config, theme = theme, textPx = textPx,
+            config = config, thresholds = thresholds, theme = theme, textPx = textPx,
         )
     }
 
@@ -695,7 +753,7 @@ object DynamicsPainter {
         state: LiveState, nowSnap: Snapshot, ride: SegmentSummary?,
         ppLeftWarn: Boolean, ppRightWarn: Boolean, pppLeftWarn: Boolean, pppRightWarn: Boolean,
         pcoLeftWarn: Boolean, pcoRightWarn: Boolean, balLeft: Int?, balRight: Int?, balWarn: Boolean,
-        config: PhaseDisplayConfig, theme: Theme, textPx: Float,
+        config: PhaseDisplayConfig, thresholds: WarningThresholds, theme: Theme, textPx: Float,
     ) {
         val w = right - left
         val h = bottom - top
@@ -704,12 +762,14 @@ object DynamicsPainter {
         val powerInstWarn = isPowerOutOfRange(nowSnap.powerW, config)
         val powerAvgWarn = isPowerOutOfRange(state.nativeMetrics.avgPowerW, config)
         val powerNormWarn = isPowerOutOfRange(state.nativeMetrics.normalizedPowerW, config)
+        val cadWarn = isCadenceOutOfRange(nowSnap.cadenceRpm, thresholds)
 
         val cardAnyWarn = when (page) {
             PhasePageKind.FP -> ppLeftWarn || ppRightWarn
             PhasePageKind.PPP -> pppLeftWarn || pppRightWarn
             PhasePageKind.PCO -> pcoLeftWarn || pcoRightWarn
             PhasePageKind.BALANCE -> balWarn
+            PhasePageKind.CADENCE -> cadWarn
             PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> false
             PhasePageKind.POWER_INSTANT -> powerInstWarn
             PhasePageKind.POWER_AVG -> powerInstWarn || powerAvgWarn
@@ -720,6 +780,7 @@ object DynamicsPainter {
             PhasePageKind.FP -> theme.phase
             PhasePageKind.PPP -> theme.peak
             PhasePageKind.BALANCE -> theme.phase
+            PhasePageKind.CADENCE -> theme.pcoNeg
             PhasePageKind.PCO -> theme.pcoNeg
             PhasePageKind.POSITION_PCT, PhasePageKind.POSITION_TIME -> theme.seated
             PhasePageKind.POWER_INSTANT, PhasePageKind.POWER_AVG, PhasePageKind.POWER_NORM -> theme.peak
@@ -750,9 +811,9 @@ object DynamicsPainter {
 
         when (page) {
             PhasePageKind.FP -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "FASE DE POTENCIA (FP)", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "FASE DE POTENCIA (FP)", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("FASE DE POTENCIA (FP)", (left + right) * 0.5f, titleY, textPaint(theme.phase, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "FASE DE POTENCIA (FP)", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.phase)
 
                 val lMain = if (config.showNowPpRange) anglesText(nowSnap.ppLeft) else deg(nowSnap.ppLeft?.arc)
                 val rMain = if (config.showNowPpRange) anglesText(nowSnap.ppRight) else deg(nowSnap.ppRight?.arc)
@@ -768,9 +829,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.PPP -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "PICO DE POTENCIA (PPP)", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "PICO DE POTENCIA (PPP)", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("PICO DE POTENCIA (PPP)", (left + right) * 0.5f, titleY, textPaint(theme.peak, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "PICO DE POTENCIA (PPP)", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.peak)
 
                 val lMain = if (config.showNowPppRange) anglesText(nowSnap.pppLeft) else deg(nowSnap.pppLeft?.arc)
                 val rMain = if (config.showNowPppRange) anglesText(nowSnap.pppRight) else deg(nowSnap.pppRight?.arc)
@@ -785,10 +846,55 @@ object DynamicsPainter {
                 )
             }
 
-            PhasePageKind.PCO -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "PCO (CENTRO PEDALEO)", w * 0.94f, bold = true, condensed = true)
+            PhasePageKind.CADENCE -> {
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "CADENCIA", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("PCO (CENTRO PEDALEO)", (left + right) * 0.5f, titleY, textPaint(theme.pcoNeg, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "CADENCIA", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.pcoNeg)
+
+                val cadNow = nowSnap.cadenceRpm?.let { "$it rpm" } ?: "— rpm"
+                val cadAvg = ride?.avgCadence?.roundToInt()?.let { "MED: $it rpm" } ?: "MED: — rpm"
+                val cadMax = ride?.maxCadence?.let { "MÁX: $it rpm" } ?: "MÁX: — rpm"
+                val cadMin = ride?.minCadence?.let { "MÍN: $it rpm" } ?: "MÍN: — rpm"
+
+                val availH = max(24f, (bodyBottom - 1f) - (titleY + 3f))
+                val cardR = min(10f, max(6f, availH * 0.12f))
+                val maxW = max(24f, colW * 0.93f)
+
+                drawCardSurface(
+                    c = c, left = leftCardLeft, top = titleY + 3f, right = leftCardRight, bottom = bodyBottom - 1f,
+                    radiusPx = cardR,
+                    fillColor = if (cadWarn) theme.warningTint else theme.surfaceDeep,
+                    borderColor = if (cadWarn) theme.warning else theme.grid,
+                    borderWidthPx = if (cadWarn) 2.2f else 1.2f,
+                    fillAlpha = 248, borderAlpha = if (cadWarn) 255 else 140,
+                )
+                drawCardSurface(
+                    c = c, left = rightCardLeft, top = titleY + 3f, right = rightCardRight, bottom = bodyBottom - 1f,
+                    radiusPx = cardR,
+                    fillColor = theme.surfaceDeep, borderColor = theme.grid,
+                    borderWidthPx = 1.2f, fillAlpha = 248, borderAlpha = 140,
+                )
+
+                val mainSz = fitTextSize(min(availH * 0.50f, 44f), 20f, cadNow, maxW, bold = true, condensed = true)
+                val subSz = fitTextSize(min(availH * 0.25f, 18f), 13f, maxOf(cadAvg, cadMax, cadMin), maxW, bold = true, condensed = true)
+
+                val innerTop = titleY + 6f
+                val innerBot = bodyBottom - 4f
+                val leftMainY = (innerTop + (innerBot - subSz)) * 0.5f + mainSz * 0.28f
+                val leftSubY = innerBot - 2f
+                c.drawText(cadNow, leftCx, leftMainY, textPaint(if (cadWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
+                c.drawText(cadAvg, leftCx, leftSubY, textPaint(if (cadWarn) theme.warning else theme.phase, subSz, bold = true, condensed = true))
+
+                val rightMaxY = innerTop + subSz * 0.92f + 2f
+                val rightMinY = innerBot - 2f
+                c.drawText(cadMax, rightCx, rightMaxY, textPaint(theme.peak, subSz, bold = true, condensed = true))
+                c.drawText(cadMin, rightCx, rightMinY, textPaint(theme.quiet, subSz, bold = true, condensed = true))
+            }
+
+            PhasePageKind.PCO -> {
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "PCO (CENTRO PEDALEO)", w * 0.88f, bold = true, condensed = true)
+                val titleY = bodyTop + titleSz * 0.92f
+                drawTitleWithIcon(c, page, "PCO (CENTRO PEDALEO)", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.pcoNeg)
 
                 val lMain = pcoDirectionalText(nowSnap.pcoLeftMm?.toDouble())
                 val rMain = pcoDirectionalText(nowSnap.pcoRightMm?.toDouble())
@@ -804,9 +910,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.BALANCE -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "BALANCE IZQ / DER", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "BALANCE IZQ / DER", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("BALANCE IZQ / DER", (left + right) * 0.5f, titleY, textPaint(theme.phase, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "BALANCE IZQ / DER", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.phase)
 
                 val lMain = balLeft?.let { "$it %" } ?: "—"
                 val rMain = balRight?.let { "$it %" } ?: "—"
@@ -828,9 +934,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.POSITION_PCT -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POSICIÓN (% SENTADO / DE PIE)", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POSICIÓN (% SENTADO / DE PIE)", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("POSICIÓN (% SENTADO / DE PIE)", (left + right) * 0.5f, titleY, textPaint(theme.seated, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "POSICIÓN (% SENTADO / DE PIE)", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.seated)
 
                 val seatedS = state.nativeMetrics.seatedTimeS ?: ride?.seatedS ?: 0
                 val standingS = state.nativeMetrics.standingTimeS ?: ride?.standingS ?: 0
@@ -849,9 +955,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.POSITION_TIME -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "TIEMPO SENTADO / DE PIE", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "TIEMPO SENTADO / DE PIE", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("TIEMPO SENTADO / DE PIE", (left + right) * 0.5f, titleY, textPaint(theme.seated, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "TIEMPO SENTADO / DE PIE", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.seated)
 
                 val seatedS = state.nativeMetrics.seatedTimeS ?: ride?.seatedS
                 val standingS = state.nativeMetrics.standingTimeS ?: ride?.standingS
@@ -867,9 +973,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.POWER_INSTANT -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INSTANTÁNEA", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INSTANTÁNEA", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("POTENCIA INSTANTÁNEA", (left + right) * 0.5f, titleY, textPaint(theme.peak, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "POTENCIA INSTANTÁNEA", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.peak)
 
                 val fullLeft = left + 8f
                 val fullRight = right - 8f
@@ -901,9 +1007,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.POWER_AVG -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INST. / MEDIA", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INST. / MEDIA", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("POTENCIA INST. / MEDIA", (left + right) * 0.5f, titleY, textPaint(theme.peak, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "POTENCIA INST. / MEDIA", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.peak)
 
                 val instStr = nowSnap.powerW?.let { "$it W" } ?: "— W"
                 val avgStr = state.nativeMetrics.avgPowerW?.let { "$it W" } ?: "— W"
@@ -917,9 +1023,9 @@ object DynamicsPainter {
             }
 
             PhasePageKind.POWER_NORM -> {
-                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INST. / NORMALIZADA", w * 0.94f, bold = true, condensed = true)
+                val titleSz = fitTextSize(min(h * 0.16f, 21f), 15f, "POTENCIA INST. / NORMALIZADA", w * 0.88f, bold = true, condensed = true)
                 val titleY = bodyTop + titleSz * 0.92f
-                c.drawText("POTENCIA INST. / NORMALIZADA", (left + right) * 0.5f, titleY, textPaint(theme.peak, titleSz, bold = true, condensed = true))
+                drawTitleWithIcon(c, page, "POTENCIA INST. / NORMALIZADA", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.peak)
 
                 val instStr = nowSnap.powerW?.let { "$it W" } ?: "— W"
                 val normStr = state.nativeMetrics.normalizedPowerW?.let { "$it W" } ?: "— W"

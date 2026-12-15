@@ -74,29 +74,29 @@ class WarningsActivity : Activity() {
         previewJob?.cancel()
         previewJob = previewScope.launch {
             runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95)
                 try {
                     when (tone) {
                         AlertToneProfile.OFF -> Unit
                         AlertToneProfile.TONE_A -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(140)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(120)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            delay(130)
                         }
                         AlertToneProfile.TONE_B -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
-                            delay(120)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 130)
-                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
+                            delay(130)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
+                            delay(160)
                         }
                         AlertToneProfile.TONE_C -> {
-                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 220)
-                            delay(240)
+                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 240)
+                            delay(250)
                         }
                         AlertToneProfile.TONE_D -> {
-                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 120)
-                            delay(140)
+                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140)
+                            delay(150)
                         }
                     }
                 } finally {
@@ -164,13 +164,15 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepPcoEnabled) "Pitido PCO: ON" else "Pitido PCO: OFF", t.beepPcoEnabled) {
-                prefs.beepPcoEnabled = !prefs.beepPcoEnabled
+                val nextEnabled = !t.beepPcoEnabled
+                prefs.beepPcoEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepPcoTone)
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepPcoTone.label}", t.beepPcoEnabled) {
                 val next = nextTone(t.beepPcoTone)
                 prefs.beepPcoTone = next
-                if (t.beepPcoEnabled) playTonePreview(next)
+                playTonePreview(next)
                 refreshKeepingScroll()
             })
         }
@@ -223,17 +225,21 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alertas sonoras de arcos"))
             box.addFull(alertToggleButton(if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF", t.beepArcPpEnabled) {
-                prefs.beepArcPpEnabled = !prefs.beepArcPpEnabled
+                val nextEnabled = !t.beepArcPpEnabled
+                prefs.beepArcPpEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepArcTone)
                 refreshKeepingScroll()
             })
             box.addFull(alertToggleButton(if (t.beepArcPppEnabled) "Pitido Pico P: ON" else "Pitido Pico P: OFF", t.beepArcPppEnabled) {
-                prefs.beepArcPppEnabled = !prefs.beepArcPppEnabled
+                val nextEnabled = !t.beepArcPppEnabled
+                prefs.beepArcPppEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepArcTone)
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepArcTone.label}", t.beepArcPpEnabled || t.beepArcPppEnabled) {
                 val next = nextTone(t.beepArcTone)
                 prefs.beepArcTone = next
-                if (t.beepArcPpEnabled || t.beepArcPppEnabled) playTonePreview(next)
+                playTonePreview(next)
                 refreshKeepingScroll()
             })
         }
@@ -262,13 +268,15 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepBalanceEnabled) "Pitido Balance: ON" else "Pitido Balance: OFF", t.beepBalanceEnabled) {
-                prefs.beepBalanceEnabled = !prefs.beepBalanceEnabled
+                val nextEnabled = !t.beepBalanceEnabled
+                prefs.beepBalanceEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepBalanceTone)
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepBalanceTone.label}", t.beepBalanceEnabled) {
                 val next = nextTone(t.beepBalanceTone)
                 prefs.beepBalanceTone = next
-                if (t.beepBalanceEnabled) playTonePreview(next)
+                playTonePreview(next)
                 refreshKeepingScroll()
             })
         }
@@ -305,13 +313,15 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepCadenceEnabled) "Pitido Cadencia: ON" else "Pitido Cadencia: OFF", t.beepCadenceEnabled) {
-                prefs.beepCadenceEnabled = !prefs.beepCadenceEnabled
+                val nextEnabled = !t.beepCadenceEnabled
+                prefs.beepCadenceEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepCadenceTone)
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepCadenceTone.label}", t.beepCadenceEnabled) {
                 val next = nextTone(t.beepCadenceTone)
                 prefs.beepCadenceTone = next
-                if (t.beepCadenceEnabled) playTonePreview(next)
+                playTonePreview(next)
                 refreshKeepingScroll()
             })
         }
