@@ -261,7 +261,13 @@ class CranksView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val d = data ?: return
-        DynamicsPainter.drawCrankPair(canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()), d, context.uiTheme(), context.bodyTextPx())
+        DynamicsPainter.drawCrankPair(
+            canvas,
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            d,
+            context.uiTheme(),
+            context.bodyTextPx(),
+        )
     }
 }
 
@@ -269,13 +275,15 @@ class CranksView(context: Context) : View(context) {
 class PedalsView(context: Context) : View(context) {
     var left: Double? = null
     var right: Double? = null
-    var histLeft: IntArray? = null
-    var histRight: IntArray? = null
 
     override fun onDraw(canvas: Canvas) {
         DynamicsPainter.drawPedalPair(
-            canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()), left, right,
-            context.uiTheme(), context.bodyTextPx(), histLeft, histRight,
+            canvas,
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            left,
+            right,
+            context.uiTheme(),
+            context.bodyTextPx(),
         )
     }
 }
@@ -500,3 +508,4 @@ class TimeSeriesView(context: Context) : View(context) {
 }
 
 fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
+```[cite: 18]
