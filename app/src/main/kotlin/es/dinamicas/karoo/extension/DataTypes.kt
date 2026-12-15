@@ -9,7 +9,6 @@ import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
-import es.dinamicas.karoo.data.HeaderSpeedMode
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.Prefs
@@ -116,13 +115,25 @@ class GraphicDynamicsType(
         }
     }
 
-    private fun stateSignature(state: LiveState, pageIdx: Int, night: Boolean, w: Int, h: Int): String {
+    private fun stateSignature(
+        state: LiveState,
+        pageIdx: Int,
+        night: Boolean,
+        w: Int,
+        h: Int,
+        stripSig: String,
+        hrAlertEnabled: Boolean,
+        hrMaxBpm: Int,
+    ): String {
         val n = state.now
         val r = state.ride
+        val nm = state.nativeMetrics
         return buildString {
             append(w).append('x').append(h).append('|')
             append(night).append('|')
             append(pageIdx).append('|')
+            append(stripSig).append('|')
+            append(hrAlertEnabled).append(':').append(hrMaxBpm).append('|')
             append(state.status).append('|')
             append(n.powerW).append('|')
             append(n.cadenceRpm).append('|')
@@ -137,7 +148,14 @@ class GraphicDynamicsType(
             append(r?.seatedS).append(':').append(r?.standingS).append(':').append(r?.standCount).append('|')
             append(r?.ppLeft?.arc?.roundToInt()).append(':').append(r?.ppRight?.arc?.roundToInt()).append('|')
             append(r?.pppLeft?.arc?.roundToInt()).append(':').append(r?.pppRight?.arc?.roundToInt()).append('|')
-            append(r?.pcoLeft?.roundToInt()).append(':').append(r?.pcoRight?.roundToInt())
+            append(r?.pcoLeft?.roundToInt()).append(':').append(r?.pcoRight?.roundToInt()).append('|')
+            append(nm.speedKmh?.let { (it * 10.0).roundToInt() }).append(':')
+            append(nm.avgSpeedKmh?.let { (it * 10.0).roundToInt() }).append(':')
+            append(nm.distanceKm?.let { (it * 10.0).roundToInt() }).append(':')
+            append(nm.elevationGainM?.roundToInt()).append(':')
+            append(nm.temperatureC?.roundToInt()).append(':')
+            append(nm.heartRateBpm).append(':')
+            append(nm.gradePct?.let { (it * 10.0).roundToInt() })
         }
     }
 
@@ -173,7 +191,17 @@ class GraphicDynamicsType(
             val prefs = Prefs(context)
             val cfg = prefs.phaseDisplayConfig()
             val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
-            val sig = stateSignature(stableState, pageIdx, night, w, h)
+            val stripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
+            val sig = stateSignature(
+                state = stableState,
+                pageIdx = pageIdx,
+                night = night,
+                w = w,
+                h = h,
+                stripSig = stripSig,
+                hrAlertEnabled = cfg.hrAlertEnabled,
+                hrMaxBpm = cfg.hrMaxBpm,
+            )
 
             if (!force && sig == lastRenderedSig) return
 
@@ -211,29 +239,24 @@ class GraphicDynamicsType(
             scope.launch {
                 AntController.live.collect { render(it, force = false) }
             }
-            scope.launch {
-                var lastLoopBucket = -1L
-                while (true) {
-                    delay(400L)
-                    val prefsNow = Prefs(context)
-                    val cfg = prefsNow.phaseDisplayConfig()
-                    val nowMs = System.currentTimeMillis()
-                    val autoPageBucket = if (isRotaryInteractive && cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
-                        nowMs / (max(2, cfg.pageAutoLoopSeconds) * 1000L)
-                    } else {
-                        -1L
-                    }
-                    val speedBucket = if (!isRotaryInteractive && cfg.headerSpeedMode == HeaderSpeedMode.AUTO_LOOP) {
-                        nowMs / (max(2, cfg.headerSpeedCycleSeconds) * 1000L)
-                    } else {
-                        -1L
-                    }
-                    val combinedBucket = autoPageBucket * 100_003L + speedBucket
-                    if (combinedBucket != lastLoopBucket) {
-                        lastLoopBucket = combinedBucket
-                        render(latestState, force = true)
-                    } else {
-                        render(latestState, force = false)
+            if (isRotaryInteractive) {
+                scope.launch {
+                    var lastLoopBucket = -1L
+                    while (true) {
+                        delay(400L)
+                        val cfg = Prefs(context).phaseDisplayConfig()
+                        val nowMs = System.currentTimeMillis()
+                        val autoPageBucket = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
+                            nowMs / (max(2, cfg.pageAutoLoopSeconds) * 1000L)
+                        } else {
+                            -1L
+                        }
+                        if (autoPageBucket != lastLoopBucket) {
+                            lastLoopBucket = autoPageBucket
+                            render(latestState, force = true)
+                        } else {
+                            render(latestState, force = false)
+                        }
                     }
                 }
             }
