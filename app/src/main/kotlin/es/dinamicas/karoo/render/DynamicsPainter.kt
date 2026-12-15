@@ -852,7 +852,7 @@ object DynamicsPainter {
 
                 val cadNow = nowSnap.cadenceRpm?.let { "$it rpm" } ?: "— rpm"
                 val avgRpm = state.avg3?.cadenceRpm ?: state.avg10?.cadenceRpm
-                val cadAvg = avgRpm?.let { "MED: ${it.roundToInt()} rpm" } ?: "MED: — rpm"
+                val cadAvg = avgRpm?.let { "MED: $it rpm" } ?: "MED: — rpm"
                 val minTxt = if (thresholds.cadenceMinRpm > 0) "${thresholds.cadenceMinRpm}" else "—"
                 val maxTxt = if (thresholds.cadenceMaxRpm > 0) "${thresholds.cadenceMaxRpm}" else "—"
                 val cadTarget = "$minTxt–$maxTxt"
