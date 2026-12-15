@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import es.dinamicas.karoo.data.RideStore
@@ -35,7 +36,10 @@ class ActivitiesActivity : Activity() {
         list.removeAllViews()
         val rides = RideStore(this).list()
         if (rides.isEmpty()) {
-            list.addFull(centered("Todavía no hay actividades. Añade los campos de Dinámicas a un perfil y sal a rodar."))
+            list.addFull(
+                bodyText("Todavía no hay actividades. Añade los campos de Dinámicas a un perfil y sal a rodar.", quiet = true)
+                    .apply { gravity = Gravity.CENTER },
+            )
             return
         }
         val fmt = SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.forLanguageTag("es-ES"))
@@ -58,7 +62,10 @@ class ActivitiesActivity : Activity() {
             row.addFull(bodyText(rideLine(r), quiet = true))
             list.addFull(row)
         }
-        list.addFull(centered("Mantén pulsada una actividad para borrarla."))
+        list.addFull(
+            bodyText("Mantén pulsada una actividad para borrarla.", quiet = true)
+                .apply { gravity = Gravity.CENTER },
+        )
     }
 
     private fun rideLine(r: RideSummary): String {
