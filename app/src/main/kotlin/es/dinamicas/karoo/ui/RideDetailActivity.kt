@@ -203,6 +203,3 @@ class RideDetailActivity : Activity() {
         const val EXTRA_ID = "ride_id"
     }
 }
-```[cite: 15]
-
-Lánzalo a compilar ahora y dime si ya queda limpio.
