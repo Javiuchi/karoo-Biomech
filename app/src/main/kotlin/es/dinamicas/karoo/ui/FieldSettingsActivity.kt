@@ -134,7 +134,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(
             thresholdControls(
                 onMinus = { prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct - 5).coerceAtLeast(0); refreshThresholds() },
-                onPlus = { prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
+                onPlus = { prefs.warnPppRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
                 onResetZero = { prefs.warnPppRightTolerancePct = 0; refreshThresholds() },
             ),
         )
