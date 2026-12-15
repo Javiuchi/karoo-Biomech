@@ -851,7 +851,8 @@ object DynamicsPainter {
                 drawTitleWithIcon(c, page, "CADENCIA", (left + right) * 0.5f, titleY, titleSz, w * 0.94f, theme.pcoNeg)
 
                 val cadNow = nowSnap.cadenceRpm?.let { "$it rpm" } ?: "— rpm"
-                val cadAvg = ride?.avgCadence?.roundToInt()?.let { "MED: $it rpm" } ?: "MED: — rpm"
+                val avgRpm = state.avg3?.cadenceRpm ?: state.avg10?.cadenceRpm
+                val cadAvg = avgRpm?.let { "MED: ${it.roundToInt()} rpm" } ?: "MED: — rpm"
                 val minTxt = if (thresholds.cadenceMinRpm > 0) "${thresholds.cadenceMinRpm}" else "—"
                 val maxTxt = if (thresholds.cadenceMaxRpm > 0) "${thresholds.cadenceMaxRpm}" else "—"
                 val cadTarget = "$minTxt–$maxTxt"
