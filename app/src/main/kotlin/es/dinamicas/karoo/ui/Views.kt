@@ -14,9 +14,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
-import android.text.SpannableString
 import android.text.TextUtils
-import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -50,13 +48,6 @@ private val cardDarkBorder = Color.rgb(42, 58, 82)
 private val cardLightBorder = Color.rgb(176, 188, 204)
 private val activeChipBg = Color.rgb(10, 54, 72)
 private val inactiveChipBg = Color.rgb(26, 34, 48)
-
-private fun underlined(text: String, night: Boolean): CharSequence {
-    if (!night) return text
-    return SpannableString(text).apply {
-        setSpan(UnderlineSpan(), 0, length, 0)
-    }
-}
 
 private fun Context.nightCheckBoxDrawable(checked: Boolean): Drawable {
     val boxSize = dpi(16)
@@ -211,7 +202,7 @@ fun Context.vertical(): LinearLayout = LinearLayout(this).apply {
 
 fun Context.titleText(text: String): TextView = TextView(this).apply {
     val night = isNight()
-    this.text = underlined(text, night)
+    this.text = text
     textSize = 23f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(if (night) Color.WHITE else uiTheme().text)
@@ -220,7 +211,7 @@ fun Context.titleText(text: String): TextView = TextView(this).apply {
 
 fun Context.sectionText(text: String): TextView = TextView(this).apply {
     val night = isNight()
-    this.text = underlined(text, night)
+    this.text = text
     textSize = 16f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(if (night) accentCyan else uiTheme().phase)
@@ -506,5 +497,3 @@ class TimeSeriesView(context: Context) : View(context) {
         }
     }
 }
-
-fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
