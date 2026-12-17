@@ -22,6 +22,10 @@ object DynamicsHub {
     private var pppL: Timed<Angles>? = null
     private var ppR: Timed<Angles>? = null
     private var pppR: Timed<Angles>? = null
+    private var smoothL: Timed<Double>? = null
+    private var smoothR: Timed<Double>? = null
+    private var teL: Timed<Double>? = null
+    private var teR: Timed<Double>? = null
     private var speedKmh: Timed<Double>? = null
     private var avgSpeedKmh: Timed<Double>? = null
     private var avgCadenceRpm: Timed<Int>? = null
@@ -49,6 +53,10 @@ object DynamicsHub {
             pppL = null
             ppR = null
             pppR = null
+            smoothL = null
+            smoothR = null
+            teL = null
+            teR = null
             speedKmh = null
             avgSpeedKmh = null
             avgCadenceRpm = null
@@ -102,6 +110,14 @@ object DynamicsHub {
                     d.powerW?.let { power = Timed(it, now) }
                     d.cadenceRpm?.let { cadence = Timed(it, now) }
                     d.balanceRightPct?.let { balance = Timed(it, now) }
+                }
+            }
+            AntPages.TORQUE_SMOOTHNESS -> AntPages.parseTorqueSmoothness(p)?.let { d ->
+                synchronized(lock) {
+                    d.leftSmoothnessPct?.let { smoothL = Timed(it, now) }
+                    d.rightSmoothnessPct?.let { smoothR = Timed(it, now) }
+                    d.leftTorqueEfficiencyPct?.let { teL = Timed(it, now) }
+                    d.rightTorqueEfficiencyPct?.let { teR = Timed(it, now) }
                 }
             }
             AntPages.LEFT_FORCE_ANGLE, AntPages.RIGHT_FORCE_ANGLE -> AntPages.parseForceAngle(p)?.let { d ->
@@ -168,6 +184,10 @@ object DynamicsHub {
                 pppLeft = freshValue(pppL, dynMaxAge, now),
                 ppRight = freshValue(ppR, dynMaxAge, now),
                 pppRight = freshValue(pppR, dynMaxAge, now),
+                smoothnessLeftPct = freshValue(smoothL, dynMaxAge, now),
+                smoothnessRightPct = freshValue(smoothR, dynMaxAge, now),
+                torqueEfficiencyLeftPct = freshValue(teL, dynMaxAge, now),
+                torqueEfficiencyRightPct = freshValue(teR, dynMaxAge, now),
             )
         }
     }

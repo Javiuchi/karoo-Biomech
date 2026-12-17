@@ -5,35 +5,34 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import es.dinamicas.karoo.data.ArcSecondaryMode
 import es.dinamicas.karoo.data.BottomStripMetric
 import es.dinamicas.karoo.data.DynamicCycleStyle
+import es.dinamicas.karoo.data.DynamicFieldId
+import es.dinamicas.karoo.data.PowerSecondaryMode
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
 
 private enum class PhaseSection {
+    FIELDS_ORDER_AND_ACTIVE,
+    FIELD_CONFIGS,
     CYCLE_STYLE,
     TOP_STRIP_METRICS,
     BOTTOM_STRIP_METRICS,
     ROTATION_MODE,
-    PAGES,
 }
 
-/** Configuración de Ciclo Dinámico y Campo Dinámico sin mezclar ambos bloques. */
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
     private var focusMode: String? = null
-    private var expandedSection: PhaseSection? = null
+    private var expandedSection: PhaseSection? = PhaseSection.FIELDS_ORDER_AND_ACTIVE
     private var activeTopSlot: Int = 0
     private var activeBottomSlot: Int = 0
 
@@ -43,8 +42,8 @@ class PhaseFieldsActivity : Activity() {
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
         expandedSection = when (focusMode) {
             SECTION_DYNAMIC_CYCLE -> PhaseSection.CYCLE_STYLE
-            SECTION_DYNAMIC_FIELD -> PhaseSection.ROTATION_MODE
-            else -> PhaseSection.CYCLE_STYLE
+            SECTION_DYNAMIC_FIELD -> PhaseSection.FIELDS_ORDER_AND_ACTIVE
+            else -> PhaseSection.FIELDS_ORDER_AND_ACTIVE
         }
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
@@ -59,7 +58,7 @@ class PhaseFieldsActivity : Activity() {
     private fun LinearLayout.addWithMargin(
         v: View,
         topDp: Int = 0,
-        bottomDp: Int = 12,
+        bottomDp: Int = 10,
     ) {
         addView(
             v,
@@ -95,19 +94,6 @@ class PhaseFieldsActivity : Activity() {
         else -> "Derecha"
     }
 
-    private fun hasAnyActivePage(): Boolean =
-        prefs.showNowPpRange ||
-            prefs.showAvgPp ||
-            prefs.showNowPppRange ||
-            prefs.showAvgPpp ||
-            prefs.showPowerInstantPage ||
-            prefs.showPowerAvgPage ||
-            prefs.showPowerNormPage ||
-            prefs.showBalanceCadencePage ||
-            prefs.showPcoPage ||
-            prefs.showPositionPage ||
-            prefs.showPositionTimePage
-
     private fun hasAnyActiveRotation(): Boolean =
         (prefs.pageTapRotation && !prefs.pageAutoLoop) || prefs.pageAutoLoop
 
@@ -127,75 +113,140 @@ class PhaseFieldsActivity : Activity() {
             isFieldOnly -> "CAMPO DINÁMICO"
             else -> "CICLO Y CAMPO DINÁMICO"
         }
-        val rotationSummary = if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"
 
         val topCard = cardContainer(accentBorder = true).apply {
             addFull(titleText(screenTitle))
-            if (isFieldOnly) {
-                addFull(
-                    TextView(this@PhaseFieldsActivity).apply {
-                        text = buildDynamicFieldSummarySpannable(
-                            advanceText = rotationSummary,
-                            pagesText = pagesSummary(),
-                            labelAccent = cyan,
-                            bodyColor = uiTheme().quiet,
-                        )
-                        textSize = 13f
-                        setPadding(0, dpi(4), 0, dpi(2))
-                    },
-                )
-            } else {
-                val screenSubtitle = if (isCycleOnly) {
-                    "Gráficos circulares I / D y 3+3 campos nativos · ${cfg.dynamicCycleStyle.title}"
-                } else {
-                    "Ciclo Dinámico: ${cfg.dynamicCycleStyle.title} · Campo Dinámico: $rotationSummary"
-                }
-                addFull(
-                    bodyText(screenSubtitle, quiet = true).apply {
-                        setPadding(0, dpi(2), 0, dpi(2))
-                    },
-                )
-            }
+            addFull(
+                bodyText(
+                    "Activos: ${cfg.enabledDynamicFields.size}/9 · Estilo: ${cfg.dynamicCycleStyle.title}",
+                    quiet = true,
+                ).apply {
+                    setPadding(0, dpi(2), 0, dpi(2))
+                },
+            )
         }
         root.addCard(topCard)
 
         if (!isCycleOnly) {
-            // 1) Avance de páginas arriba
+            addSectionBlock(
+                root = root,
+                section = PhaseSection.FIELDS_ORDER_AND_ACTIVE,
+                title = "Orden y activación (9 campos)",
+                summary = "${cfg.enabledDynamicFields.size} activos",
+                accent = cyan,
+                checked = cfg.enabledDynamicFields.isNotEmpty(),
+            ) { box ->
+                box.addFull(
+                    bodyText(
+                        "Pulsa el circulito para activar/ocultar y usa ↑ / ↓ para ordenar.",
+                        quiet = true,
+                    ),
+                )
+                val order = cfg.dynamicFieldOrder
+                order.forEachIndexed { index, fieldId ->
+                    val enabled = cfg.enabledDynamicFields.contains(fieldId)
+                    box.addWithMargin(
+                        fieldOrderRow(
+                            positionNumber = index + 1,
+                            fieldId = fieldId,
+                            enabled = enabled,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < order.lastIndex,
+                            accent = cyan,
+                            labelColor = labelColor,
+                            onToggle = {
+                                prefs.setFieldEnabled(fieldId, !enabled)
+                                refreshKeepingScroll()
+                            },
+                            onMoveUp = {
+                                prefs.moveField(fieldId, -1)
+                                refreshKeepingScroll()
+                            },
+                            onMoveDown = {
+                                prefs.moveField(fieldId, 1)
+                                refreshKeepingScroll()
+                            },
+                        ),
+                        topDp = 2,
+                        bottomDp = 4,
+                    )
+                }
+            }
+
+            addSectionBlock(
+                root = root,
+                section = PhaseSection.FIELD_CONFIGS,
+                title = "Configuración por campo (1 a 9)",
+                summary = "Cajas y datos secundarios",
+                accent = green,
+                checked = true,
+            ) { box ->
+                buildPowerConfigBox(box, cyan, green, labelColor)
+                buildBalanceConfigBox(box, cyan, labelColor)
+                buildCadenceConfigBox(box, cyan, labelColor)
+                buildPcoConfigBox(box, cyan, labelColor)
+                buildPositionConfigBox(box, green, labelColor)
+                buildSmoothnessConfigBox(box, cyan, labelColor)
+                buildTorqueEfficiencyConfigBox(box, cyan, labelColor)
+                buildArcConfigBox(
+                    box = box,
+                    title = "8. FASE DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    secondaryLabel = "Longitud del arco",
+                    mode = prefs.fpSecondaryMode,
+                    accent = amber,
+                    labelColor = labelColor,
+                    onModeChanged = {
+                        prefs.fpSecondaryMode = it
+                        prefs.showSecFp = it != ArcSecondaryMode.NONE
+                        refreshKeepingScroll()
+                    },
+                )
+                buildArcConfigBox(
+                    box = box,
+                    title = "9. PICO DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    secondaryLabel = "Longitud del pico",
+                    mode = prefs.pppSecondaryMode,
+                    accent = amber,
+                    labelColor = labelColor,
+                    onModeChanged = {
+                        prefs.pppSecondaryMode = it
+                        prefs.showSecPpp = it != ArcSecondaryMode.NONE
+                        refreshKeepingScroll()
+                    },
+                )
+            }
+
             addSectionBlock(
                 root = root,
                 section = PhaseSection.ROTATION_MODE,
                 title = "Avance de páginas",
-                summary = rotationSummary,
+                summary = if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque",
                 accent = green,
                 checked = hasAnyActiveRotation(),
             ) { box ->
                 box.addFull(
-                    optionBlock(
+                    circleOptionRow(
                         label = "Avance por toque",
-                        help = "Cambia de página al tocar el campo; si activas Auto-loop, se desmarca este modo.",
-                        initial = prefs.pageTapRotation && !prefs.pageAutoLoop,
+                        selected = prefs.pageTapRotation && !prefs.pageAutoLoop,
+                        accent = green,
                         textColor = labelColor,
-                        onChanged = { checked ->
-                            if (checked) {
-                                prefs.pageAutoLoop = false
-                                prefs.pageTapRotation = true
-                                refreshKeepingScroll()
-                            } else if (!prefs.pageAutoLoop) {
-                                prefs.pageTapRotation = true
-                                refreshKeepingScroll()
-                            }
+                        onClick = {
+                            prefs.pageAutoLoop = false
+                            prefs.pageTapRotation = true
+                            refreshKeepingScroll()
                         },
                     ),
                 )
                 box.addFull(
-                    optionBlock(
-                        label = "Auto-loop",
-                        help = "Rota las páginas automáticamente cada X segundos.",
-                        initial = prefs.pageAutoLoop,
+                    circleOptionRow(
+                        label = "Auto-loop (${prefs.autoLoopSeconds} s)",
+                        selected = prefs.pageAutoLoop,
+                        accent = green,
                         textColor = labelColor,
-                        onChanged = { checked ->
-                            prefs.pageAutoLoop = checked
-                            prefs.pageTapRotation = !checked
+                        onClick = {
+                            val next = !prefs.pageAutoLoop
+                            prefs.pageAutoLoop = next
+                            prefs.pageTapRotation = !next
                             refreshKeepingScroll()
                         },
                     ),
@@ -203,86 +254,6 @@ class PhaseFieldsActivity : Activity() {
                 if (prefs.pageAutoLoop) {
                     box.addFull(autoLoopStepper())
                 }
-            }
-
-            // 2) Páginas dinámicas debajo, con el interruptor de campo secundario en CADA caja
-            addSectionBlock(
-                root = root,
-                section = PhaseSection.PAGES,
-                title = "Páginas dinámicas",
-                summary = pagesSummary(),
-                accent = cyan,
-                checked = hasAnyActivePage(),
-            ) { box ->
-                box.addWithMargin(
-                    categorySubBox("POTENCIA", cyan) { sub ->
-                        sub.addFull(optionBlock("Potencia instantánea", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Pot. inst. + Media", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Pot. inst. + Normalizada", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecPower, labelColor) { prefs.showSecPower = it; refreshKeepingScroll() })
-                    },
-                    topDp = 2,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("BALANCE", cyan) { sub ->
-                        sub.addFull(optionBlock("Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Balance % IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecBalance, labelColor) { prefs.showSecBalance = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("CADENCIA", cyan) { sub ->
-                        sub.addFull(optionBlock("Cadencia (rpm) + balance", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecCadence, labelColor) { prefs.showSecCadence = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("PCO", cyan) { sub ->
-                        sub.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecPco, labelColor) { prefs.showSecPco = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("POSICIÓN", green) { sub ->
-                        sub.addFull(optionBlock("Posición (% sent/pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Tiempo sent / pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Veces de pie (cambios)", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecPosition, labelColor) { prefs.showSecPosition = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("FASE DE POTENCIA (FP)", amber) { sub ->
-                        sub.addFull(optionBlock("Rango FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Media FP", null, prefs.showAvgPp, labelColor) { prefs.showAvgPp = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecFp, labelColor) { prefs.showSecFp = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 12,
-                )
-
-                box.addWithMargin(
-                    categorySubBox("PICO DE POTENCIA (PPP)", amber) { sub ->
-                        sub.addFull(optionBlock("Rango Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
-                        sub.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
-                        sub.addFull(secondaryFieldToggle(prefs.showSecPpp, labelColor) { prefs.showSecPpp = it; refreshKeepingScroll() })
-                    },
-                    topDp = 0,
-                    bottomDp = 6,
-                )
             }
         }
 
@@ -295,17 +266,11 @@ class PhaseFieldsActivity : Activity() {
                 accent = cyan,
                 checked = true,
             ) { box ->
-                box.addFull(
-                    bodyText(
-                        "Estilo visual de los diales de ciclo izquierdo y derecho.",
-                        quiet = true,
-                    ),
-                )
                 DynamicCycleStyle.entries.forEach { styleOption ->
                     val isSelected = prefs.dynamicCycleStyle == styleOption
                     box.addWithMargin(
-                        selectableStyleRow(
-                            text = "${styleOption.title} — ${styleOption.subtitle}",
+                        circleOptionRow(
+                            label = "${styleOption.title} — ${styleOption.subtitle}",
                             selected = isSelected,
                             accent = cyan,
                             textColor = labelColor,
@@ -314,8 +279,8 @@ class PhaseFieldsActivity : Activity() {
                                 refreshKeepingScroll()
                             },
                         ),
-                        topDp = 3,
-                        bottomDp = 3,
+                        topDp = 2,
+                        bottomDp = 2,
                     )
                 }
             }
@@ -324,7 +289,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
                 title = "Fila superior (Izq · Centro · Der)",
-                summary = if (cfg.topStripMetrics.isEmpty()) "Sin selección" else cfg.topStripMetrics.joinToString(" · ") { it.tag },
+                summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
                 accent = cyan,
                 checked = cfg.topStripMetrics.isNotEmpty(),
             ) { box ->
@@ -344,7 +309,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
                 title = "Fila inferior (Izq · Centro · Der)",
-                summary = if (cfg.bottomStripMetrics.isEmpty()) "Sin selección" else cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
+                summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
                 accent = amber,
                 checked = cfg.bottomStripMetrics.isNotEmpty(),
             ) { box ->
@@ -369,64 +334,372 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun secondaryFieldToggle(
-        initial: Boolean,
+    private fun fieldOrderRow(
+        positionNumber: Int,
+        fieldId: DynamicFieldId,
+        enabled: Boolean,
+        canMoveUp: Boolean,
+        canMoveDown: Boolean,
+        accent: Int,
         labelColor: Int,
-        onChanged: (Boolean) -> Unit,
+        onToggle: () -> Unit,
+        onMoveUp: () -> Unit,
+        onMoveDown: () -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(6), 0, dpi(2))
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dpi(2), dpi(2), dpi(2), dpi(2))
+
+        val opt = circleOptionRow(
+            label = "$positionNumber. ${fieldId.title}",
+            selected = enabled,
+            accent = accent,
+            textColor = labelColor,
+            onClick = onToggle,
+        )
+        addView(opt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val upBtn = modernButton(
+            text = "↑",
+            selected = canMoveUp,
+            accent = accent,
+            onClick = { if (canMoveUp) onMoveUp() },
+        ).apply {
+            isEnabled = canMoveUp
+            alpha = if (canMoveUp) 1f else 0.35f
+            minWidth = dpi(38)
+            minimumWidth = dpi(38)
+            setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+        }
         addView(
-            View(this@PhaseFieldsActivity).apply {
-                setBackgroundColor(uiTheme().grid)
-                alpha = 0.45f
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    max(1, dpi(1)),
-                ).apply {
-                    bottomMargin = dpi(6)
-                }
+            upBtn,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(36)).apply {
+                leftMargin = dpi(4)
             },
         )
+
+        val downBtn = modernButton(
+            text = "↓",
+            selected = canMoveDown,
+            accent = accent,
+            onClick = { if (canMoveDown) onMoveDown() },
+        ).apply {
+            isEnabled = canMoveDown
+            alpha = if (canMoveDown) 1f else 0.35f
+            minWidth = dpi(38)
+            minimumWidth = dpi(38)
+            setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+        }
         addView(
-            styledCheckBox(
-                label = "Campo secundario debajo",
-                initial = initial,
-                textColor = if (initial) Color.rgb(0, 230, 118) else labelColor,
-                onChanged = onChanged,
-            ).apply {
-                textSize = 13.5f
-                maxLines = 2
-                ellipsize = null
+            downBtn,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(36)).apply {
+                leftMargin = dpi(4)
             },
         )
     }
 
-    private fun buildDynamicFieldSummarySpannable(
-        advanceText: String,
-        pagesText: String,
-        labelAccent: Int,
-        bodyColor: Int,
-    ): SpannableStringBuilder {
-        val sb = SpannableStringBuilder()
+    private fun buildPowerConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        subAccent: Int,
+        labelColor: Int,
+    ) {
+        val mode = prefs.powerSecondaryMode
+        val isSingleSecondary = mode == PowerSecondaryMode.ONE_FTP_PCT || mode == PowerSecondaryMode.ONE_ZONE
 
-        fun appendLabeledLine(prefix: String, content: String, addNewLine: Boolean) {
-            val start = sb.length
-            sb.append(prefix)
-            sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(ForegroundColorSpan(labelAccent), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        box.addWithMargin(
+            categorySubBox("1. POTENCIA (3 CAJAS: INST / MED / NP)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Solo principal (W)",
+                        selected = mode == PowerSecondaryMode.NONE,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.powerSecondaryMode = PowerSecondaryMode.NONE
+                            prefs.showSecPower = false
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Principal + 1 secundario",
+                        selected = isSingleSecondary,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            if (!isSingleSecondary) {
+                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_FTP_PCT
+                                prefs.showSecPower = true
+                                refreshKeepingScroll()
+                            }
+                        },
+                    ),
+                )
+                if (isSingleSecondary) {
+                    sub.addFull(
+                        bodyText("Elige cuál secundario mostrar:", quiet = true).apply {
+                            setPadding(dpi(18), dpi(4), 0, dpi(2))
+                        },
+                    )
+                    sub.addFull(
+                        circleOptionRow(
+                            label = "Solo % FTP",
+                            selected = mode == PowerSecondaryMode.ONE_FTP_PCT,
+                            accent = subAccent,
+                            textColor = labelColor,
+                            onClick = {
+                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_FTP_PCT
+                                refreshKeepingScroll()
+                            },
+                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
+                    )
+                    sub.addFull(
+                        circleOptionRow(
+                            label = "Solo Zona de potencia",
+                            selected = mode == PowerSecondaryMode.ONE_ZONE,
+                            accent = subAccent,
+                            textColor = labelColor,
+                            onClick = {
+                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_ZONE
+                                refreshKeepingScroll()
+                            },
+                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
+                    )
+                }
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Principal + 2 secundarios (% FTP y Zona)",
+                        selected = mode == PowerSecondaryMode.TWO_BOTH,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.powerSecondaryMode = PowerSecondaryMode.TWO_BOTH
+                            prefs.showSecPower = true
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+            },
+        )
+    }
 
-            val valStart = sb.length
-            sb.append(content)
-            sb.setSpan(ForegroundColorSpan(bodyColor), valStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (addNewLine) {
-                sb.append("\n")
-            }
-        }
+    private fun buildBalanceConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val showAvg = prefs.showSecBalance
+        box.addWithMargin(
+            categorySubBox("2. BALANCE (2 CAJAS: IZQ / DER)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Mostrar % medio debajo (secundario)",
+                        selected = showAvg,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.showSecBalance = !showAvg
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+            },
+        )
+    }
 
-        appendLabeledLine("Avance: ", advanceText, addNewLine = true)
-        appendLabeledLine("Páginas: ", pagesText, addNewLine = false)
-        return sb
+    private fun buildCadenceConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val showAvg = prefs.showSecCadence
+        box.addWithMargin(
+            categorySubBox("3. CADENCIA (3 CAJAS: INST / MÍN / MÁX)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Mostrar media debajo de la instantánea",
+                        selected = showAvg,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.showSecCadence = !showAvg
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun buildPcoConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        box.addWithMargin(
+            categorySubBox("4. PCO", accent) { sub ->
+                sub.addFull(
+                    bodyText(
+                        "Se mantiene tal como está configurado actualmente (sin campo secundario opcional).",
+                        quiet = true,
+                    ).apply {
+                        setTextColor(labelColor)
+                    },
+                )
+            },
+        )
+    }
+
+    private fun buildPositionConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val showTime = prefs.showSecPosition
+        box.addWithMargin(
+            categorySubBox("5. POSICIÓN (2 CAJAS: %·TIEMPO / VECES DE PIE)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Mostrar tiempo debajo del % (caja izquierda)",
+                        selected = showTime,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.showSecPosition = !showTime
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+                sub.addFull(
+                    bodyText(
+                        "Caja derecha: veces que se ha estado de pie.",
+                        quiet = true,
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun buildSmoothnessConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val showAvg = prefs.showSecSmoothness
+        box.addWithMargin(
+            categorySubBox("6. SUAVIDAD DE PEDALEO (2 CAJAS: IZQ / DER)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Mostrar media debajo en cada pierna",
+                        selected = showAvg,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.showSecSmoothness = !showAvg
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun buildTorqueEfficiencyConfigBox(
+        box: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val showAvg = prefs.showSecTorqueEfficiency
+        box.addWithMargin(
+            categorySubBox("7. EFICIENCIA DEL PAR (2 CAJAS: IZQ / DER)", accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Mostrar media debajo en cada pierna",
+                        selected = showAvg,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            prefs.showSecTorqueEfficiency = !showAvg
+                            refreshKeepingScroll()
+                        },
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun buildArcConfigBox(
+        box: LinearLayout,
+        title: String,
+        secondaryLabel: String,
+        mode: ArcSecondaryMode,
+        accent: Int,
+        labelColor: Int,
+        onModeChanged: (ArcSecondaryMode) -> Unit,
+    ) {
+        val isSingleSecondary = mode == ArcSecondaryMode.ONE_AVG || mode == ArcSecondaryMode.ONE_LENGTH
+        box.addWithMargin(
+            categorySubBox(title, accent) { sub ->
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Solo principal (superior / inferior)",
+                        selected = mode == ArcSecondaryMode.NONE,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = { onModeChanged(ArcSecondaryMode.NONE) },
+                    ),
+                )
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Principal + 1 secundario",
+                        selected = isSingleSecondary,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = {
+                            if (!isSingleSecondary) {
+                                onModeChanged(ArcSecondaryMode.ONE_AVG)
+                            }
+                        },
+                    ),
+                )
+                if (isSingleSecondary) {
+                    sub.addFull(
+                        bodyText("Elige cuál secundario mostrar:", quiet = true).apply {
+                            setPadding(dpi(18), dpi(4), 0, dpi(2))
+                        },
+                    )
+                    sub.addFull(
+                        circleOptionRow(
+                            label = "Solo Media",
+                            selected = mode == ArcSecondaryMode.ONE_AVG,
+                            accent = accent,
+                            textColor = labelColor,
+                            onClick = { onModeChanged(ArcSecondaryMode.ONE_AVG) },
+                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
+                    )
+                    sub.addFull(
+                        circleOptionRow(
+                            label = "Solo $secondaryLabel",
+                            selected = mode == ArcSecondaryMode.ONE_LENGTH,
+                            accent = accent,
+                            textColor = labelColor,
+                            onClick = { onModeChanged(ArcSecondaryMode.ONE_LENGTH) },
+                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
+                    )
+                }
+                sub.addFull(
+                    circleOptionRow(
+                        label = "Principal + 2 secundarios (Media y $secondaryLabel)",
+                        selected = mode == ArcSecondaryMode.TWO_BOTH,
+                        accent = accent,
+                        textColor = labelColor,
+                        onClick = { onModeChanged(ArcSecondaryMode.TWO_BOTH) },
+                    ),
+                )
+            },
+        )
     }
 
     private fun buildGroupedStripSelector(
@@ -442,12 +715,6 @@ class PhaseFieldsActivity : Activity() {
         val safeSlot = currentSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
         onSelectSlot(safeSlot)
 
-        box.addFull(
-            bodyText(
-                "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
-                quiet = true,
-            ),
-        )
         box.addWithMargin(
             slotSelectorRow(
                 selectedSlot = safeSlot,
@@ -458,63 +725,34 @@ class PhaseFieldsActivity : Activity() {
                     refreshKeepingScroll()
                 },
             ),
-            topDp = 4,
+            topDp = 2,
             bottomDp = 8,
         )
 
         val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
-        val categories = linkedMapOf<String, MutableList<BottomStripMetric>>()
         BottomStripMetric.entries.forEach { metric ->
-            val cat = metricCategoryName(metric)
-            categories.getOrPut(cat) { mutableListOf() }.add(metric)
-        }
-
-        categories.forEach { (catTitle, metricsInCat) ->
-            box.addWithMargin(
-                categorySubBox(catTitle, accent) { sub ->
-                    metricsInCat.forEach { metric ->
-                        val isInCurrentSlot = currentSlotMetric == metric
-                        val sameRowPos = slotMetrics.indexOf(metric)
-                        val blockedByOther = otherRowMetrics.contains(metric)
-                        val otherLabel = if (isTopRow) "fila inferior" else "fila superior"
-                        val statusHint = when {
-                            isInCurrentSlot -> " · En ${slotName(safeSlot)}"
-                            sameRowPos >= 0 -> " · En ${slotName(sameRowPos)} (intercambia)"
-                            blockedByOther -> " · En $otherLabel (no disponible)"
-                            else -> ""
-                        }
-                        sub.addFull(
-                            exclusiveMetricBlock(
-                                label = "${metric.tag} — ${metric.label}$statusHint",
-                                checked = isInCurrentSlot,
-                                enabled = !blockedByOther,
-                                textColor = labelColor,
-                                onChanged = {
-                                    prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
-                                    refreshKeepingScroll()
-                                },
-                            ),
-                        )
-                    }
-                },
-                topDp = 0,
-                bottomDp = 10,
+            val isInCurrentSlot = currentSlotMetric == metric
+            val sameRowPos = slotMetrics.indexOf(metric)
+            val blockedByOther = otherRowMetrics.contains(metric)
+            val suffix = when {
+                isInCurrentSlot -> " · ${slotName(safeSlot)}"
+                sameRowPos >= 0 -> " · En ${slotName(sameRowPos)}"
+                blockedByOther -> " · En otra fila"
+                else -> ""
+            }
+            box.addFull(
+                circleOptionRow(
+                    label = "${metric.tag} — ${metric.label}$suffix",
+                    selected = isInCurrentSlot,
+                    accent = accent,
+                    textColor = labelColor,
+                    enabled = !blockedByOther,
+                    onClick = {
+                        prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
+                        refreshKeepingScroll()
+                    },
+                ),
             )
-        }
-    }
-
-    private fun metricCategoryName(metric: BottomStripMetric): String {
-        val n = metric.name.uppercase()
-        val l = metric.label.lowercase()
-        return when {
-            n.contains("VEL") || n.contains("SPEED") || n.contains("MED") || l.contains("velocidad") -> "VELOCIDAD"
-            n.contains("DIST") || l.contains("distancia") -> "DISTANCIA"
-            n.contains("PEND") || n.contains("ALT") || n.contains("ASC") || n.contains("SLOPE") || l.contains("pendiente") || l.contains("ascenso") -> "ALTIMETRÍA"
-            n.contains("CAD") || l.contains("cadencia") || n.contains("rpm") -> "CADENCIA"
-            n.contains("HR") || n.contains("FC") || n.contains("cardíaca") || n.contains("pulso") || l.contains("ppm") -> "FRECUENCIA CARDÍACA"
-            n.contains("POW") || n.contains("POT") || n.contains("potencia") || n.contains("watts") -> "POTENCIA"
-            n.contains("TIME") || n.contains("TIEMPO") || n.contains("DUR") || l.contains("tiempo") || l.contains("hora") -> "TIEMPO"
-            else -> "OTRAS MÉTRICAS"
         }
     }
 
@@ -539,49 +777,6 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun selectableStyleRow(
-        text: String,
-        selected: Boolean,
-        accent: Int,
-        textColor: Int,
-        onClick: () -> Unit,
-    ): LinearLayout {
-        val night = isNight()
-        val rowBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(8f)
-            setColor(
-                when {
-                    selected && night -> Color.rgb(16, 48, 68)
-                    selected -> Color.rgb(218, 245, 255)
-                    night -> Color.rgb(15, 21, 31)
-                    else -> Color.rgb(232, 238, 245)
-                },
-            )
-            setStroke(
-                max(1, dpi(if (selected) 2 else 1)),
-                if (selected) accent else if (night) Color.rgb(42, 58, 82) else Color.rgb(182, 194, 210),
-            )
-        }
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rowBg
-            setPadding(dpi(8), dpi(6), dpi(10), dpi(6))
-            val cb = styledCheckBox(
-                label = text,
-                initial = selected,
-                textColor = if (selected) Color.rgb(0, 230, 118) else textColor,
-                onChanged = { onClick() },
-            ).apply {
-                maxLines = 3
-                ellipsize = null
-            }
-            addView(cb, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            setOnClickListener { onClick() }
-        }
-    }
-
     private fun slotSelectorRow(
         selectedSlot: Int,
         slotMetrics: List<BottomStripMetric>,
@@ -593,9 +788,8 @@ class PhaseFieldsActivity : Activity() {
 
         for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
             val tag = slotMetrics.getOrNull(i)?.tag ?: "—"
-            val prefix = if (selectedSlot == i) "✓ " else ""
             val btn = modernButton(
-                text = "$prefix${slotName(i).take(3).uppercase()}\n$tag",
+                text = "${slotName(i).take(3).uppercase()}\n$tag",
                 selected = selectedSlot == i,
                 accent = accent,
                 onClick = { onSelectSlot(i) },
@@ -614,52 +808,6 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun exclusiveMetricBlock(
-        label: String,
-        checked: Boolean,
-        enabled: Boolean,
-        textColor: Int,
-        onChanged: (Boolean) -> Unit,
-    ): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(5), 0, dpi(5))
-        val effectiveColor = when {
-            checked -> Color.rgb(0, 230, 118)
-            !enabled -> uiTheme().quiet
-            else -> textColor
-        }
-        val cb = styledCheckBox(
-            label = label,
-            initial = checked,
-            textColor = effectiveColor,
-            onChanged = { newChecked ->
-                if (enabled) onChanged(newChecked)
-            },
-        ).apply {
-            textSize = 13.5f
-            isEnabled = enabled
-            alpha = if (enabled) 1f else 0.48f
-            maxLines = 2
-            ellipsize = null
-        }
-        addView(cb)
-    }
-
-    private fun pagesSummary(): String {
-        val active = listOfNotNull(
-            if (prefs.showNowPpRange || prefs.showAvgPp) "FP" else null,
-            if (prefs.showNowPppRange || prefs.showAvgPpp) "Pico" else null,
-            if (prefs.showBalanceCadencePage) "Balance·Cadencia" else null,
-            if (prefs.showPcoPage) "PCO" else null,
-            if (prefs.showPositionPage) "Pos %" else null,
-            if (prefs.showPositionTimePage) "Tiempo" else null,
-            if (prefs.showPowerInstantPage) "Pot" else null,
-            if (prefs.showPowerAvgPage) "Pot+Med" else null,
-            if (prefs.showPowerNormPage) "Pot+NP" else null,
-        )
-        return if (active.isEmpty()) "Sin páginas seleccionadas" else active.joinToString(" · ")
-    }
-
     private fun autoLoopStepper(): LinearLayout = stepperCard(
         title = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s",
         subtitle = "Rango 2–60 s",
@@ -674,8 +822,13 @@ class PhaseFieldsActivity : Activity() {
     )
 
     private fun addSectionBlock(
-        root: LinearLayout, section: PhaseSection, title: String, summary: String,
-        accent: Int, checked: Boolean, buildContent: (LinearLayout) -> Unit,
+        root: LinearLayout,
+        section: PhaseSection,
+        title: String,
+        summary: String,
+        accent: Int,
+        checked: Boolean,
+        buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedSection == section
         val secCard = cardContainer(accentBorder = isOpen || checked).apply {
@@ -694,19 +847,6 @@ class PhaseFieldsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpi(4), dpi(2), dpi(4), dpi(2))
         }
-        val sectionCheck = styledCheckBox(
-            label = "",
-            initial = checked,
-            textColor = if (checked) Color.rgb(0, 230, 118) else uiTheme().text,
-            onChanged = {
-                expandedSection = if (expandedSection == section) null else section
-                refreshKeepingScroll()
-            },
-        ).apply {
-            minWidth = 0
-            minimumWidth = 0
-        }
-        headerRow.addView(sectionCheck, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val headerBtn = modernButton(
             text = "$title\n$summary",
@@ -723,7 +863,7 @@ class PhaseFieldsActivity : Activity() {
             minHeight = dpi(58)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
         }
-        headerRow.addView(headerBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        headerRow.addView(headerBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         secCard.addFull(headerRow)
 
         if (isOpen) {
@@ -739,7 +879,10 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun stepperCard(
-        title: String, subtitle: String, onMinus: () -> Unit, onPlus: () -> Unit,
+        title: String,
+        subtitle: String,
+        onMinus: () -> Unit,
+        onPlus: () -> Unit,
     ): LinearLayout {
         val night = isNight()
         val boxBg = GradientDrawable().apply {
@@ -788,36 +931,10 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun subSectionText(title: String, color: Int): TextView = bodyText(title).apply {
-        textSize = 14f
+        textSize = 13.5f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
         setPadding(0, dpi(2), 0, dpi(6))
-    }
-
-    private fun optionBlock(
-        label: String, help: String?, initial: Boolean, textColor: Int, onChanged: (Boolean) -> Unit,
-    ): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(5), 0, dpi(5))
-        val cb = styledCheckBox(
-            label = label,
-            initial = initial,
-            textColor = if (initial) Color.rgb(0, 230, 118) else textColor,
-            onChanged = onChanged,
-        ).apply {
-            textSize = 13.5f
-            maxLines = 2
-            ellipsize = null
-        }
-        addView(cb)
-        if (!help.isNullOrBlank()) {
-            addView(
-                bodyText(help, quiet = true).apply {
-                    textSize = 13f
-                    setPadding(dpi(30), dpi(2), 0, dpi(2))
-                },
-            )
-        }
     }
 
     companion object {

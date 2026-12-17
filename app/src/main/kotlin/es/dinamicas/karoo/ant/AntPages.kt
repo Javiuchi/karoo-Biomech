@@ -27,6 +27,14 @@ enum class RiderPosition {
 
 data class PowerOnlyPage(val powerW: Int?, val cadenceRpm: Int?, val balanceRightPct: Int?)
 
+/** Página ANT+ 0x13: Eficiencia del par (TE) y Suavidad de pedaleo (PS) en % (resolución 0.5%). */
+data class TorqueSmoothnessPage(
+    val leftTorqueEfficiencyPct: Double?,
+    val rightTorqueEfficiencyPct: Double?,
+    val leftSmoothnessPct: Double?,
+    val rightSmoothnessPct: Double?,
+)
+
 /** Ángulos en grados (0° = biela vertical arriba, en el sentido del pedaleo). */
 data class ForceAnglePage(
     val isLeft: Boolean,
@@ -47,6 +55,7 @@ data class ManufacturerPage(val manufacturerId: Int, val modelNumber: Int)
 
 object AntPages {
     const val POWER_ONLY = 0x10
+    const val TORQUE_SMOOTHNESS = 0x13
     const val RIGHT_FORCE_ANGLE = 0xE0
     const val LEFT_FORCE_ANGLE = 0xE1
     const val PEDAL_POSITION = 0xE2
@@ -74,6 +83,26 @@ object AntPages {
             // Bit 7 a 1 = el porcentaje (bits 0-6) es del pedal derecho. Si está a 0, el lado es indeterminado.
             balanceRightPct = if (balRaw == 0xFF || (balRaw and 0x80) == 0) null
             else (balRaw and 0x7F).takeIf { it <= 100 },
+        )
+    }
+
+    /** Página 0x13: byte 2 = TE izq (0.5%), byte 3 = TE der (0.5%), byte 4 = PS izq (0.5%), byte 5 = PS der o combinado (0.5%). */
+    fun parseTorqueSmoothness(p: ByteArray): TorqueSmoothnessPage? {
+        if (p.size < 8 || p.u(0) != TORQUE_SMOOTHNESS) return null
+        fun halfPct(raw: Int): Double? =
+            if (raw == 0xFF) null else (raw * 0.5).coerceIn(0.0, 100.0)
+
+        val teL = halfPct(p.u(2))
+        val teR = halfPct(p.u(3))
+        val psL = halfPct(p.u(4))
+        val psRRaw = p.u(5)
+        val psR = if (psRRaw == 0xFE) psL else halfPct(psRRaw)
+
+        return TorqueSmoothnessPage(
+            leftTorqueEfficiencyPct = teL,
+            rightTorqueEfficiencyPct = teR,
+            leftSmoothnessPct = psL,
+            rightSmoothnessPct = psR,
         )
     }
 

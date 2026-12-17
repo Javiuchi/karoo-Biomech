@@ -16,6 +16,32 @@ enum class PageRotationMode {
     AUTO_LOOP,
 }
 
+enum class DynamicFieldId(val title: String) {
+    POWER("Potencia"),
+    BALANCE("Balance"),
+    CADENCE("Cadencia"),
+    PCO("PCO"),
+    POSITION("Posición"),
+    SMOOTHNESS("Suavidad de pedaleo"),
+    TORQUE_EFFICIENCY("Eficiencia del par"),
+    POWER_PHASE("Fase de potencia"),
+    PEAK_POWER_PHASE("Pico de potencia"),
+}
+
+enum class PowerSecondaryMode {
+    NONE,
+    ONE_FTP_PCT,
+    ONE_ZONE,
+    TWO_BOTH,
+}
+
+enum class ArcSecondaryMode {
+    NONE,
+    ONE_AVG,
+    ONE_LENGTH,
+    TWO_BOTH,
+}
+
 enum class DynamicCycleStyle(
     val id: Int,
     val title: String,
@@ -66,12 +92,19 @@ enum class BottomStripMetric(
 data class PhaseDisplayConfig(
     val autoLoopSeconds: Int = 4,
     val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
-    val showDynamicSecondaryField: Boolean = true,
-    val showSecPower: Boolean = true,
+    val dynamicFieldOrder: List<DynamicFieldId> = DynamicFieldId.entries,
+    val enabledDynamicFields: List<DynamicFieldId> = DynamicFieldId.entries,
+    val powerSecondaryMode: PowerSecondaryMode = PowerSecondaryMode.TWO_BOTH,
     val showSecBalance: Boolean = true,
     val showSecCadence: Boolean = true,
-    val showSecPco: Boolean = true,
     val showSecPosition: Boolean = true,
+    val showSecSmoothness: Boolean = true,
+    val showSecTorqueEfficiency: Boolean = true,
+    val fpSecondaryMode: ArcSecondaryMode = ArcSecondaryMode.TWO_BOTH,
+    val pppSecondaryMode: ArcSecondaryMode = ArcSecondaryMode.TWO_BOTH,
+    val showDynamicSecondaryField: Boolean = true,
+    val showSecPower: Boolean = true,
+    val showSecPco: Boolean = true,
     val showSecFp: Boolean = true,
     val showSecPpp: Boolean = true,
     val showPageFp: Boolean = true,
@@ -148,6 +181,90 @@ class Prefs(private val context: Context) {
     private fun saveTone(key: String, tone: AlertToneProfile) {
         sp.edit().putString(key, tone.name).apply()
     }
+
+    private fun parseFieldList(key: String, defaultList: List<DynamicFieldId>): List<DynamicFieldId> {
+        val raw = sp.getString(key, null)
+        if (raw.isNullOrBlank()) return defaultList
+        val parsed = raw.split(",")
+            .mapNotNull { item ->
+                runCatching { DynamicFieldId.valueOf(item.trim()) }.getOrNull()
+            }
+            .distinct()
+        return if (parsed.isEmpty()) defaultList else parsed
+    }
+
+    private fun writeFieldList(key: String, list: List<DynamicFieldId>) {
+        sp.edit()
+            .putString(key, list.distinct().joinToString(",") { it.name })
+            .apply()
+    }
+
+    var dynamicFieldOrder: List<DynamicFieldId>
+        get() {
+            val saved = parseFieldList(KEY_DYNAMIC_FIELD_ORDER, DynamicFieldId.entries)
+            val missing = DynamicFieldId.entries.filter { !saved.contains(it) }
+            return saved + missing
+        }
+        set(value) {
+            val merged = value.distinct() + DynamicFieldId.entries.filter { !value.contains(it) }
+            writeFieldList(KEY_DYNAMIC_FIELD_ORDER, merged)
+        }
+
+    var enabledDynamicFields: List<DynamicFieldId>
+        get() = parseFieldList(KEY_ENABLED_DYNAMIC_FIELDS, DynamicFieldId.entries)
+        set(value) = writeFieldList(KEY_ENABLED_DYNAMIC_FIELDS, value)
+
+    fun isFieldEnabled(field: DynamicFieldId): Boolean = enabledDynamicFields.contains(field)
+
+    fun setFieldEnabled(field: DynamicFieldId, enabled: Boolean) {
+        val current = enabledDynamicFields.toMutableList()
+        if (enabled) {
+            if (!current.contains(field)) current.add(field)
+        } else {
+            current.remove(field)
+        }
+        enabledDynamicFields = current
+    }
+
+    fun moveField(field: DynamicFieldId, delta: Int) {
+        val order = dynamicFieldOrder.toMutableList()
+        val idx = order.indexOf(field)
+        if (idx < 0) return
+        val target = (idx + delta).coerceIn(0, order.lastIndex)
+        if (target == idx) return
+        val item = order.removeAt(idx)
+        order.add(target, item)
+        dynamicFieldOrder = order
+    }
+
+    var powerSecondaryMode: PowerSecondaryMode
+        get() {
+            val raw = sp.getString(KEY_POWER_SECONDARY_MODE, PowerSecondaryMode.TWO_BOTH.name)
+            return runCatching { PowerSecondaryMode.valueOf(raw ?: "") }.getOrDefault(PowerSecondaryMode.TWO_BOTH)
+        }
+        set(value) = sp.edit().putString(KEY_POWER_SECONDARY_MODE, value.name).apply()
+
+    var showSecSmoothness: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_SMOOTHNESS, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_SMOOTHNESS, value).apply()
+
+    var showSecTorqueEfficiency: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_TORQUE_EFFICIENCY, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_TORQUE_EFFICIENCY, value).apply()
+
+    var fpSecondaryMode: ArcSecondaryMode
+        get() {
+            val raw = sp.getString(KEY_FP_SECONDARY_MODE, ArcSecondaryMode.TWO_BOTH.name)
+            return runCatching { ArcSecondaryMode.valueOf(raw ?: "") }.getOrDefault(ArcSecondaryMode.TWO_BOTH)
+        }
+        set(value) = sp.edit().putString(KEY_FP_SECONDARY_MODE, value.name).apply()
+
+    var pppSecondaryMode: ArcSecondaryMode
+        get() {
+            val raw = sp.getString(KEY_PPP_SECONDARY_MODE, ArcSecondaryMode.TWO_BOTH.name)
+            return runCatching { ArcSecondaryMode.valueOf(raw ?: "") }.getOrDefault(ArcSecondaryMode.TWO_BOTH)
+        }
+        set(value) = sp.edit().putString(KEY_PPP_SECONDARY_MODE, value.name).apply()
 
     var dynamicCycleStyle: DynamicCycleStyle
         get() = DynamicCycleStyle.fromId(sp.getInt(KEY_DYNAMIC_CYCLE_STYLE, DynamicCycleStyle.MINIMAL_ARC.id))
@@ -271,66 +388,6 @@ class Prefs(private val context: Context) {
                 }
             }
             target[safeSlot] = metric
-        }
-
-        topStripMetrics = top
-        bottomStripMetrics = bot
-        return topStripMetrics to bottomStripMetrics
-    }
-
-    fun toggleTopStripMetric(metric: BottomStripMetric): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
-        val top = topStripMetrics.toMutableList()
-        val bot = bottomStripMetrics.toMutableList()
-
-        if (top.contains(metric)) {
-            if (top.size > 1) {
-                top.remove(metric)
-            }
-        } else {
-            if (bot.contains(metric)) {
-                if (bot.size > 1) {
-                    bot.remove(metric)
-                } else {
-                    val replacement = BottomStripMetric.entries.firstOrNull {
-                        !top.contains(it) && !bot.contains(it) && it != metric
-                    } ?: return topStripMetrics to bottomStripMetrics
-                    bot[bot.indexOf(metric)] = replacement
-                }
-            }
-            if (top.size >= BottomStripMetric.MAX_STRIP_METRICS) {
-                top.removeAt(top.lastIndex)
-            }
-            top.add(metric)
-        }
-
-        topStripMetrics = top
-        bottomStripMetrics = bot
-        return topStripMetrics to bottomStripMetrics
-    }
-
-    fun toggleBottomStripMetric(metric: BottomStripMetric): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
-        val top = topStripMetrics.toMutableList()
-        val bot = bottomStripMetrics.toMutableList()
-
-        if (bot.contains(metric)) {
-            if (bot.size > 1) {
-                bot.remove(metric)
-            }
-        } else {
-            if (top.contains(metric)) {
-                if (top.size > 1) {
-                    top.remove(metric)
-                } else {
-                    val replacement = BottomStripMetric.entries.firstOrNull {
-                        !top.contains(it) && !bot.contains(it) && it != metric
-                    } ?: return topStripMetrics to bottomStripMetrics
-                    top[top.indexOf(metric)] = replacement
-                }
-            }
-            if (bot.size >= BottomStripMetric.MAX_STRIP_METRICS) {
-                bot.removeAt(bot.lastIndex)
-            }
-            bot.add(metric)
         }
 
         topStripMetrics = top
@@ -507,12 +564,19 @@ class Prefs(private val context: Context) {
         return PhaseDisplayConfig(
             autoLoopSeconds = autoLoopSeconds,
             dynamicCycleStyle = dynamicCycleStyle,
-            showDynamicSecondaryField = showDynamicSecondaryField,
-            showSecPower = showSecPower,
+            dynamicFieldOrder = dynamicFieldOrder,
+            enabledDynamicFields = enabledDynamicFields,
+            powerSecondaryMode = powerSecondaryMode,
             showSecBalance = showSecBalance,
             showSecCadence = showSecCadence,
-            showSecPco = showSecPco,
             showSecPosition = showSecPosition,
+            showSecSmoothness = showSecSmoothness,
+            showSecTorqueEfficiency = showSecTorqueEfficiency,
+            fpSecondaryMode = fpSecondaryMode,
+            pppSecondaryMode = pppSecondaryMode,
+            showDynamicSecondaryField = showDynamicSecondaryField,
+            showSecPower = showSecPower,
+            showSecPco = showSecPco,
             showSecFp = showSecFp,
             showSecPpp = showSecPpp,
             showPageFp = fpEnabled,
@@ -584,6 +648,14 @@ class Prefs(private val context: Context) {
 
     companion object {
         private const val PREFS_NAME = "karoo_biomech_prefs"
+
+        private const val KEY_DYNAMIC_FIELD_ORDER = "dynamic_field_order"
+        private const val KEY_ENABLED_DYNAMIC_FIELDS = "enabled_dynamic_fields"
+        private const val KEY_POWER_SECONDARY_MODE = "power_secondary_mode"
+        private const val KEY_SHOW_SEC_SMOOTHNESS = "show_sec_smoothness"
+        private const val KEY_SHOW_SEC_TORQUE_EFFICIENCY = "show_sec_torque_efficiency"
+        private const val KEY_FP_SECONDARY_MODE = "fp_secondary_mode"
+        private const val KEY_PPP_SECONDARY_MODE = "ppp_secondary_mode"
 
         private const val KEY_DYNAMIC_CYCLE_STYLE = "dynamic_cycle_style"
         private const val KEY_SHOW_DYNAMIC_SECONDARY_FIELD = "show_dynamic_secondary_field"

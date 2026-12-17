@@ -131,6 +131,90 @@ fun Context.styledCheckBox(
     setOnCheckedChangeListener { _, checked -> onChanged(checked) }
 }
 
+fun Context.circleOptionRow(
+    label: String,
+    selected: Boolean,
+    accent: Int = accentCyan,
+    textColor: Int = uiTheme().text,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): LinearLayout {
+    val night = isNight()
+    val outerSize = dpi(20)
+    val ringStroke = max(2, dpi(2))
+    val activeColor = if (selected) Color.rgb(0, 230, 118) else accent
+
+    val circleDrawable = object : Drawable() {
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = ringStroke.toFloat()
+            color = if (selected) activeColor else if (night) Color.rgb(165, 180, 200) else Color.rgb(90, 105, 125)
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = activeColor
+        }
+
+        override fun draw(canvas: Canvas) {
+            val cx = bounds.exactCenterX()
+            val cy = bounds.exactCenterY()
+            val rOuter = min(bounds.width(), bounds.height()) * 0.5f - ringStroke * 0.5f
+            canvas.drawCircle(cx, cy, max(4f, rOuter), ringPaint)
+            if (selected) {
+                canvas.drawCircle(cx, cy, max(2.5f, rOuter * 0.48f), dotPaint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            ringPaint.alpha = alpha
+            dotPaint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            ringPaint.colorFilter = colorFilter
+            dotPaint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+        override fun getIntrinsicWidth(): Int = outerSize
+        override fun getIntrinsicHeight(): Int = outerSize
+    }
+
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dpi(4), dpi(6), dpi(4), dpi(6))
+        isEnabled = enabled
+        alpha = if (enabled) 1f else 0.45f
+
+        val indicator = View(this@circleOptionRow).apply {
+            background = circleDrawable
+            layoutParams = LinearLayout.LayoutParams(outerSize, outerSize).apply {
+                rightMargin = dpi(10)
+            }
+        }
+
+        val tv = TextView(this@circleOptionRow).apply {
+            text = label
+            textSize = 13.5f
+            maxLines = 2
+            setSingleLine(false)
+            ellipsize = null
+            setTextColor(if (selected) Color.rgb(0, 230, 118) else textColor)
+            typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        addView(indicator)
+        addView(tv)
+        setOnClickListener {
+            if (enabled) onClick()
+        }
+    }
+}
+
 fun Context.cardContainer(accentBorder: Boolean = false): LinearLayout {
     val night = isNight()
     val bg = GradientDrawable().apply {
