@@ -269,6 +269,8 @@ class SettingsActivity : Activity() {
                             selectMeter(meter.deviceNumber)
                         }.apply {
                             minHeight = dpi(48)
+                            maxLines = 2
+                            ellipsize = null
                             gravity = Gravity.START or Gravity.CENTER_VERTICAL
                             setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
                         },
@@ -286,6 +288,8 @@ class SettingsActivity : Activity() {
                         selectMeter(0)
                     }.apply {
                         minHeight = dpi(44)
+                        maxLines = 2
+                        ellipsize = null
                         setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
                     },
                 )
@@ -539,6 +543,17 @@ class SettingsActivity : Activity() {
             invalidate()
         }
 
+        private fun fitTextSize(text: String, maxWidth: Float, preferredSize: Float, minSize: Float): Float {
+            if (maxWidth <= 4f) return minSize
+            var sz = preferredSize
+            textPaint.textSize = sz
+            while (sz > minSize && textPaint.measureText(text) > maxWidth) {
+                sz -= 0.5f
+                textPaint.textSize = sz
+            }
+            return sz
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val w = width.toFloat()
@@ -563,14 +578,14 @@ class SettingsActivity : Activity() {
             canvas.drawRoundRect(rectF, r, r, strokePaint)
 
             val dotR = min(h * 0.14f, dp(7f))
-            val dotCx = rectF.left + dp(16f)
+            val dotCx = rectF.left + dp(14f)
             val cy = rectF.centerY()
             fillPaint.color = accent
             canvas.drawCircle(dotCx, cy, dotR, fillPaint)
 
-            val leftX = dotCx + dp(14f)
-            val titleSz = min(h * 0.24f, dp(15f))
-            val subSz = min(h * 0.21f, dp(13f))
+            val leftX = dotCx + dp(12f)
+            val rightMargin = dp(10f)
+            val availW = max(20f, rectF.right - leftX - rightMargin)
 
             val idLabel = if (deviceNumber == 0) "SIN ID" else "ID #$deviceNumber"
             val stateLabel = when (status) {
@@ -581,23 +596,22 @@ class SettingsActivity : Activity() {
                 AntLinkStatus.NO_ANT_SERVICE -> "SIN ANT+"
                 AntLinkStatus.STOPPED -> "EN ESPERA"
             }
+            val titleLine = "$idLabel · $stateLabel"
+            val dynTxt = if (hasDynamics) "FP/PICO/PCO OK" else "SIN DINÁMICAS"
+            val subLine = "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt"
 
             textPaint.typeface = Typeface.DEFAULT_BOLD
-            textPaint.color = theme.text
+            val titleSz = fitTextSize(titleLine, availW, min(h * 0.24f, dp(15f)), dp(10f))
             textPaint.textSize = titleSz
+            textPaint.color = theme.text
             textPaint.textAlign = Paint.Align.LEFT
-            canvas.drawText("$idLabel · $stateLabel", leftX, cy - subSz * 0.35f, textPaint)
+            canvas.drawText(titleLine, leftX, cy - dp(4f), textPaint)
 
             textPaint.typeface = Typeface.DEFAULT
-            textPaint.color = theme.quiet
+            val subSz = fitTextSize(subLine, availW, min(h * 0.21f, dp(13f)), dp(9.5f))
             textPaint.textSize = subSz
-            val dynTxt = if (hasDynamics) "FP/PICO/PCO OK" else "SIN DINÁMICAS"
-            canvas.drawText(
-                "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt",
-                leftX,
-                cy + titleSz * 0.82f,
-                textPaint,
-            )
+            textPaint.color = theme.quiet
+            canvas.drawText(subLine, leftX, cy + subSz + dp(2f), textPaint)
         }
     }
 

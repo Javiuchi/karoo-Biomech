@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.LogRow
 import es.dinamicas.karoo.data.RideStore
 import es.dinamicas.karoo.data.RideSummary
@@ -196,12 +195,21 @@ class RideDetailActivity : Activity() {
     }
 
     private fun renderPhaseSection(card: LinearLayout, a: SegmentSummary) {
-        card.addFull(sectionText("Fase de potencia (media)"))
         card.addFull(
-            CranksView(this).apply {
-                data = Snapshot(0L, ppLeft = a.ppLeft, pppLeft = a.pppLeft, ppRight = a.ppRight, pppRight = a.pppRight)
+            sectionText("Fase de potencia (media)").apply {
+                setPadding(0, 0, 0, 0)
             },
-            dpi(220),
+        )
+        val cranks = CranksView(this).apply {
+            data = Snapshot(0L, ppLeft = a.ppLeft, pppLeft = a.pppLeft, ppRight = a.ppRight, pppRight = a.pppRight)
+            setPadding(0, 0, 0, 0)
+        }
+        card.addView(
+            cranks,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpi(182)).apply {
+                topMargin = 0
+                bottomMargin = 0
+            },
         )
         card.addFull(
             bodyText(
@@ -209,24 +217,33 @@ class RideDetailActivity : Activity() {
                     "pico ${DynamicsPainter.anglesText(a.pppLeft)} (${DynamicsPainter.deg(a.pppLeft?.arc)})\n" +
                     "Derecha: ${DynamicsPainter.anglesText(a.ppRight)} (${DynamicsPainter.deg(a.ppRight?.arc)}) · " +
                     "pico ${DynamicsPainter.anglesText(a.pppRight)} (${DynamicsPainter.deg(a.pppRight?.arc)})",
-            ).apply { setPadding(0, dpi(2), 0, 0) },
+            ).apply { setPadding(0, dpi(1), 0, 0) },
         )
     }
 
     private fun renderPcoSection(card: LinearLayout, a: SegmentSummary) {
-        card.addFull(sectionText("Desplazamiento del centro de la plataforma"))
         card.addFull(
-            PedalsView(this).apply {
-                left = a.pcoLeft
-                right = a.pcoRight
+            sectionText("Desplazamiento del centro de la plataforma").apply {
+                setPadding(0, 0, 0, 0)
             },
-            dpi(125),
+        )
+        val pedals = PedalsView(this).apply {
+            left = a.pcoLeft
+            right = a.pcoRight
+            setPadding(0, 0, 0, 0)
+        }
+        card.addView(
+            pedals,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpi(96)).apply {
+                topMargin = 0
+                bottomMargin = dpi(2)
+            },
         )
         card.addFull(
             bodyText(
                 "Izquierdo ${pco(a.pcoLeft)} (dispersión ${a.pcoLeftSd?.let { String.format(Locale.US, "%.1f mm", it) } ?: "—"}) · " +
                     "derecho ${pco(a.pcoRight)} (dispersión ${a.pcoRightSd?.let { String.format(Locale.US, "%.1f mm", it) } ?: "—"})",
-            ).apply { setPadding(0, dpi(2), 0, 0) },
+            ).apply { setPadding(0, dpi(1), 0, 0) },
         )
     }
 

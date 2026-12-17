@@ -43,7 +43,7 @@ class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
     private var expandedGroup: AlertGroup? = null
-    private val previewScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val previewScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var previewJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,31 +73,31 @@ class WarningsActivity : Activity() {
     private fun playTonePreview(tone: AlertToneProfile) {
         if (tone == AlertToneProfile.OFF) return
         previewJob?.cancel()
-        previewJob = previewScope.launch {
+        previewJob = previewScope.launch(Dispatchers.Default) {
             runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)
+                val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
                 try {
                     when (tone) {
                         AlertToneProfile.OFF -> Unit
                         AlertToneProfile.TONE_A -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
+                            delay(170)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
                             delay(150)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                            delay(130)
                         }
                         AlertToneProfile.TONE_B -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(130)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
-                            delay(160)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 170)
+                            delay(180)
                         }
                         AlertToneProfile.TONE_C -> {
-                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 240)
-                            delay(250)
+                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 260)
+                            delay(270)
                         }
                         AlertToneProfile.TONE_D -> {
-                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140)
-                            delay(150)
+                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
+                            delay(170)
                         }
                     }
                 } finally {
@@ -133,18 +133,26 @@ class WarningsActivity : Activity() {
         }
         root.addCard(headerCard)
 
+        val pcoHasSelection = t.pcoEnabled &&
+            (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0 || (t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF))
+        val pcoSummary = if (pcoHasSelection) {
+            "Izq ±${t.pcoLeftMaxMm} mm · Der ±${t.pcoRightMaxMm} mm · ${t.beepPcoTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
         addGroupBlock(
             root = root,
             group = AlertGroup.PCO,
             title = "PCO (mm por pierna)",
-            checked = t.pcoEnabled,
+            checked = pcoHasSelection,
             textColor = labelColor,
             onCheckedChange = { checked ->
                 prefs.warnPcoEnabled = checked
                 if (checked) expandedGroup = AlertGroup.PCO
                 refreshKeepingScroll()
             },
-            summary = "Izq ±${t.pcoLeftMaxMm} mm · Der ±${t.pcoRightMaxMm} mm · ${t.beepPcoTone.label}",
+            summary = pcoSummary,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.PCO, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "PCO Izq: desactivado (0 mm)" else "PCO Izq: aviso > ±${t.pcoLeftMaxMm} mm"))
@@ -178,18 +186,27 @@ class WarningsActivity : Activity() {
             })
         }
 
+        val arcsHasSound = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF
+        val arcsHasSelection = t.arcsEnabled &&
+            (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || arcsHasSound)
+        val arcsSummary = if (arcsHasSelection) {
+            "FP ±${t.ppLeftTolerancePct}%/${t.ppRightTolerancePct}% · Pico ±${t.pppLeftTolerancePct}%/${t.pppRightTolerancePct}% · ${t.beepArcTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
         addGroupBlock(
             root = root,
             group = AlertGroup.ARCS,
             title = "Fase de potencia (FP y Pico)",
-            checked = t.arcsEnabled,
+            checked = arcsHasSelection,
             textColor = labelColor,
             onCheckedChange = { checked ->
                 prefs.warnArcsEnabled = checked
                 if (checked) expandedGroup = AlertGroup.ARCS
                 refreshKeepingScroll()
             },
-            summary = "FP ±${t.ppLeftTolerancePct}%/${t.ppRightTolerancePct}% · Pico ±${t.pppLeftTolerancePct}%/${t.pppRightTolerancePct}% · ${t.beepArcTone.label}",
+            summary = arcsSummary,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.ARCS, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(formatArcLine("FP", "Izq", t.ppLeftTolerancePct, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG)))
@@ -245,18 +262,26 @@ class WarningsActivity : Activity() {
             })
         }
 
+        val balanceHasSelection = t.balanceEnabled &&
+            (t.balanceMaxImbalancePct > 0 || (t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF))
+        val balanceSummary = if (balanceHasSelection) {
+            "> ${t.balanceMaxImbalancePct}% · ${t.beepBalanceTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
         addGroupBlock(
             root = root,
             group = AlertGroup.BALANCE,
             title = "Equilibrio / Balance",
-            checked = t.balanceEnabled,
+            checked = balanceHasSelection,
             textColor = labelColor,
             onCheckedChange = { checked ->
                 prefs.warnBalanceEnabled = checked
                 if (checked) expandedGroup = AlertGroup.BALANCE
                 refreshKeepingScroll()
             },
-            summary = if (t.balanceMaxImbalancePct == 0) "Off · ${t.beepBalanceTone.label}" else "> ${t.balanceMaxImbalancePct}% · ${t.beepBalanceTone.label}",
+            summary = balanceSummary,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.BALANCE, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "Balance: desactivado (0 %)" else "Balance: aviso si desvía > ${t.balanceMaxImbalancePct} %"))
@@ -282,18 +307,26 @@ class WarningsActivity : Activity() {
             })
         }
 
+        val cadenceHasSelection = t.cadenceEnabled &&
+            (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0 || (t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF))
+        val cadenceSummary = if (cadenceHasSelection) {
+            "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${t.beepCadenceTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
         addGroupBlock(
             root = root,
             group = AlertGroup.CADENCE,
             title = "Cadencia (rpm)",
-            checked = t.cadenceEnabled,
+            checked = cadenceHasSelection,
             textColor = labelColor,
             onCheckedChange = { checked ->
                 prefs.warnCadenceEnabled = checked
                 if (checked) expandedGroup = AlertGroup.CADENCE
                 refreshKeepingScroll()
             },
-            summary = "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${t.beepCadenceTone.label}",
+            summary = cadenceSummary,
         ) { box ->
             box.addFull(AlertRangePreviewView(this, AlertGroup.CADENCE, t), heightPx = dpi(54))
             box.addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "Mínima: desactivada" else "Mínima: aviso < ${t.cadenceMinRpm} rpm"))
@@ -328,6 +361,12 @@ class WarningsActivity : Activity() {
         }
 
         val powerHrActive = prefs.powerAlertEnabled || prefs.hrAlertEnabled
+        val powerHrSummary = if (powerHrActive) {
+            "Pot. ${prefs.powerMaxWatts} W · FC ${prefs.hrMaxBpm} ppm"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
         addGroupBlock(
             root = root,
             group = AlertGroup.POWER_HR,
@@ -340,7 +379,7 @@ class WarningsActivity : Activity() {
                 if (checked) expandedGroup = AlertGroup.POWER_HR
                 refreshKeepingScroll()
             },
-            summary = "Pot. ${prefs.powerMaxWatts} W · FC ${prefs.hrMaxBpm} ppm",
+            summary = powerHrSummary,
         ) { box ->
             box.addFull(thresholdTitle("Alerta visual de potencia (W)"))
             box.addFull(

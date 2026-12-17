@@ -10,7 +10,6 @@ Extensión para dispositivos **Hammerhead Karoo** enfocada en la visualización 
 * **Posición sobre la bicicleta:** seguimiento de tiempo y porcentaje sentado / de pie y número de cambios de postura.
 * **Alertas visuales y sonoras:** umbrales configurables y vista previa del tono al seleccionarlo para PCO, arcos de FP/PPP, balance, cadencia, potencia y frecuencia cardíaca.
 * **Análisis de actividades:** consulta modular por botones de *Fase de potencia*, *PCO*, *Sentado / pie* y evoluciones (*Amplitud FP*, *Amplitud pico* y *PCO*).
-* **Estabilidad de renderizado:** dibujado serializado por vista y tamaños estables para evitar saltos o marcos parásitos en marcha.
 
 ## Créditos y agradecimientos
 

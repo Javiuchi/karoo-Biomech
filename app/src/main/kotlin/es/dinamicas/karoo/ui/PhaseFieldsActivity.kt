@@ -37,7 +37,7 @@ class PhaseFieldsActivity : Activity() {
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
         expandedSection = when (focusMode) {
             SECTION_DYNAMIC_CYCLE -> PhaseSection.CYCLE_STYLE
-            SECTION_DYNAMIC_FIELD -> PhaseSection.PAGES
+            SECTION_DYNAMIC_FIELD -> PhaseSection.ROTATION_MODE
             else -> PhaseSection.CYCLE_STYLE
         }
         scrollView = ScrollView(this)
@@ -104,10 +104,11 @@ class PhaseFieldsActivity : Activity() {
             isFieldOnly -> "CAMPO DINÁMICO"
             else -> "CICLO Y CAMPO DINÁMICO"
         }
+        val rotationSummary = if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"
         val screenSubtitle = when {
             isCycleOnly -> "Gráficos circulares I / D y 3+3 campos nativos · ${cfg.dynamicCycleStyle.title}"
-            isFieldOnly -> "Páginas dinámicas y avance · ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}"
-            else -> "Ciclo Dinámico: ${cfg.dynamicCycleStyle.title} · Campo Dinámico: ${if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque"}"
+            isFieldOnly -> "Avance: $rotationSummary · Páginas: ${pagesSummary()}"
+            else -> "Ciclo Dinámico: ${cfg.dynamicCycleStyle.title} · Campo Dinámico: $rotationSummary"
         }
 
         val topCard = cardContainer(accentBorder = true).apply {
@@ -121,39 +122,12 @@ class PhaseFieldsActivity : Activity() {
         root.addCard(topCard)
 
         if (!isCycleOnly) {
-            addSectionBlock(
-                root = root,
-                section = PhaseSection.PAGES,
-                title = "Páginas dinámicas",
-                summary = pagesSummary(),
-                accent = cyan,
-                checked = hasAnyActivePage(),
-            ) { box ->
-                box.addFull(subSectionText("Fase de potencia (FP)", labelColor))
-                box.addFull(optionBlock("Rango angular FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Media FP", null, prefs.showAvgPp, labelColor) { prefs.showAvgPp = it; refreshKeepingScroll() })
-
-                box.addFull(subSectionText("Pico de potencia (PPP)", labelColor))
-                box.addFull(optionBlock("Rango angular Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
-
-                box.addFull(subSectionText("Potencia", labelColor))
-                box.addFull(optionBlock("Potencia instantánea", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Potencia instantánea + Media", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Potencia instantánea + Normalizada", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
-
-                box.addFull(subSectionText("Balance, cadencia, PCO y posición", labelColor))
-                box.addFull(optionBlock("Balance IZQ / DER y Cadencia", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Posición (% sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
-                box.addFull(optionBlock("Tiempo sentado / de pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
-            }
-
+            // 1) Avance de páginas arriba
             addSectionBlock(
                 root = root,
                 section = PhaseSection.ROTATION_MODE,
                 title = "Avance de páginas",
-                summary = if (prefs.pageAutoLoop) "Auto-loop ${prefs.autoLoopSeconds}s" else "Toque",
+                summary = rotationSummary,
                 accent = green,
                 checked = hasAnyActiveRotation(),
             ) { box ->
@@ -191,6 +165,65 @@ class PhaseFieldsActivity : Activity() {
                 if (prefs.pageAutoLoop) {
                     box.addFull(autoLoopStepper())
                 }
+            }
+
+            // 2) Páginas dinámicas debajo, separadas en subcajas por categoría
+            addSectionBlock(
+                root = root,
+                section = PhaseSection.PAGES,
+                title = "Páginas dinámicas",
+                summary = pagesSummary(),
+                accent = cyan,
+                checked = hasAnyActivePage(),
+            ) { box ->
+                box.addFull(
+                    categorySubBox("POTENCIA", cyan) { sub ->
+                        sub.addFull(optionBlock("Potencia instantánea", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Potencia instantánea + Media", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Potencia instantánea + Normalizada", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("BALANCE", cyan) { sub ->
+                        sub.addFull(optionBlock("Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Balance % IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("CADENCIA", cyan) { sub ->
+                        sub.addFull(optionBlock("Cadencia (rpm) con balance", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("PCO", cyan) { sub ->
+                        sub.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("POSICIÓN", green) { sub ->
+                        sub.addFull(optionBlock("Posición (% sentado / de pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Tiempo sentado / de pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Veces de pie (transiciones)", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("FASE DE POTENCIA (FP)", amber) { sub ->
+                        sub.addFull(optionBlock("Rango angular FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Media FP", null, prefs.showAvgPp, labelColor) { prefs.showAvgPp = it; refreshKeepingScroll() })
+                    },
+                )
+
+                box.addFull(
+                    categorySubBox("PICO DE POTENCIA (PPP)", amber) { sub ->
+                        sub.addFull(optionBlock("Rango angular Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
+                        sub.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
+                    },
+                )
             }
         }
 
@@ -230,112 +263,40 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
                 title = "Fila superior (Izq · Centro · Der)",
-                summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
+                summary = if (cfg.topStripMetrics.isEmpty()) "Sin selección" else cfg.topStripMetrics.joinToString(" · ") { it.tag },
                 accent = cyan,
                 checked = cfg.topStripMetrics.isNotEmpty(),
             ) { box ->
-                val topList = cfg.topStripMetrics
-                val bottomList = cfg.bottomStripMetrics
-                val safeSlot = activeTopSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
-                activeTopSlot = safeSlot
-
-                box.addFull(
-                    bodyText(
-                        "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
-                        quiet = true,
-                    ),
+                buildGroupedStripSelector(
+                    box = box,
+                    isTopRow = true,
+                    slotMetrics = cfg.topStripMetrics,
+                    otherRowMetrics = cfg.bottomStripMetrics,
+                    currentSlot = activeTopSlot,
+                    onSelectSlot = { activeTopSlot = it },
+                    accent = cyan,
+                    labelColor = labelColor,
                 )
-                box.addFull(
-                    slotSelectorRow(
-                        selectedSlot = safeSlot,
-                        slotMetrics = topList,
-                        accent = cyan,
-                        onSelectSlot = { idx ->
-                            activeTopSlot = idx
-                            refreshKeepingScroll()
-                        },
-                    ),
-                )
-                val currentSlotMetric = topList.getOrNull(safeSlot)
-                BottomStripMetric.entries.forEach { metric ->
-                    val isInCurrentSlot = currentSlotMetric == metric
-                    val topPos = topList.indexOf(metric)
-                    val blockedByBottom = bottomList.contains(metric)
-                    val statusHint = when {
-                        isInCurrentSlot -> " · En ${slotName(safeSlot)}"
-                        topPos >= 0 -> " · En ${slotName(topPos)} (intercambia)"
-                        blockedByBottom -> " · En fila inferior (no disponible)"
-                        else -> ""
-                    }
-                    box.addFull(
-                        exclusiveMetricBlock(
-                            label = "${metric.tag} — ${metric.label}$statusHint",
-                            checked = isInCurrentSlot,
-                            enabled = !blockedByBottom,
-                            textColor = labelColor,
-                            onChanged = {
-                                prefs.setStripSlotMetric(isTopRow = true, slotIndex = safeSlot, metric = metric)
-                                refreshKeepingScroll()
-                            },
-                        ),
-                    )
-                }
             }
 
             addSectionBlock(
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
                 title = "Fila inferior (Izq · Centro · Der)",
-                summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
+                summary = if (cfg.bottomStripMetrics.isEmpty()) "Sin selección" else cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
                 accent = amber,
                 checked = cfg.bottomStripMetrics.isNotEmpty(),
             ) { box ->
-                val topList = cfg.topStripMetrics
-                val bottomList = cfg.bottomStripMetrics
-                val safeSlot = activeBottomSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
-                activeBottomSlot = safeSlot
-
-                box.addFull(
-                    bodyText(
-                        "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
-                        quiet = true,
-                    ),
+                buildGroupedStripSelector(
+                    box = box,
+                    isTopRow = false,
+                    slotMetrics = cfg.bottomStripMetrics,
+                    otherRowMetrics = cfg.topStripMetrics,
+                    currentSlot = activeBottomSlot,
+                    onSelectSlot = { activeBottomSlot = it },
+                    accent = amber,
+                    labelColor = labelColor,
                 )
-                box.addFull(
-                    slotSelectorRow(
-                        selectedSlot = safeSlot,
-                        slotMetrics = bottomList,
-                        accent = amber,
-                        onSelectSlot = { idx ->
-                            activeBottomSlot = idx
-                            refreshKeepingScroll()
-                        },
-                    ),
-                )
-                val currentSlotMetric = bottomList.getOrNull(safeSlot)
-                BottomStripMetric.entries.forEach { metric ->
-                    val isInCurrentSlot = currentSlotMetric == metric
-                    val botPos = bottomList.indexOf(metric)
-                    val blockedByTop = topList.contains(metric)
-                    val statusHint = when {
-                        isInCurrentSlot -> " · En ${slotName(safeSlot)}"
-                        botPos >= 0 -> " · En ${slotName(botPos)} (intercambia)"
-                        blockedByTop -> " · En fila superior (no disponible)"
-                        else -> ""
-                    }
-                    box.addFull(
-                        exclusiveMetricBlock(
-                            label = "${metric.tag} — ${metric.label}$statusHint",
-                            checked = isInCurrentSlot,
-                            enabled = !blockedByTop,
-                            textColor = labelColor,
-                            onChanged = {
-                                prefs.setStripSlotMetric(isTopRow = false, slotIndex = safeSlot, metric = metric)
-                                refreshKeepingScroll()
-                            },
-                        ),
-                    )
-                }
             }
         }
 
@@ -344,6 +305,120 @@ class PhaseFieldsActivity : Activity() {
         scrollView.addView(root)
         if (savedScrollY > 0) {
             scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+    }
+
+    private fun buildGroupedStripSelector(
+        box: LinearLayout,
+        isTopRow: Boolean,
+        slotMetrics: List<BottomStripMetric>,
+        otherRowMetrics: List<BottomStripMetric>,
+        currentSlot: Int,
+        onSelectSlot: (Int) -> Unit,
+        accent: Int,
+        labelColor: Int,
+    ) {
+        val safeSlot = currentSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
+        onSelectSlot(safeSlot)
+
+        box.addFull(
+            bodyText(
+                "Elige el hueco (Izquierda, Centro o Derecha) y luego la métrica. No se repiten entre arriba y abajo.",
+                quiet = true,
+            ),
+        )
+        box.addFull(
+            slotSelectorRow(
+                selectedSlot = safeSlot,
+                slotMetrics = slotMetrics,
+                accent = accent,
+                onSelectSlot = { idx ->
+                    onSelectSlot(idx)
+                    refreshKeepingScroll()
+                },
+            ),
+        )
+
+        val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
+        val categories = linkedMapOf<String, MutableList<BottomStripMetric>>()
+        BottomStripMetric.entries.forEach { metric ->
+            val cat = metricCategoryName(metric)
+            categories.getOrPut(cat) { mutableListOf() }.add(metric)
+        }
+
+        categories.forEach { (catTitle, metricsInCat) ->
+            box.addFull(
+                categorySubBox(catTitle, accent) { sub ->
+                    metricsInCat.forEach { metric ->
+                        val isInCurrentSlot = currentSlotMetric == metric
+                        val sameRowPos = slotMetrics.indexOf(metric)
+                        val blockedByOther = otherRowMetrics.contains(metric)
+                        val otherLabel = if (isTopRow) "fila inferior" else "fila superior"
+                        val statusHint = when {
+                            isInCurrentSlot -> " · En ${slotName(safeSlot)}"
+                            sameRowPos >= 0 -> " · En ${slotName(sameRowPos)} (intercambia)"
+                            blockedByOther -> " · En $otherLabel (no disponible)"
+                            else -> ""
+                        }
+                        sub.addFull(
+                            exclusiveMetricBlock(
+                                label = "${metric.tag} — ${metric.label}$statusHint",
+                                checked = isInCurrentSlot,
+                                enabled = !blockedByOther,
+                                textColor = labelColor,
+                                onChanged = {
+                                    prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
+                                    refreshKeepingScroll()
+                                },
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun metricCategoryName(metric: BottomStripMetric): String {
+        val n = metric.name.uppercase()
+        val l = metric.label.lowercase()
+        return when {
+            n.contains("VEL") || n.contains("SPEED") || n.contains("MED") || l.contains("velocidad") -> "VELOCIDAD"
+            n.contains("DIST") || l.contains("distancia") -> "DISTANCIA"
+            n.contains("PEND") || n.contains("ALT") || n.contains("ASC") || n.contains("SLOPE") || l.contains("pendiente") || l.contains("ascenso") -> "ALTIMETRÍA"
+            n.contains("CAD") || l.contains("cadencia") || l.contains("rpm") -> "CADENCIA"
+            n.contains("HR") || n.contains("FC") || l.contains("cardíaca") || l.contains("pulso") || l.contains("ppm") -> "FRECUENCIA CARDÍACA"
+            n.contains("POW") || n.contains("POT") || l.contains("potencia") || l.contains("watts") -> "POTENCIA"
+            n.contains("TIME") || n.contains("TIEMPO") || n.contains("DUR") || l.contains("tiempo") || l.contains("hora") -> "TIEMPO"
+            else -> "OTRAS MÉTRICAS"
+        }
+    }
+
+    private fun categorySubBox(
+        title: String,
+        accent: Int,
+        buildInner: (LinearLayout) -> Unit,
+    ): LinearLayout {
+        val night = isNight()
+        val subBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8f)
+            setColor(if (night) Color.rgb(14, 24, 38) else Color.rgb(228, 236, 246))
+            setStroke(max(1, dpi(1)), accent)
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = subBg
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dpi(4)
+                bottomMargin = dpi(4)
+            }
+            layoutParams = lp
+            addView(subSectionText(title, accent))
+            buildInner(this)
         }
     }
 
@@ -446,7 +521,7 @@ class PhaseFieldsActivity : Activity() {
         onChanged: (Boolean) -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(4), 0, dpi(4))
+        setPadding(0, dpi(3), 0, dpi(3))
         val effectiveColor = when {
             checked -> Color.rgb(0, 230, 118)
             !enabled -> uiTheme().quiet
@@ -480,7 +555,7 @@ class PhaseFieldsActivity : Activity() {
             if (prefs.showPowerAvgPage) "Pot+Med" else null,
             if (prefs.showPowerNormPage) "Pot+NP" else null,
         )
-        return if (active.isEmpty()) "FP" else active.joinToString(" · ")
+        return if (active.isEmpty()) "Sin páginas seleccionadas" else active.joinToString(" · ")
     }
 
     private fun autoLoopStepper(): LinearLayout = stepperCard(
@@ -611,17 +686,17 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun subSectionText(title: String, color: Int): TextView = bodyText(title).apply {
-        textSize = 15f
+        textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
-        setPadding(0, dpi(6), 0, dpi(2))
+        setPadding(0, dpi(2), 0, dpi(4))
     }
 
     private fun optionBlock(
         label: String, help: String?, initial: Boolean, textColor: Int, onChanged: (Boolean) -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(4), 0, dpi(4))
+        setPadding(0, dpi(3), 0, dpi(3))
         val cb = styledCheckBox(
             label = label,
             initial = initial,
