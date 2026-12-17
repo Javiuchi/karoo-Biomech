@@ -808,6 +808,7 @@ object DynamicsPainter {
         val w = right - left
         val h = bottom - top
         val radius = min(12f, max(7f, h * 0.08f))
+        val showSec = config.showDynamicSecondaryField
 
         val powerInstWarn = isPowerOutOfRange(nowSnap.powerW, config)
         val powerAvgWarn = isPowerOutOfRange(state.nativeMetrics.avgPowerW, config)
@@ -902,8 +903,8 @@ object DynamicsPainter {
             PhasePageKind.FP -> {
                 val lMain = if (config.showNowPpRange) anglesText(nowSnap.ppLeft) else deg(nowSnap.ppLeft?.arc)
                 val rMain = if (config.showNowPpRange) anglesText(nowSnap.ppRight) else deg(nowSnap.ppRight?.arc)
-                val lSub = if (config.showAvgPp) "MED: ${deg(ride?.ppLeft?.arc)}" else ""
-                val rSub = if (config.showAvgPp) "MED: ${deg(ride?.ppRight?.arc)}" else ""
+                val lSub = if (showSec && config.showAvgPp) "MED: ${deg(ride?.ppLeft?.arc)}" else ""
+                val rSub = if (showSec && config.showAvgPp) "MED: ${deg(ride?.ppRight?.arc)}" else ""
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
@@ -916,8 +917,8 @@ object DynamicsPainter {
             PhasePageKind.PPP -> {
                 val lMain = if (config.showNowPppRange) anglesText(nowSnap.pppLeft) else deg(nowSnap.pppLeft?.arc)
                 val rMain = if (config.showNowPppRange) anglesText(nowSnap.pppRight) else deg(nowSnap.pppRight?.arc)
-                val lSub = if (config.showAvgPpp) "MED: ${deg(ride?.pppLeft?.arc)}" else ""
-                val rSub = if (config.showAvgPpp) "MED: ${deg(ride?.pppRight?.arc)}" else ""
+                val lSub = if (showSec && config.showAvgPpp) "MED: ${deg(ride?.pppLeft?.arc)}" else ""
+                val rSub = if (showSec && config.showAvgPpp) "MED: ${deg(ride?.pppRight?.arc)}" else ""
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
@@ -930,11 +931,13 @@ object DynamicsPainter {
             PhasePageKind.CADENCE -> {
                 val cadNow = nowSnap.cadenceRpm?.let { "$it rpm" } ?: "— rpm"
                 val avgRpm = state.avg3?.cadenceRpm ?: state.avg10?.cadenceRpm
-                val cadAvg = avgRpm?.let { "MED: $it rpm" } ?: "MED: — rpm"
+                val cadAvg = if (showSec) (avgRpm?.let { "MED: $it rpm" } ?: "MED: — rpm") else ""
                 val minTxt = if (thresholds.cadenceMinRpm > 0) "${thresholds.cadenceMinRpm}" else "—"
                 val maxTxt = if (thresholds.cadenceMaxRpm > 0) "${thresholds.cadenceMaxRpm}" else "—"
                 val cadTarget = "$minTxt–$maxTxt"
-                val cadStatus = if (thresholds.cadenceEnabled) "OBJETIVO (RPM)" else "ALERTA OFF"
+                val cadStatus = if (showSec) {
+                    if (thresholds.cadenceEnabled) "OBJETIVO (RPM)" else "ALERTA OFF"
+                } else ""
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
@@ -949,8 +952,8 @@ object DynamicsPainter {
                 val rMm = nowSnap.pcoRightMm?.toDouble()
                 val lMain = pcoDirectionalText(lMm)
                 val rMain = pcoDirectionalText(rMm)
-                val lSub = ride?.pcoLeft?.let { "MED: ${pcoDirectionalText(it)}" } ?: "MED: —"
-                val rSub = ride?.pcoRight?.let { "MED: ${pcoDirectionalText(it)}" } ?: "MED: —"
+                val lSub = if (showSec) (ride?.pcoLeft?.let { "MED: ${pcoDirectionalText(it)}" } ?: "MED: —") else ""
+                val rSub = if (showSec) (ride?.pcoRight?.let { "MED: ${pcoDirectionalText(it)}" } ?: "MED: —") else ""
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
@@ -968,8 +971,8 @@ object DynamicsPainter {
                 val rMain = balRight?.let { "$it %" } ?: "—"
                 val avgBalR = state.avg3?.balanceRightPct ?: state.avg10?.balanceRightPct
                 val avgBalL = avgBalR?.let { 100 - it }
-                val lSub = avgBalL?.let { "MED: $it %" } ?: "MED: —"
-                val rSub = avgBalR?.let { "MED: $it %" } ?: "MED: —"
+                val lSub = if (showSec) (avgBalL?.let { "MED: $it %" } ?: "MED: —") else ""
+                val rSub = if (showSec) (avgBalR?.let { "MED: $it %" } ?: "MED: —") else ""
 
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
@@ -991,7 +994,8 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     if (totS > 0) "$seatPct %" else "—",
                     if (totS > 0) "$standPct %" else "—",
-                    "SENTADO", "DE PIE",
+                    if (showSec) "SENTADO" else "",
+                    if (showSec) "DE PIE" else "",
                     false, false, theme.quiet, theme,
                 )
             }
@@ -1005,7 +1009,8 @@ object DynamicsPainter {
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
                     seatedS?.let { duration(it) } ?: "—",
                     standingS?.let { duration(it) } ?: "—",
-                    "SENTADO", "DE PIE",
+                    if (showSec) "SENTADO" else "",
+                    if (showSec) "DE PIE" else "",
                     false, false, theme.quiet, theme,
                 )
             }
@@ -1031,19 +1036,33 @@ object DynamicsPainter {
                 )
 
                 val pwText = nowSnap.powerW?.let { "$it W" } ?: "— W"
-                val subText = if (config.powerAlertEnabled) "UMBRAL: ${config.powerMaxWatts} W" else "POTENCIA ACTIVA"
-                val mainSz = fitTextSize(min(availH * 0.56f, 44f), 26f, pwText, (fullRight - fullLeft) * 0.88f, bold = true, condensed = true)
-                val subSz = fitTextSize(min(availH * 0.30f, 20f), 15f, subText, (fullRight - fullLeft) * 0.88f, bold = true, condensed = true)
+                val subText = if (showSec) {
+                    if (config.powerAlertEnabled) "UMBRAL: ${config.powerMaxWatts} W" else "POTENCIA ACTIVA"
+                } else ""
+                val hasSubLine = subText.isNotEmpty()
+                val mainSz = fitTextSize(
+                    desiredPx = if (hasSubLine) min(availH * 0.56f, 44f) else min(availH * 0.64f, 52f),
+                    minPx = 26f,
+                    text = pwText,
+                    maxWidth = (fullRight - fullLeft) * 0.88f,
+                    bold = true,
+                    condensed = true,
+                )
+                val subSz = if (hasSubLine) {
+                    fitTextSize(min(availH * 0.30f, 20f), 15f, subText, (fullRight - fullLeft) * 0.88f, bold = true, condensed = true)
+                } else 0f
 
-                val pairGap = max(2f, availH * 0.04f)
-                val totalTextH = mainSz + pairGap + subSz
+                val pairGap = if (hasSubLine) max(2f, availH * 0.04f) else 0f
+                val totalTextH = if (hasSubLine) mainSz + pairGap + subSz else mainSz
                 val blockTop = cardsTop + (availH - totalTextH) * 0.5f
                 val mainBaseline = blockTop + mainSz * 0.86f
                 val subBaseline = mainBaseline + pairGap + subSz * 0.86f
                 val centerX = (fullLeft + fullRight) * 0.5f
 
                 c.drawText(pwText, centerX, mainBaseline, makeTextPaint(if (powerInstWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-                c.drawText(subText, centerX, subBaseline, makeTextPaint(if (powerInstWarn) theme.warning else theme.quiet, subSz, bold = true, condensed = true))
+                if (hasSubLine) {
+                    c.drawText(subText, centerX, subBaseline, makeTextPaint(if (powerInstWarn) theme.warning else theme.quiet, subSz, bold = true, condensed = true))
+                }
             }
 
             PhasePageKind.POWER_AVG -> {
@@ -1053,7 +1072,9 @@ object DynamicsPainter {
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
-                    instStr, avgStr, "INSTANTÁNEA", "MEDIA",
+                    instStr, avgStr,
+                    if (showSec) "INSTANTÁNEA" else "",
+                    if (showSec) "MEDIA" else "",
                     powerInstWarn, powerAvgWarn, theme.quiet, theme,
                 )
             }
@@ -1065,7 +1086,9 @@ object DynamicsPainter {
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight,
                     leftCx, rightCx, colW, cardsTop, cardsBottom,
-                    instStr, normStr, "INSTANTÁNEA", "NORMALIZADA",
+                    instStr, normStr,
+                    if (showSec) "INSTANTÁNEA" else "",
+                    if (showSec) "NORMALIZADA" else "",
                     powerInstWarn, powerNormWarn, theme.quiet, theme,
                 )
             }
@@ -1139,7 +1162,7 @@ object DynamicsPainter {
 
         val subSz = if (hasSub) fitTextSize(min(innerH * 0.34f, 22f), 15.5f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
         val mainSz = fitTextSize(
-            desiredPx = if (hasSub) min(innerH * 0.56f, 46f) else min(innerH * 0.62f, 52f),
+            desiredPx = if (hasSub) min(innerH * 0.56f, 46f) else min(innerH * 0.64f, 54f),
             minPx = 22f, text = maxOf(leftMain, rightMain), maxWidth = maxW, bold = true, condensed = true,
         )
 

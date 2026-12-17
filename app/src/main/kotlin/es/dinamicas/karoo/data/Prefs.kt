@@ -66,6 +66,7 @@ enum class BottomStripMetric(
 data class PhaseDisplayConfig(
     val autoLoopSeconds: Int = 4,
     val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
+    val showDynamicSecondaryField: Boolean = true,
     val showPageFp: Boolean = true,
     val showPagePpp: Boolean = true,
     val showPageBalanceCadence: Boolean = true,
@@ -144,6 +145,10 @@ class Prefs(private val context: Context) {
     var dynamicCycleStyle: DynamicCycleStyle
         get() = DynamicCycleStyle.fromId(sp.getInt(KEY_DYNAMIC_CYCLE_STYLE, DynamicCycleStyle.MINIMAL_ARC.id))
         set(value) = sp.edit().putInt(KEY_DYNAMIC_CYCLE_STYLE, value.id).apply()
+
+    var showDynamicSecondaryField: Boolean
+        get() = sp.getBoolean(KEY_SHOW_DYNAMIC_SECONDARY_FIELD, true)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_DYNAMIC_SECONDARY_FIELD, value).apply()
 
     var hrAlertEnabled: Boolean
         get() = sp.getBoolean(KEY_HR_ALERT_ENABLED, true)
@@ -467,6 +472,7 @@ class Prefs(private val context: Context) {
         return PhaseDisplayConfig(
             autoLoopSeconds = autoLoopSeconds,
             dynamicCycleStyle = dynamicCycleStyle,
+            showDynamicSecondaryField = showDynamicSecondaryField,
             showPageFp = fpEnabled,
             showPagePpp = pppEnabled,
             showPageBalanceCadence = showBalanceCadencePage,
@@ -538,6 +544,7 @@ class Prefs(private val context: Context) {
         private const val PREFS_NAME = "karoo_biomech_prefs"
 
         private const val KEY_DYNAMIC_CYCLE_STYLE = "dynamic_cycle_style"
+        private const val KEY_SHOW_DYNAMIC_SECONDARY_FIELD = "show_dynamic_secondary_field"
         private const val KEY_TOP_STRIP_METRICS = "top_strip_metrics"
         private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
         private const val KEY_HR_ALERT_ENABLED = "hr_alert_enabled"

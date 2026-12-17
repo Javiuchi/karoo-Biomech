@@ -10,7 +10,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -147,7 +146,9 @@ class SettingsActivity : Activity() {
                 }
                 liveStatusView?.text =
                     "$modeTxt · $stTxt\n" +
-                        "Potencia: ${n.powerW ?: "—"} W · Cadencia: ${n.cadenceRpm ?: "—"} rpm · Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
+                        "Potencia: ${n.powerW ?: "—"} W\n" +
+                        "Cadencia: ${n.cadenceRpm ?: "—"} rpm\n" +
+                        "Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
                 diagView?.text =
                     "ANT: $stTxt · din:${if (n.hasDynamics) "SI" else "NO"}\n" +
                         DynamicsHub.pageCountsSummary()
@@ -281,15 +282,17 @@ class SettingsActivity : Activity() {
             if (prefs.deviceNumber > 0) {
                 box.addFull(
                     modernButton(
-                        text = "Desvincular sensor actual (ID #${prefs.deviceNumber})",
+                        text = "Desvincular sensor actual\n(ID #${prefs.deviceNumber})",
                         selected = false,
                         accent = amber,
                     ) {
                         selectMeter(0)
                     }.apply {
-                        minHeight = dpi(44)
+                        minHeight = dpi(50)
                         maxLines = 2
                         ellipsize = null
+                        gravity = Gravity.CENTER
+                        textAlignment = TextView.TEXT_ALIGNMENT_CENTER
                         setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
                     },
                 )
@@ -351,13 +354,13 @@ class SettingsActivity : Activity() {
                 )
             }
             previewView = pv
-            box.addFull(pv, heightPx = dpi(104))
+            box.addFull(pv, heightPx = dpi(108))
 
             val infoTv = bodyText(
                 if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
                 quiet = true,
             ).apply {
-                setPadding(0, dpi(6), 0, dpi(2))
+                setPadding(0, dpi(12), 0, dpi(4))
             }
             liveStatusView = infoTv
             box.addFull(infoTv)
@@ -369,24 +372,43 @@ class SettingsActivity : Activity() {
                 liveFieldView = lfv
                 box.addFull(lfv, heightPx = dpi(300))
 
-                val dTv = bodyText(
-                    "ANT: iniciando\n" + DynamicsHub.pageCountsSummary(),
-                    quiet = true,
-                ).apply {
-                    setPadding(0, dpi(6), 0, dpi(2))
+                val night = isNight()
+                val diagBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(8f)
+                        setColor(if (night) Color.rgb(10, 14, 22) else Color.rgb(20, 26, 36))
+                        setStroke(max(1, dpi(1)), Color.rgb(52, 68, 92))
+                    }
+                    setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        topMargin = dpi(8)
+                        bottomMargin = dpi(6)
+                    }
+                }
+                val dTv = TextView(this).apply {
+                    text = "ANT: iniciando\n" + DynamicsHub.pageCountsSummary()
+                    textSize = 12.5f
+                    maxLines = 2
+                    setTextColor(Color.rgb(232, 238, 248))
                 }
                 diagView = dTv
-                box.addFull(dTv)
+                diagBox.addView(dTv)
+                box.addFull(diagBox)
 
                 box.addFull(
                     bodyText(
-                        "ANT: estado del enlace y datos básicos de potencia y cadencia.\n" +
+                        "ANT: estado del enlace, potencia y cadencia.\n" +
                             "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
                             "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
                         quiet = true,
                     ).apply {
                         textSize = 12.5f
-                        setPadding(0, dpi(4), 0, dpi(2))
+                        setPadding(0, dpi(2), 0, dpi(2))
                     },
                 )
             }
@@ -577,14 +599,14 @@ class SettingsActivity : Activity() {
             strokePaint.strokeWidth = max(1.5f, dp(1.5f))
             canvas.drawRoundRect(rectF, r, r, strokePaint)
 
-            val dotR = min(h * 0.14f, dp(7f))
+            val dotR = min(h * 0.13f, dp(6.5f))
             val dotCx = rectF.left + dp(14f)
             val cy = rectF.centerY()
             fillPaint.color = accent
             canvas.drawCircle(dotCx, cy, dotR, fillPaint)
 
             val leftX = dotCx + dp(12f)
-            val rightMargin = dp(10f)
+            val rightMargin = dp(12f)
             val availW = max(20f, rectF.right - leftX - rightMargin)
 
             val idLabel = if (deviceNumber == 0) "SIN ID" else "ID #$deviceNumber"
@@ -601,17 +623,28 @@ class SettingsActivity : Activity() {
             val subLine = "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt"
 
             textPaint.typeface = Typeface.DEFAULT_BOLD
-            val titleSz = fitTextSize(titleLine, availW, min(h * 0.24f, dp(15f)), dp(10f))
+            val titleSz = fitTextSize(titleLine, availW, min(h * 0.22f, dp(14.5f)), dp(10f))
             textPaint.textSize = titleSz
             textPaint.color = theme.text
             textPaint.textAlign = Paint.Align.LEFT
-            canvas.drawText(titleLine, leftX, cy - dp(4f), textPaint)
 
             textPaint.typeface = Typeface.DEFAULT
-            val subSz = fitTextSize(subLine, availW, min(h * 0.21f, dp(13f)), dp(9.5f))
+            val subSz = fitTextSize(subLine, availW, min(h * 0.19f, dp(12.5f)), dp(9.5f))
+            textPaint.textSize = subSz
+
+            val totalTextH = titleSz + dp(5f) + subSz
+            val topY = cy - totalTextH * 0.5f + titleSz * 0.85f
+            val bottomY = topY + dp(5f) + subSz
+
+            textPaint.typeface = Typeface.DEFAULT_BOLD
+            textPaint.textSize = titleSz
+            textPaint.color = theme.text
+            canvas.drawText(titleLine, leftX, topY, textPaint)
+
+            textPaint.typeface = Typeface.DEFAULT
             textPaint.textSize = subSz
             textPaint.color = theme.quiet
-            canvas.drawText(subLine, leftX, cy + subSz + dp(2f), textPaint)
+            canvas.drawText(subLine, leftX, bottomY, textPaint)
         }
     }
 
