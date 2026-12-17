@@ -10,6 +10,8 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -52,6 +54,23 @@ class PhaseFieldsActivity : Activity() {
     private fun refreshKeepingScroll() {
         val currentY = if (::scrollView.isInitialized) scrollView.scrollY else 0
         rebuildUi(savedScrollY = currentY)
+    }
+
+    private fun LinearLayout.addWithMargin(
+        v: View,
+        topDp: Int = 0,
+        bottomDp: Int = 12,
+    ) {
+        addView(
+            v,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = context.dpi(topDp)
+                bottomMargin = context.dpi(bottomDp)
+            },
+        )
     }
 
     private fun activeBlockBg(accent: Int): Int {
@@ -186,7 +205,7 @@ class PhaseFieldsActivity : Activity() {
                 }
             }
 
-            // 2) Páginas dinámicas debajo, separadas en subcajas por categoría
+            // 2) Páginas dinámicas debajo, con el interruptor de campo secundario en CADA caja
             addSectionBlock(
                 root = root,
                 section = PhaseSection.PAGES,
@@ -195,53 +214,74 @@ class PhaseFieldsActivity : Activity() {
                 accent = cyan,
                 checked = hasAnyActivePage(),
             ) { box ->
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("POTENCIA", cyan) { sub ->
                         sub.addFull(optionBlock("Potencia instantánea", null, prefs.showPowerInstantPage, labelColor) { prefs.showPowerInstantPage = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Pot. inst. + Media", null, prefs.showPowerAvgPage, labelColor) { prefs.showPowerAvgPage = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Pot. inst. + Normalizada", null, prefs.showPowerNormPage, labelColor) { prefs.showPowerNormPage = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecPower, labelColor) { prefs.showSecPower = it; refreshKeepingScroll() })
                     },
+                    topDp = 2,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("BALANCE", cyan) { sub ->
                         sub.addFull(optionBlock("Balance IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Balance % IZQ / DER", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecBalance, labelColor) { prefs.showSecBalance = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("CADENCIA", cyan) { sub ->
                         sub.addFull(optionBlock("Cadencia (rpm) + balance", null, prefs.showBalanceCadencePage, labelColor) { prefs.showBalanceCadencePage = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecCadence, labelColor) { prefs.showSecCadence = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("PCO", cyan) { sub ->
                         sub.addFull(optionBlock("PCO (mm y dirección)", null, prefs.showPcoPage, labelColor) { prefs.showPcoPage = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecPco, labelColor) { prefs.showSecPco = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("POSICIÓN", green) { sub ->
                         sub.addFull(optionBlock("Posición (% sent/pie)", null, prefs.showPositionPage, labelColor) { prefs.showPositionPage = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Tiempo sent / pie", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Veces de pie (cambios)", null, prefs.showPositionTimePage, labelColor) { prefs.showPositionTimePage = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecPosition, labelColor) { prefs.showSecPosition = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("FASE DE POTENCIA (FP)", amber) { sub ->
                         sub.addFull(optionBlock("Rango FP instantánea", null, prefs.showNowPpRange, labelColor) { prefs.showNowPpRange = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Media FP", null, prefs.showAvgPp, labelColor) { prefs.showAvgPp = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecFp, labelColor) { prefs.showSecFp = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 12,
                 )
 
-                box.addFull(
+                box.addWithMargin(
                     categorySubBox("PICO DE POTENCIA (PPP)", amber) { sub ->
                         sub.addFull(optionBlock("Rango Pico P instantáneo", null, prefs.showNowPppRange, labelColor) { prefs.showNowPppRange = it; refreshKeepingScroll() })
                         sub.addFull(optionBlock("Media Pico P", null, prefs.showAvgPpp, labelColor) { prefs.showAvgPpp = it; refreshKeepingScroll() })
+                        sub.addFull(secondaryFieldToggle(prefs.showSecPpp, labelColor) { prefs.showSecPpp = it; refreshKeepingScroll() })
                     },
+                    topDp = 0,
+                    bottomDp = 6,
                 )
             }
         }
@@ -263,7 +303,7 @@ class PhaseFieldsActivity : Activity() {
                 )
                 DynamicCycleStyle.entries.forEach { styleOption ->
                     val isSelected = prefs.dynamicCycleStyle == styleOption
-                    box.addFull(
+                    box.addWithMargin(
                         selectableStyleRow(
                             text = "${styleOption.title} — ${styleOption.subtitle}",
                             selected = isSelected,
@@ -274,6 +314,8 @@ class PhaseFieldsActivity : Activity() {
                                 refreshKeepingScroll()
                             },
                         ),
+                        topDp = 3,
+                        bottomDp = 3,
                     )
                 }
             }
@@ -327,6 +369,39 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
+    private fun secondaryFieldToggle(
+        initial: Boolean,
+        labelColor: Int,
+        onChanged: (Boolean) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dpi(6), 0, dpi(2))
+        addView(
+            View(this@PhaseFieldsActivity).apply {
+                setBackgroundColor(uiTheme().grid)
+                alpha = 0.45f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    max(1, dpi(1)),
+                ).apply {
+                    bottomMargin = dpi(6)
+                }
+            },
+        )
+        addView(
+            styledCheckBox(
+                label = "Campo secundario debajo",
+                initial = initial,
+                textColor = if (initial) Color.rgb(0, 230, 118) else labelColor,
+                onChanged = onChanged,
+            ).apply {
+                textSize = 13.5f
+                maxLines = 2
+                ellipsize = null
+            },
+        )
+    }
+
     private fun buildDynamicFieldSummarySpannable(
         advanceText: String,
         pagesText: String,
@@ -373,7 +448,7 @@ class PhaseFieldsActivity : Activity() {
                 quiet = true,
             ),
         )
-        box.addFull(
+        box.addWithMargin(
             slotSelectorRow(
                 selectedSlot = safeSlot,
                 slotMetrics = slotMetrics,
@@ -383,6 +458,8 @@ class PhaseFieldsActivity : Activity() {
                     refreshKeepingScroll()
                 },
             ),
+            topDp = 4,
+            bottomDp = 8,
         )
 
         val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
@@ -393,7 +470,7 @@ class PhaseFieldsActivity : Activity() {
         }
 
         categories.forEach { (catTitle, metricsInCat) ->
-            box.addFull(
+            box.addWithMargin(
                 categorySubBox(catTitle, accent) { sub ->
                     metricsInCat.forEach { metric ->
                         val isInCurrentSlot = currentSlotMetric == metric
@@ -420,6 +497,8 @@ class PhaseFieldsActivity : Activity() {
                         )
                     }
                 },
+                topDp = 0,
+                bottomDp = 10,
             )
         }
     }
@@ -429,9 +508,9 @@ class PhaseFieldsActivity : Activity() {
         val l = metric.label.lowercase()
         return when {
             n.contains("VEL") || n.contains("SPEED") || n.contains("MED") || l.contains("velocidad") -> "VELOCIDAD"
-            n.contains("DIST") || n.contains("distancia") -> "DISTANCIA"
+            n.contains("DIST") || l.contains("distancia") -> "DISTANCIA"
             n.contains("PEND") || n.contains("ALT") || n.contains("ASC") || n.contains("SLOPE") || l.contains("pendiente") || l.contains("ascenso") -> "ALTIMETRÍA"
-            n.contains("CAD") || n.contains("cadencia") || n.contains("rpm") -> "CADENCIA"
+            n.contains("CAD") || l.contains("cadencia") || n.contains("rpm") -> "CADENCIA"
             n.contains("HR") || n.contains("FC") || n.contains("cardíaca") || n.contains("pulso") || l.contains("ppm") -> "FRECUENCIA CARDÍACA"
             n.contains("POW") || n.contains("POT") || n.contains("potencia") || n.contains("watts") -> "POTENCIA"
             n.contains("TIME") || n.contains("TIEMPO") || n.contains("DUR") || l.contains("tiempo") || l.contains("hora") -> "TIEMPO"
@@ -455,14 +534,6 @@ class PhaseFieldsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             background = subBg
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dpi(8)
-                bottomMargin = dpi(8)
-            }
-            layoutParams = lp
             addView(subSectionText(title, accent))
             buildInner(this)
         }
@@ -497,14 +568,6 @@ class PhaseFieldsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             background = rowBg
             setPadding(dpi(8), dpi(6), dpi(10), dpi(6))
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dpi(4)
-                bottomMargin = dpi(4)
-            }
-            layoutParams = lp
             val cb = styledCheckBox(
                 label = text,
                 initial = selected,
@@ -527,14 +590,6 @@ class PhaseFieldsActivity : Activity() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply {
-            topMargin = dpi(4)
-            bottomMargin = dpi(6)
-        }
-        layoutParams = lp
 
         for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
             val tag = slotMetrics.getOrNull(i)?.tag ?: "—"

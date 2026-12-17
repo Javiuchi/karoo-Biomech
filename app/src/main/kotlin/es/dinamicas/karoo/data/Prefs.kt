@@ -67,6 +67,13 @@ data class PhaseDisplayConfig(
     val autoLoopSeconds: Int = 4,
     val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     val showDynamicSecondaryField: Boolean = true,
+    val showSecPower: Boolean = true,
+    val showSecBalance: Boolean = true,
+    val showSecCadence: Boolean = true,
+    val showSecPco: Boolean = true,
+    val showSecPosition: Boolean = true,
+    val showSecFp: Boolean = true,
+    val showSecPpp: Boolean = true,
     val showPageFp: Boolean = true,
     val showPagePpp: Boolean = true,
     val showPageBalanceCadence: Boolean = true,
@@ -149,6 +156,34 @@ class Prefs(private val context: Context) {
     var showDynamicSecondaryField: Boolean
         get() = sp.getBoolean(KEY_SHOW_DYNAMIC_SECONDARY_FIELD, true)
         set(value) = sp.edit().putBoolean(KEY_SHOW_DYNAMIC_SECONDARY_FIELD, value).apply()
+
+    var showSecPower: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_POWER, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_POWER, value).apply()
+
+    var showSecBalance: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_BALANCE, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_BALANCE, value).apply()
+
+    var showSecCadence: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_CADENCE, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_CADENCE, value).apply()
+
+    var showSecPco: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_PCO, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_PCO, value).apply()
+
+    var showSecPosition: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_POSITION, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_POSITION, value).apply()
+
+    var showSecFp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_FP, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_FP, value).apply()
+
+    var showSecPpp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_SEC_PPP, showDynamicSecondaryField)
+        set(value) = sp.edit().putBoolean(KEY_SHOW_SEC_PPP, value).apply()
 
     var hrAlertEnabled: Boolean
         get() = sp.getBoolean(KEY_HR_ALERT_ENABLED, true)
@@ -473,6 +508,13 @@ class Prefs(private val context: Context) {
             autoLoopSeconds = autoLoopSeconds,
             dynamicCycleStyle = dynamicCycleStyle,
             showDynamicSecondaryField = showDynamicSecondaryField,
+            showSecPower = showSecPower,
+            showSecBalance = showSecBalance,
+            showSecCadence = showSecCadence,
+            showSecPco = showSecPco,
+            showSecPosition = showSecPosition,
+            showSecFp = showSecFp,
+            showSecPpp = showSecPpp,
             showPageFp = fpEnabled,
             showPagePpp = pppEnabled,
             showPageBalanceCadence = showBalanceCadencePage,
@@ -545,6 +587,13 @@ class Prefs(private val context: Context) {
 
         private const val KEY_DYNAMIC_CYCLE_STYLE = "dynamic_cycle_style"
         private const val KEY_SHOW_DYNAMIC_SECONDARY_FIELD = "show_dynamic_secondary_field"
+        private const val KEY_SHOW_SEC_POWER = "show_sec_power"
+        private const val KEY_SHOW_SEC_BALANCE = "show_sec_balance"
+        private const val KEY_SHOW_SEC_CADENCE = "show_sec_cadence"
+        private const val KEY_SHOW_SEC_PCO = "show_sec_pco"
+        private const val KEY_SHOW_SEC_POSITION = "show_sec_position"
+        private const val KEY_SHOW_SEC_FP = "show_sec_fp"
+        private const val KEY_SHOW_SEC_PPP = "show_sec_ppp"
         private const val KEY_TOP_STRIP_METRICS = "top_strip_metrics"
         private const val KEY_BOTTOM_STRIP_METRICS = "bottom_strip_metrics"
         private const val KEY_HR_ALERT_ENABLED = "hr_alert_enabled"
