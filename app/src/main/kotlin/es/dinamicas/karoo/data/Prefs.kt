@@ -185,6 +185,8 @@ data class PhaseDisplayConfig(
     val showSecSmoothness: Boolean = true,
     val showSecTorqueEfficiency: Boolean = true,
     val showSecPosition: Boolean = true,
+    val showSecPp: Boolean = true,
+    val showSecPpp: Boolean = true,
     val topStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_TOP_STRIP,
     val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_BOTTOM_STRIP,
     val hrAlertEnabled: Boolean = false,
@@ -223,6 +225,13 @@ class Prefs(context: Context) {
         get() = pageRotationMode == PageRotationMode.AUTO_LOOP
         set(v) {
             pageRotationMode = if (v) PageRotationMode.AUTO_LOOP else PageRotationMode.MANUAL_TAP
+        }
+
+    var pageTapRotation: Boolean
+        get() = sp.getBoolean("page_tap_rotation", pageRotationMode == PageRotationMode.MANUAL_TAP)
+        set(v) {
+            sp.edit().putBoolean("page_tap_rotation", v).apply()
+            if (v) pageRotationMode = PageRotationMode.MANUAL_TAP
         }
 
     var pageRotationMode: PageRotationMode
@@ -272,6 +281,14 @@ class Prefs(context: Context) {
     var showSecPosition: Boolean
         get() = sp.getBoolean("show_sec_position", true)
         set(v) = sp.edit().putBoolean("show_sec_position", v).apply()
+
+    var showSecPp: Boolean
+        get() = sp.getBoolean("show_sec_pp", true)
+        set(v) = sp.edit().putBoolean("show_sec_pp", v).apply()
+
+    var showSecPpp: Boolean
+        get() = sp.getBoolean("show_sec_ppp", true)
+        set(v) = sp.edit().putBoolean("show_sec_ppp", v).apply()
 
     var warnArcsEnabled: Boolean
         get() = sp.getBoolean("warn_arcs_enabled", true)
@@ -465,6 +482,8 @@ class Prefs(context: Context) {
         showSecSmoothness = showSecSmoothness,
         showSecTorqueEfficiency = showSecTorqueEfficiency,
         showSecPosition = showSecPosition,
+        showSecPp = showSecPp,
+        showSecPpp = showSecPpp,
         topStripMetrics = topStripMetrics,
         bottomStripMetrics = bottomStripMetrics,
         hrAlertEnabled = hrAlertEnabled,
