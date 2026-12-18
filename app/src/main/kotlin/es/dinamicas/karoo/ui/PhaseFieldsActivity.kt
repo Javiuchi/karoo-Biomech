@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import es.dinamicas.karoo.data.AngleDisplayMode
 import es.dinamicas.karoo.data.ArcSecondaryMode
 import es.dinamicas.karoo.data.BottomStripMetric
 import es.dinamicas.karoo.data.BottomStripMetricGroup
@@ -113,6 +114,13 @@ class PhaseFieldsActivity : Activity() {
         DynamicCycleStyle.MINIMAL_ARC -> "Trazos limpios para FP y PPP"
         DynamicCycleStyle.FILLED_SECTOR -> "Relleno angular suave en cada fase"
         DynamicCycleStyle.CONCENTRIC_HALO -> "Anillo interior con aviso de estado"
+    }
+
+    private fun angleModeLabel(mode: AngleDisplayMode): String = when (mode) {
+        AngleDisplayMode.BOTH -> "Ambos (FP y Pico P)"
+        AngleDisplayMode.PP_ONLY -> "Solo Fase de potencia (FP)"
+        AngleDisplayMode.PPP_ONLY -> "Solo Pico de potencia (P)"
+        AngleDisplayMode.NONE -> "Ninguno (sin grados)"
     }
 
     private fun groupAccent(group: BottomStripMetricGroup, fallback: Int, night: Boolean): Int =
@@ -316,30 +324,56 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.CYCLE_STYLE,
                 title = "Gráficos circulares",
-                summary = "(I / D · ${cycleStyleLabel(cfg.dynamicCycleStyle)})",
+                summary = "(I / D · ${cycleStyleLabel(cfg.dynamicCycleStyle)} · ${angleModeLabel(cfg.angleDisplayMode)})",
                 accent = cyan,
                 amber = amber,
                 green = green,
                 night = night,
                 checked = true,
             ) { box ->
-                DynamicCycleStyle.entries.forEach { styleOption ->
-                    val isSelected = prefs.dynamicCycleStyle == styleOption
-                    box.addWithMargin(
-                        circleOptionRow(
-                            label = "${cycleStyleLabel(styleOption)} — ${cycleStyleSubtitle(styleOption)}",
-                            selected = isSelected,
-                            accent = cyan,
-                            textColor = labelColor,
-                            onClick = {
-                                prefs.dynamicCycleStyle = styleOption
-                                refreshKeepingScroll()
-                            },
-                        ),
-                        topDp = 2,
-                        bottomDp = 2,
-                    )
-                }
+                box.addWithMargin(
+                    categorySubBox("ESTILO DE ARCOS", cyan) { sub ->
+                        DynamicCycleStyle.entries.forEach { styleOption ->
+                            val isSelected = prefs.dynamicCycleStyle == styleOption
+                            sub.addFull(
+                                circleOptionRow(
+                                    label = "${cycleStyleLabel(styleOption)} — ${cycleStyleSubtitle(styleOption)}",
+                                    selected = isSelected,
+                                    accent = cyan,
+                                    textColor = labelColor,
+                                    onClick = {
+                                        prefs.dynamicCycleStyle = styleOption
+                                        refreshKeepingScroll()
+                                    },
+                                ),
+                            )
+                        }
+                    },
+                    topDp = 2,
+                    bottomDp = 8,
+                )
+
+                box.addWithMargin(
+                    categorySubBox("GRADOS MOSTRADOS", amber) { sub ->
+                        AngleDisplayMode.entries.forEach { modeOption ->
+                            val isSelected = prefs.angleDisplayMode == modeOption
+                            sub.addFull(
+                                circleOptionRow(
+                                    label = angleModeLabel(modeOption),
+                                    selected = isSelected,
+                                    accent = amber,
+                                    textColor = labelColor,
+                                    onClick = {
+                                        prefs.angleDisplayMode = modeOption
+                                        refreshKeepingScroll()
+                                    },
+                                ),
+                            )
+                        }
+                    },
+                    topDp = 2,
+                    bottomDp = 4,
+                )
             }
 
             addSectionBlock(

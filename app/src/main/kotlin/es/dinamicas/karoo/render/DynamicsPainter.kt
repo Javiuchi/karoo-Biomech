@@ -37,7 +37,7 @@ class Theme(val night: Boolean) {
     val surface = if (night) Color.rgb(18, 24, 34) else Color.rgb(232, 236, 242)
     val surfaceDeep = if (night) Color.rgb(11, 16, 24) else Color.rgb(218, 224, 234)
 
-    // Recuadros superiores unificados (sin mezcla azul/sepia)
+    // Recuadros superiores unificados
     val boxFill = if (night) Color.rgb(16, 24, 36) else Color.rgb(220, 231, 242)
     val boxBorder = if (night) Color.rgb(66, 138, 196) else Color.rgb(30, 96, 152)
     val leftBoxFill = boxFill
@@ -49,11 +49,11 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Paleta sin rojizos para FP y PPP (rojo reservado exclusivamente para alertas)
-    val phase = if (night) Color.rgb(0, 229, 255) else Color.rgb(0, 119, 182)
-    val peak = if (night) Color.rgb(168, 112, 255) else Color.rgb(94, 53, 177)
-    val avgPhase = if (night) Color.rgb(56, 189, 248) else Color.rgb(2, 102, 164)
-    val avgPeak = if (night) Color.rgb(196, 152, 255) else Color.rgb(123, 74, 201)
+    // Paleta de alto contraste entre FP y PPP, sin rojizos (rojo reservado a alertas)
+    val phase = if (night) Color.rgb(0, 229, 255) else Color.rgb(0, 121, 107)
+    val peak = if (night) Color.rgb(186, 104, 200) else Color.rgb(74, 20, 140)
+    val avgPhase = if (night) Color.rgb(38, 198, 218) else Color.rgb(0, 105, 92)
+    val avgPeak = if (night) Color.rgb(149, 117, 205) else Color.rgb(94, 53, 177)
 
     val pcoNeg = if (night) Color.rgb(20, 210, 160) else Color.rgb(0, 121, 107)
     val standing = peak
@@ -713,7 +713,7 @@ object DynamicsPainter {
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
                 val lVal = nowSnap.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: state.avg10?.torqueEfficiencyLeftPct
-                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyRightPct
+                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyLeftPct
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct

@@ -15,10 +15,13 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.WarningThresholds
 import es.dinamicas.karoo.extension.DinamicasExtension
+import io.hammerhead.karooext.KarooSystemService
+import io.hammerhead.karooext.models.PlayBeepPattern
 import kotlin.math.max
 import kotlin.math.min
 
@@ -36,6 +39,8 @@ class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
     private var expandedGroup: AlertGroup? = null
+    private var karooService: KarooSystemService? = null
+    private var karooConnected: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +48,27 @@ class WarningsActivity : Activity() {
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
+        connectKarooBeepService()
+    }
+
+    override fun onDestroy() {
+        runCatching { karooService?.disconnect() }
+        karooService = null
+        karooConnected = false
+        super.onDestroy()
+    }
+
+    private fun connectKarooBeepService() {
+        val svc = KarooSystemService(applicationContext)
+        karooService = svc
+        svc.connect { connected ->
+            karooConnected = connected
+            if (!connected) {
+                runOnUiThread {
+                    Toast.makeText(this, "KarooSystemService no conectado (usando ToneGenerator)", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun refreshKeepingScroll() {
@@ -55,9 +81,22 @@ class WarningsActivity : Activity() {
         return values[(cur.ordinal + 1) % values.size]
     }
 
-    private fun playTonePreview(tone: AlertToneProfile) {
+    private fun playTonePreview(tone: AlertToneProfile, showToast: Boolean = false) {
         if (tone == AlertToneProfile.OFF) return
+        val pattern = DinamicasExtension.patternForTone(tone)
+        var dispatched = false
+        val svc = karooService
+        if (svc != null && karooConnected && pattern.isNotEmpty()) {
+            dispatched = runCatching {
+                svc.dispatch(PlayBeepPattern(pattern))
+                true
+            }.getOrDefault(false)
+        }
         DinamicasExtension.playToneGeneratorPreview(tone, "TEST")
+        if (showToast) {
+            val via = if (dispatched) "PlayBeepPattern + ToneGenerator" else "ToneGenerator"
+            Toast.makeText(this, "Probando ${tone.label} ($via)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun activeAccentColor(active: Boolean): Int =
@@ -535,7 +574,7 @@ class WarningsActivity : Activity() {
             text = if (tone == AlertToneProfile.OFF) "Probar tono (Sin tono)" else "▶ Probar tono",
             selected = false,
             accent = dayPrimaryAccent(),
-            onClick = { playTonePreview(tone) },
+            onClick = { playTonePreview(tone, showToast = true) },
         ).apply {
             textSize = 13.5f
             maxLines = 1
