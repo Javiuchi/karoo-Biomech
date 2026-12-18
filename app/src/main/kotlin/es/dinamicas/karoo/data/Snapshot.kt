@@ -30,7 +30,6 @@ data class Snapshot(
     val torqueEfficiencyLeftPct: Double? = null,
     val torqueEfficiencyRightPct: Double? = null,
 ) {
-    /** Se considera pedaleo si hay potencia o cadencia positivas. */
     val pedaling: Boolean
         get() = (powerW ?: 0) > 0 || (cadenceRpm ?: 0) > 0
 

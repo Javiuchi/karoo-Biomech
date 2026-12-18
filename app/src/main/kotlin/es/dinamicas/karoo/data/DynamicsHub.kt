@@ -3,6 +3,7 @@ package es.dinamicas.karoo.data
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.AntPages
 import es.dinamicas.karoo.ant.RiderPosition
+import java.util.ArrayDeque
 
 /**
  * Últimos valores recibidos de los pedales y del entorno de ruta, con su hora de llegada.
@@ -29,6 +30,7 @@ object DynamicsHub {
     private var speedKmh: Timed<Double>? = null
     private var avgSpeedKmh: Timed<Double>? = null
     private var avgCadenceRpm: Timed<Int>? = null
+    private val power3sSamples = ArrayDeque<Timed<Int>>()
 
     private var cnt10 = 0
     private var cntE0 = 0
@@ -60,6 +62,7 @@ object DynamicsHub {
             speedKmh = null
             avgSpeedKmh = null
             avgCadenceRpm = null
+            power3sSamples.clear()
             cnt10 = 0
             cntE0 = 0
             cntE1 = 0
@@ -69,7 +72,6 @@ object DynamicsHub {
         }
     }
 
-    /** Actualiza velocidad instantánea/media y cadencia media desde la extensión o el grabador. */
     fun updateRideTelemetry(
         currentSpeedKmh: Double? = null,
         averageSpeedKmh: Double? = null,
@@ -92,7 +94,20 @@ object DynamicsHub {
     fun averageCadenceRpm(now: Long = System.currentTimeMillis()): Int? =
         synchronized(lock) { freshValue(avgCadenceRpm, SESSION_STALE_MS, now) }
 
-    /** Procesa una página ANT+ de 8 bytes. */
+    fun power3s(now: Long = System.currentTimeMillis()): Int? = synchronized(lock) {
+        prunePower3s(now)
+        if (power3sSamples.isEmpty()) return@synchronized null
+        var sum = 0
+        for (s in power3sSamples) sum += s.value
+        Math.round(sum.toDouble() / power3sSamples.size.toDouble()).toInt()
+    }
+
+    private fun prunePower3s(now: Long) {
+        while (power3sSamples.isNotEmpty() && now - power3sSamples.first().atMs > POWER_3S_WINDOW_MS) {
+            power3sSamples.removeFirst()
+        }
+    }
+
     fun onPayload(p: ByteArray, now: Long = System.currentTimeMillis()) {
         val page = AntPages.pageNumber(p)
         synchronized(lock) {
@@ -107,7 +122,11 @@ object DynamicsHub {
         when (page) {
             AntPages.POWER_ONLY -> AntPages.parsePowerOnly(p)?.let { d ->
                 synchronized(lock) {
-                    d.powerW?.let { power = Timed(it, now) }
+                    d.powerW?.let { pw ->
+                        power = Timed(pw, now)
+                        power3sSamples.addLast(Timed(pw, now))
+                        prunePower3s(now)
+                    }
                     d.cadenceRpm?.let { cadence = Timed(it, now) }
                     d.balanceRightPct?.let { balance = Timed(it, now) }
                 }
@@ -153,46 +172,41 @@ object DynamicsHub {
         }
     }
 
-    fun pageCountsSummary(): String {
-        synchronized(lock) {
-            return "p10:$cnt10 E0:$cntE0 E1:$cntE1 E2:$cntE2 otr:$cntOther"
-        }
+    fun pageCountsSummary(): String = synchronized(lock) {
+        "p10:$cnt10 E0:$cntE0 E1:$cntE1 E2:$cntE2 otr:$cntOther"
     }
 
-    private fun <T> freshValue(item: Timed<T>?, maxAgeMs: Long, now: Long): T? {
-        return item?.takeIf { now - it.atMs <= maxAgeMs }?.value
-    }
+    private fun <T> freshValue(item: Timed<T>?, maxAgeMs: Long, now: Long): T? =
+        item?.takeIf { now - it.atMs <= maxAgeMs }?.value
 
-    /** Valores vigentes ahora mismo (los que superan su margen de antigüedad se descartan). */
-    fun snapshot(now: Long = System.currentTimeMillis()): Snapshot {
-        synchronized(lock) {
-            val curPower = freshValue(power, POWER_STALE_MS, now)
-            val curCadence = freshValue(cadence, POWER_STALE_MS, now)
-            val notPedaling = (curPower ?: 0) == 0 && (curCadence ?: 0) == 0
-            val dynMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else DYNAMICS_STALE_MS
-            val posMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else POSITION_STALE_MS
+    fun snapshot(now: Long = System.currentTimeMillis()): Snapshot = synchronized(lock) {
+        val curPower = freshValue(power, POWER_STALE_MS, now)
+        val curCadence = freshValue(cadence, POWER_STALE_MS, now)
+        val notPedaling = (curPower ?: 0) == 0 && (curCadence ?: 0) == 0
+        val dynMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else DYNAMICS_STALE_MS
+        val posMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else POSITION_STALE_MS
 
-            return Snapshot(
-                timeMs = now,
-                powerW = curPower,
-                cadenceRpm = curCadence,
-                balanceRightPct = freshValue(balance, dynMaxAge, now),
-                position = freshValue(position, posMaxAge, now),
-                pcoLeftMm = freshValue(pcoL, dynMaxAge, now),
-                pcoRightMm = freshValue(pcoR, dynMaxAge, now),
-                ppLeft = freshValue(ppL, dynMaxAge, now),
-                pppLeft = freshValue(pppL, dynMaxAge, now),
-                ppRight = freshValue(ppR, dynMaxAge, now),
-                pppRight = freshValue(pppR, dynMaxAge, now),
-                smoothnessLeftPct = freshValue(smoothL, dynMaxAge, now),
-                smoothnessRightPct = freshValue(smoothR, dynMaxAge, now),
-                torqueEfficiencyLeftPct = freshValue(teL, dynMaxAge, now),
-                torqueEfficiencyRightPct = freshValue(teR, dynMaxAge, now),
-            )
-        }
+        Snapshot(
+            timeMs = now,
+            powerW = curPower,
+            cadenceRpm = curCadence,
+            balanceRightPct = freshValue(balance, dynMaxAge, now),
+            position = freshValue(position, posMaxAge, now),
+            pcoLeftMm = freshValue(pcoL, dynMaxAge, now),
+            pcoRightMm = freshValue(pcoR, dynMaxAge, now),
+            ppLeft = freshValue(ppL, dynMaxAge, now),
+            pppLeft = freshValue(pppL, dynMaxAge, now),
+            ppRight = freshValue(ppR, dynMaxAge, now),
+            pppRight = freshValue(pppR, dynMaxAge, now),
+            smoothnessLeftPct = freshValue(smoothL, dynMaxAge, now),
+            smoothnessRightPct = freshValue(smoothR, dynMaxAge, now),
+            torqueEfficiencyLeftPct = freshValue(teL, dynMaxAge, now),
+            torqueEfficiencyRightPct = freshValue(teR, dynMaxAge, now),
+        )
     }
 
     const val POWER_STALE_MS = 5_000L
+    const val POWER_3S_WINDOW_MS = 3_500L
     const val DYNAMICS_STALE_MS = 8_000L
     const val POSITION_STALE_MS = 10_000L
     const val COAST_DYNAMICS_STALE_MS = 3_000L
