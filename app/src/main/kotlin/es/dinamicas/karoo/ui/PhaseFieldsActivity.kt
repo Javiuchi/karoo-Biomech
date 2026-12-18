@@ -16,7 +16,6 @@ import es.dinamicas.karoo.data.BottomStripMetric
 import es.dinamicas.karoo.data.BottomStripMetricGroup
 import es.dinamicas.karoo.data.DynamicCycleStyle
 import es.dinamicas.karoo.data.DynamicFieldId
-import es.dinamicas.karoo.data.PowerSecondaryMode
 import es.dinamicas.karoo.data.Prefs
 import kotlin.math.max
 
@@ -89,13 +88,6 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun slotName(index: Int): String = when (index) {
-        0 -> "Izquierda"
-        1 -> "Centro-izq"
-        2 -> "Centro-der"
-        else -> "Derecha"
-    }
-
     private fun slotShortLabel(index: Int): String = when (index) {
         0 -> "IZQ"
         1 -> "C-I"
@@ -118,10 +110,12 @@ class PhaseFieldsActivity : Activity() {
     private fun groupAccent(group: BottomStripMetricGroup, fallback: Int): Int = when (group) {
         BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
         BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
-        BottomStripMetricGroup.ROUTE -> Color.rgb(255, 145, 0)
-        BottomStripMetricGroup.CADENCE -> Color.rgb(41, 182, 246)
-        BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 196, 0)
-        else -> fallback
+        BottomStripMetricGroup.SPEED -> Color.rgb(41, 182, 246)
+        BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 145, 0)
+        BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 196, 0)
+        BottomStripMetricGroup.CADENCE -> Color.rgb(129, 212, 250)
+        BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 82, 82)
+        BottomStripMetricGroup.OTHER -> fallback
     }
 
     private fun hasAnyActiveRotation(): Boolean =
@@ -162,8 +156,8 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.FIELDS_ORDER_AND_ACTIVE,
-                title = "Orden y activación ($totalFields campos)",
-                summary = "${cfg.enabledDynamicFields.size} activos",
+                title = "Orden y activación",
+                summary = "(${cfg.enabledDynamicFields.size} de $totalFields activos)",
                 accent = cyan,
                 checked = cfg.enabledDynamicFields.isNotEmpty(),
             ) { box ->
@@ -207,21 +201,18 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.FIELD_CONFIGS,
-                title = "Configuración por campo (1 a $totalFields)",
-                summary = "Cajas y datos secundarios",
+                title = "Configuración de campos",
+                summary = "(Cajas y datos secundarios)",
                 accent = green,
                 checked = true,
             ) { box ->
-                buildPowerConfigBox(box, cyan, green, labelColor)
                 buildBalanceConfigBox(box, cyan, labelColor)
-                buildCadenceConfigBox(box, cyan, labelColor)
                 buildPcoConfigBox(box, cyan, labelColor)
-                buildPositionConfigBox(box, green, labelColor)
                 buildSmoothnessConfigBox(box, cyan, labelColor)
                 buildTorqueEfficiencyConfigBox(box, cyan, labelColor)
                 buildArcConfigBox(
                     box = box,
-                    title = "FASE DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    title = "FASE DE POTENCIA",
                     secondaryLabel = "Longitud del arco",
                     mode = prefs.fpSecondaryMode,
                     accent = amber,
@@ -234,7 +225,7 @@ class PhaseFieldsActivity : Activity() {
                 )
                 buildArcConfigBox(
                     box = box,
-                    title = "PICO DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    title = "PICO DE POTENCIA",
                     secondaryLabel = "Longitud del pico",
                     mode = prefs.pppSecondaryMode,
                     accent = amber,
@@ -292,8 +283,8 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.CYCLE_STYLE,
-                title = "Gráficos circulares (I / D)",
-                summary = cycleStyleLabel(cfg.dynamicCycleStyle),
+                title = "Gráficos circulares",
+                summary = "(I / D · ${cycleStyleLabel(cfg.dynamicCycleStyle)})",
                 accent = cyan,
                 checked = true,
             ) { box ->
@@ -319,8 +310,8 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
-                title = "Fila superior (${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
-                summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
+                title = "Fila superior",
+                summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 accent = cyan,
                 checked = cfg.topStripMetrics.isNotEmpty(),
             ) { box ->
@@ -328,7 +319,6 @@ class PhaseFieldsActivity : Activity() {
                     box = box,
                     isTopRow = true,
                     slotMetrics = cfg.topStripMetrics,
-                    otherRowMetrics = cfg.bottomStripMetrics,
                     currentSlot = activeTopSlot,
                     onSelectSlot = { activeTopSlot = it },
                     accent = cyan,
@@ -339,8 +329,8 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
-                title = "Fila inferior (${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
-                summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
+                title = "Fila inferior",
+                summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 accent = amber,
                 checked = cfg.bottomStripMetrics.isNotEmpty(),
             ) { box ->
@@ -348,7 +338,6 @@ class PhaseFieldsActivity : Activity() {
                     box = box,
                     isTopRow = false,
                     slotMetrics = cfg.bottomStripMetrics,
-                    otherRowMetrics = cfg.topStripMetrics,
                     currentSlot = activeBottomSlot,
                     onSelectSlot = { activeBottomSlot = it },
                     accent = amber,
@@ -429,104 +418,13 @@ class PhaseFieldsActivity : Activity() {
         )
     }
 
-    private fun buildPowerConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        subAccent: Int,
-        labelColor: Int,
-    ) {
-        val mode = prefs.powerSecondaryMode
-        val isSingleSecondary = mode == PowerSecondaryMode.ONE_FTP_PCT || mode == PowerSecondaryMode.ONE_ZONE
-
-        box.addWithMargin(
-            categorySubBox("1. POTENCIA (3 CAJAS: INST / MED / NP)", accent) { sub ->
-                sub.addFull(
-                    circleOptionRow(
-                        label = "Solo principal (W)",
-                        selected = mode == PowerSecondaryMode.NONE,
-                        accent = accent,
-                        textColor = labelColor,
-                        onClick = {
-                            prefs.powerSecondaryMode = PowerSecondaryMode.NONE
-                            prefs.showSecPower = false
-                            refreshKeepingScroll()
-                        },
-                    ),
-                )
-                sub.addFull(
-                    circleOptionRow(
-                        label = "Principal + 1 secundario",
-                        selected = isSingleSecondary,
-                        accent = accent,
-                        textColor = labelColor,
-                        onClick = {
-                            if (!isSingleSecondary) {
-                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_FTP_PCT
-                                prefs.showSecPower = true
-                                refreshKeepingScroll()
-                            }
-                        },
-                    ),
-                )
-                if (isSingleSecondary) {
-                    sub.addFull(
-                        bodyText("Elige cuál secundario mostrar:", quiet = true).apply {
-                            setPadding(dpi(18), dpi(4), 0, dpi(2))
-                        },
-                    )
-                    sub.addFull(
-                        circleOptionRow(
-                            label = "Solo % FTP",
-                            selected = mode == PowerSecondaryMode.ONE_FTP_PCT,
-                            accent = subAccent,
-                            textColor = labelColor,
-                            onClick = {
-                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_FTP_PCT
-                                refreshKeepingScroll()
-                            },
-                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
-                    )
-                    sub.addFull(
-                        circleOptionRow(
-                            label = "Solo Zona de potencia",
-                            selected = mode == PowerSecondaryMode.ONE_ZONE,
-                            accent = subAccent,
-                            textColor = labelColor,
-                            onClick = {
-                                prefs.powerSecondaryMode = PowerSecondaryMode.ONE_ZONE
-                                refreshKeepingScroll()
-                            },
-                        ).apply { setPadding(dpi(18), dpi(4), dpi(4), dpi(4)) },
-                    )
-                }
-                sub.addFull(
-                    circleOptionRow(
-                        label = "Principal + 2 secundarios (% FTP y Zona)",
-                        selected = mode == PowerSecondaryMode.TWO_BOTH,
-                        accent = accent,
-                        textColor = labelColor,
-                        onClick = {
-                            prefs.powerSecondaryMode = PowerSecondaryMode.TWO_BOTH
-                            prefs.showSecPower = true
-                            refreshKeepingScroll()
-                        },
-                    ),
-                )
-            },
-        )
-    }
-
-    private fun buildBalanceConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
+    private fun buildBalanceConfigBox(box: LinearLayout, accent: Int, labelColor: Int) {
         val showAvg = prefs.showSecBalance
         box.addWithMargin(
-            categorySubBox("2. BALANCE (2 CAJAS: IZQ / DER)", accent) { sub ->
+            categorySubBox("BALANCE", accent) { sub ->
                 sub.addFull(
                     circleOptionRow(
-                        label = "Mostrar % medio debajo (secundario)",
+                        label = "Mostrar % medio debajo",
                         selected = showAvg,
                         accent = accent,
                         textColor = labelColor,
@@ -540,90 +438,29 @@ class PhaseFieldsActivity : Activity() {
         )
     }
 
-    private fun buildCadenceConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
-        val showAvg = prefs.showSecCadence
+    private fun buildPcoConfigBox(box: LinearLayout, accent: Int, labelColor: Int) {
         box.addWithMargin(
-            categorySubBox("3. CADENCIA (3 CAJAS: INST / MÍN / MÁX)", accent) { sub ->
+            categorySubBox("PCO", accent) { sub ->
                 sub.addFull(
                     circleOptionRow(
-                        label = "Mostrar media debajo de la instantánea",
-                        selected = showAvg,
+                        label = "Por defecto",
+                        selected = true,
                         accent = accent,
                         textColor = labelColor,
-                        onClick = {
-                            prefs.showSecCadence = !showAvg
-                            refreshKeepingScroll()
-                        },
+                        onClick = {},
                     ),
                 )
             },
         )
     }
 
-    private fun buildPcoConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
-        box.addWithMargin(
-            categorySubBox("4. PCO", accent) { sub ->
-                sub.addFull(
-                    bodyText(
-                        "Se mantiene tal como está configurado actualmente (sin campo secundario opcional).",
-                        quiet = true,
-                    ).apply {
-                        setTextColor(labelColor)
-                    },
-                )
-            },
-        )
-    }
-
-    private fun buildPositionConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
-        val showTime = prefs.showSecPosition
-        box.addWithMargin(
-            categorySubBox("5. POSICIÓN (2 CAJAS: %·TIEMPO / VECES DE PIE)", accent) { sub ->
-                sub.addFull(
-                    circleOptionRow(
-                        label = "Mostrar tiempo debajo del % (caja izquierda)",
-                        selected = showTime,
-                        accent = accent,
-                        textColor = labelColor,
-                        onClick = {
-                            prefs.showSecPosition = !showTime
-                            refreshKeepingScroll()
-                        },
-                    ),
-                )
-                sub.addFull(
-                    bodyText(
-                        "Caja derecha: veces que se ha estado de pie.",
-                        quiet = true,
-                    ),
-                )
-            },
-        )
-    }
-
-    private fun buildSmoothnessConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
+    private fun buildSmoothnessConfigBox(box: LinearLayout, accent: Int, labelColor: Int) {
         val showAvg = prefs.showSecSmoothness
         box.addWithMargin(
-            categorySubBox("6. SUAVIDAD DE PEDALEO (2 CAJAS: IZQ / DER)", accent) { sub ->
+            categorySubBox("SUAVIDAD DE PEDALEO", accent) { sub ->
                 sub.addFull(
                     circleOptionRow(
-                        label = "Mostrar media debajo en cada pierna",
+                        label = "Mostrar media debajo",
                         selected = showAvg,
                         accent = accent,
                         textColor = labelColor,
@@ -637,17 +474,13 @@ class PhaseFieldsActivity : Activity() {
         )
     }
 
-    private fun buildTorqueEfficiencyConfigBox(
-        box: LinearLayout,
-        accent: Int,
-        labelColor: Int,
-    ) {
+    private fun buildTorqueEfficiencyConfigBox(box: LinearLayout, accent: Int, labelColor: Int) {
         val showAvg = prefs.showSecTorqueEfficiency
         box.addWithMargin(
-            categorySubBox("7. EFICIENCIA DEL PAR (2 CAJAS: IZQ / DER)", accent) { sub ->
+            categorySubBox("EFICIENCIA DEL PAR", accent) { sub ->
                 sub.addFull(
                     circleOptionRow(
-                        label = "Mostrar media debajo en cada pierna",
+                        label = "Mostrar media debajo",
                         selected = showAvg,
                         accent = accent,
                         textColor = labelColor,
@@ -675,7 +508,7 @@ class PhaseFieldsActivity : Activity() {
             categorySubBox(title, accent) { sub ->
                 sub.addFull(
                     circleOptionRow(
-                        label = "Solo principal (superior / inferior)",
+                        label = "Solo principal",
                         selected = mode == ArcSecondaryMode.NONE,
                         accent = accent,
                         textColor = labelColor,
@@ -697,11 +530,6 @@ class PhaseFieldsActivity : Activity() {
                 )
                 if (isSingleSecondary) {
                     sub.addFull(
-                        bodyText("Elige cuál secundario mostrar:", quiet = true).apply {
-                            setPadding(dpi(18), dpi(4), 0, dpi(2))
-                        },
-                    )
-                    sub.addFull(
                         circleOptionRow(
                             label = "Solo Media",
                             selected = mode == ArcSecondaryMode.ONE_AVG,
@@ -722,7 +550,7 @@ class PhaseFieldsActivity : Activity() {
                 }
                 sub.addFull(
                     circleOptionRow(
-                        label = "Principal + 2 secundarios (Media y $secondaryLabel)",
+                        label = "Principal + 2 secundarios",
                         selected = mode == ArcSecondaryMode.TWO_BOTH,
                         accent = accent,
                         textColor = labelColor,
@@ -737,7 +565,6 @@ class PhaseFieldsActivity : Activity() {
         box: LinearLayout,
         isTopRow: Boolean,
         slotMetrics: List<BottomStripMetric>,
-        otherRowMetrics: List<BottomStripMetric>,
         currentSlot: Int,
         onSelectSlot: (Int) -> Unit,
         accent: Int,
@@ -767,21 +594,13 @@ class PhaseFieldsActivity : Activity() {
                 categorySubBox(group.title.uppercase(), groupColor) { sub ->
                     metrics.forEachIndexed { i, metric ->
                         val isInCurrentSlot = currentSlotMetric == metric
-                        val sameRowPos = slotMetrics.indexOf(metric)
-                        val blockedByOther = otherRowMetrics.contains(metric)
-                        val suffix = when {
-                            isInCurrentSlot -> " · ${slotName(safeSlot)}"
-                            sameRowPos >= 0 -> " · En ${slotName(sameRowPos)}"
-                            blockedByOther -> " · En otra fila"
-                            else -> ""
-                        }
                         val unitPart = if (metric.unit.isNotEmpty()) " (${metric.unit})" else ""
                         val row = circleOptionRow(
-                            label = "${metric.tag}$unitPart — ${metric.label}$suffix",
+                            label = "${metric.tag}$unitPart — ${metric.label}",
                             selected = isInCurrentSlot,
                             accent = groupColor,
                             textColor = labelColor,
-                            enabled = !blockedByOther,
+                            enabled = true,
                             onClick = {
                                 prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
                                 refreshKeepingScroll()

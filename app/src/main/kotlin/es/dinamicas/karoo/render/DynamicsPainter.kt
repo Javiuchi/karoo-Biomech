@@ -48,8 +48,6 @@ class Theme(val night: Boolean) {
     val avgPhase = if (night) Color.rgb(41, 182, 246) else Color.rgb(2, 119, 189)
     val avgPeak = if (night) Color.rgb(255, 196, 0) else Color.rgb(216, 67, 21)
     val pcoNeg = if (night) Color.rgb(0, 230, 118) else Color.rgb(0, 137, 52)
-    val standing = peak
-    val seated = phase
     val warning = if (night) Color.rgb(255, 45, 85) else Color.rgb(198, 40, 40)
     val warningTint = if (night) Color.rgb(88, 16, 28) else Color.rgb(255, 218, 222)
 }
@@ -159,7 +157,7 @@ object DynamicsPainter {
     private fun metricHeaderLabel(metric: BottomStripMetric): String = when (metric) {
         BottomStripMetric.FTP_PCT -> "FTP (%)"
         BottomStripMetric.POSITION_PCT -> "PIE/SEN (%)"
-        BottomStripMetric.STAND_COUNT -> "PIE/SEN (↻)"
+        BottomStripMetric.STAND_COUNT -> "DE PIE"
         else -> if (metric.unit.isNotEmpty()) "${metric.tag} (${metric.unit})" else metric.tag
     }
 
@@ -198,36 +196,15 @@ object DynamicsPainter {
                 "$standPct/$seatPct"
             }
         }
-        BottomStripMetric.POSITION_TIME -> {
-            val (seatedS, standingS, totalS) = positionTotals(state)
-            if (totalS <= 0) "—"
-            else "${standingS / 60}'/${seatedS / 60}'"
-        }
         BottomStripMetric.STAND_COUNT -> (state.ride?.standCount ?: 0).toString()
-        BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm
-            ?.takeIf { it > 0 }
-            ?.toString() ?: "—"
-        BottomStripMetric.MAX_HR -> state.nativeMetrics.maxHeartRateBpm
-            ?.takeIf { it > 0 }
-            ?.toString() ?: "—"
-        BottomStripMetric.SPEED -> state.nativeMetrics.speedKmh
-            ?.takeIf { it.isFinite() && it >= 0.0 }
-            ?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
-        BottomStripMetric.AVG_SPEED -> state.nativeMetrics.avgSpeedKmh
-            ?.takeIf { it.isFinite() && it >= 0.0 }
-            ?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
-        BottomStripMetric.DISTANCE -> state.nativeMetrics.distanceKm
-            ?.takeIf { it.isFinite() && it >= 0.0 }
-            ?.let { if (it >= 100.0) String.format(Locale.US, "%.0f", it) else String.format(Locale.US, "%.1f", it) } ?: "—"
-        BottomStripMetric.GRADE -> state.nativeMetrics.gradePct
-            ?.takeIf { it.isFinite() }
-            ?.let { String.format(Locale.US, "%+.1f", it).replace('-', '−') } ?: "—"
-        BottomStripMetric.ELEVATION -> state.nativeMetrics.elevationGainM
-            ?.takeIf { it.isFinite() }
-            ?.let { String.format(Locale.US, "%+d", it.roundToInt()).replace('-', '−') } ?: "—"
-        BottomStripMetric.TEMPERATURE -> state.nativeMetrics.temperatureC
-            ?.takeIf { it.isFinite() }
-            ?.let { "${it.roundToInt()}" } ?: "—"
+        BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm?.takeIf { it > 0 }?.toString() ?: "—"
+        BottomStripMetric.MAX_HR -> state.nativeMetrics.maxHeartRateBpm?.takeIf { it > 0 }?.toString() ?: "—"
+        BottomStripMetric.SPEED -> state.nativeMetrics.speedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
+        BottomStripMetric.AVG_SPEED -> state.nativeMetrics.avgSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
+        BottomStripMetric.DISTANCE -> state.nativeMetrics.distanceKm?.takeIf { it.isFinite() && it >= 0.0 }?.let { if (it >= 100.0) String.format(Locale.US, "%.0f", it) else String.format(Locale.US, "%.1f", it) } ?: "—"
+        BottomStripMetric.GRADE -> state.nativeMetrics.gradePct?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%+.1f", it).replace('-', '−') } ?: "—"
+        BottomStripMetric.ELEVATION -> state.nativeMetrics.elevationGainM?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%+d", it.roundToInt()).replace('-', '−') } ?: "—"
+        BottomStripMetric.TEMPERATURE -> state.nativeMetrics.temperatureC?.takeIf { it.isFinite() }?.let { "${it.roundToInt()}" } ?: "—"
         BottomStripMetric.TIME -> state.ride?.recordedS?.let { duration(it) } ?: "—"
     }
 
@@ -311,18 +288,6 @@ object DynamicsPainter {
         val pages = buildEnabledPages(config)
         val total = pages.size
         val idx = ((pageIndex % total) + total) % total
-        return pages[idx] to idx
-    }
-
-    fun resolveActivePage(config: PhaseDisplayConfig, nowMs: Long = System.currentTimeMillis()): Pair<PhasePageKind, Int> {
-        val pages = buildEnabledPages(config)
-        val total = pages.size
-        val idx = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) {
-            val stepMs = max(1, config.pageAutoLoopSeconds) * 1000L
-            ((nowMs / stepMs) % total).toInt()
-        } else {
-            ((config.manualPageIndex % total) + total) % total
-        }
         return pages[idx] to idx
     }
 
@@ -509,46 +474,11 @@ object DynamicsPainter {
         style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     ) {
         drawCrankPair(
-            c = c,
-            rect = rect,
-            ppLeft = snapshot.ppLeft,
-            pppLeft = snapshot.pppLeft,
-            ppRight = snapshot.ppRight,
-            pppRight = snapshot.pppRight,
-            theme = theme,
-            textPx = textPx,
-            angleDisplayMode = angleDisplayMode,
-            style = style,
+            c = c, rect = rect,
+            ppLeft = snapshot.ppLeft, pppLeft = snapshot.pppLeft,
+            ppRight = snapshot.ppRight, pppRight = snapshot.pppRight,
+            theme = theme, textPx = textPx, angleDisplayMode = angleDisplayMode, style = style,
         )
-    }
-
-    fun drawPedalPair(
-        c: Canvas, rect: RectF, ppLeft: Angles?, pppLeft: Angles?, ppRight: Angles?, pppRight: Angles?,
-        theme: Theme, textPx: Float, angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
-        ppLeftWarn: Boolean = false, pppLeftWarn: Boolean = false, ppRightWarn: Boolean = false, pppRightWarn: Boolean = false,
-        style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
-    ) {
-        drawCrankPair(c, rect, ppLeft, pppLeft, ppRight, pppRight, theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, style)
-    }
-
-    fun drawPedalPair(
-        c: Canvas, rect: RectF, leftMm: Double?, rightMm: Double?, theme: Theme, textPx: Float,
-    ) {
-        val gap = max(8f, rect.width() * 0.03f)
-        val colW = max(32f, (rect.width() - gap) * 0.5f)
-        val leftRect = RectF(rect.left, rect.top, rect.left + colW, rect.bottom)
-        val rightRect = RectF(rect.left + colW + gap, rect.top, rect.right, rect.bottom)
-
-        drawCardSurface(c, leftRect.left, leftRect.top, leftRect.right, leftRect.bottom, 8f, theme.leftBoxFill, theme.leftBoxBorder, 1.6f, 250, 220)
-        drawCardSurface(c, rightRect.left, rightRect.top, rightRect.right, rightRect.bottom, 8f, theme.rightBoxFill, theme.rightBoxBorder, 1.6f, 250, 220)
-
-        val lText = pcoDirectionalText(leftMm)
-        val rText = pcoDirectionalText(rightMm)
-        val valSz = fitTextSize(min(rect.height() * 0.48f, textPx * 1.3f), 16f, maxOf(lText, rText), colW * 0.88f, bold = true, condensed = true)
-        c.drawText(lText, leftRect.centerX(), leftRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
-        c.drawText(rText, rightRect.centerX(), rightRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
-        drawPcoBar(c, leftRect, leftMm, isLeft = true, warn = false, theme = theme)
-        drawPcoBar(c, rightRect, rightMm, isLeft = false, warn = false, theme = theme)
     }
 
     private fun drawMetricCardsRow(
@@ -602,8 +532,6 @@ object DynamicsPainter {
             c.save()
             c.clipRect(cardLeft + 2f, rect.top + 1f, cardRight - 2f, rect.bottom - 1f)
 
-            val rawVal = values[idx]
-            val headerTitle = headers[idx]
             val tagColor = when {
                 outOfRange -> theme.warning
                 m == BottomStripMetric.HEART_RATE || m == BottomStripMetric.MAX_HR -> theme.warning
@@ -611,8 +539,8 @@ object DynamicsPainter {
             }
             val valColor = if (outOfRange) theme.warning else theme.text
 
-            c.drawText(headerTitle, cardCx, headerY, makeTextPaint(tagColor, sharedHeaderSz, bold = true, condensed = true))
-            c.drawText(rawVal, cardCx, valY, makeTextPaint(valColor, sharedValSz, bold = true, condensed = true))
+            c.drawText(headers[idx], cardCx, headerY, makeTextPaint(tagColor, sharedHeaderSz, bold = true, condensed = true))
+            c.drawText(values[idx], cardCx, valY, makeTextPaint(valColor, sharedValSz, bold = true, condensed = true))
 
             c.restore()
         }
@@ -645,9 +573,13 @@ object DynamicsPainter {
         val dialsTop = topRowBottom + stripGap + 2f
         val dialsBottom = botRowTop - stripGap - 2f
 
-        drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme)
+        if (topStrip.isNotEmpty()) {
+            drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme)
+        }
         drawCrankPair(c, RectF(area.left, dialsTop, area.right, dialsBottom), nowSnap.ppLeft, nowSnap.pppLeft, nowSnap.ppRight, nowSnap.pppRight, theme, textPx, config.angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, config.dynamicCycleStyle)
-        drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme)
+        if (botStrip.isNotEmpty()) {
+            drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme)
+        }
     }
 
     fun drawRotaryBlock(
