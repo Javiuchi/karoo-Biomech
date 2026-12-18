@@ -449,7 +449,7 @@ class WarningsActivity : Activity() {
                     else Color.rgb(232, 237, 244),
                 )
                 setStroke(
-                    if (isOpen || checked) max(2, dpi(2)) else max(1, dpi(1.5f)),
+                    if (isOpen || checked) max(2, dpi(2)) else max(1, dpi(1)),
                     if (isOpen || checked) accent else inactiveCardBorder(),
                 )
             }
