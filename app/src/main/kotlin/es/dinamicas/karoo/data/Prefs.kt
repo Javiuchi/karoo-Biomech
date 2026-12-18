@@ -187,6 +187,8 @@ data class PhaseDisplayConfig(
     val showSecPosition: Boolean = true,
     val showSecPp: Boolean = true,
     val showSecPpp: Boolean = true,
+    val showNowPpRange: Boolean = true,
+    val showNowPppRange: Boolean = true,
     val topStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_TOP_STRIP,
     val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_BOTTOM_STRIP,
     val hrAlertEnabled: Boolean = false,
@@ -202,6 +204,10 @@ class Prefs(context: Context) {
     var deviceNumber: Int
         get() = sp.getInt("device_number", 0)
         set(v) = sp.edit().putInt("device_number", v).apply()
+
+    var currentRideId: Long
+        get() = sp.getLong("current_ride_id", 0L)
+        set(v) = sp.edit().putLong("current_ride_id", v).apply()
 
     var ftpWatts: Int
         get() = sp.getInt("ftp_watts", 280)
@@ -269,6 +275,14 @@ class Prefs(context: Context) {
         set(v) {
             pppSecondaryMode = if (v) ArcSecondaryMode.ONE_AVG else ArcSecondaryMode.NONE
         }
+
+    var showNowPpRange: Boolean
+        get() = sp.getBoolean("show_now_pp_range", true)
+        set(v) = sp.edit().putBoolean("show_now_pp_range", v).apply()
+
+    var showNowPppRange: Boolean
+        get() = sp.getBoolean("show_now_ppp_range", true)
+        set(v) = sp.edit().putBoolean("show_now_ppp_range", v).apply()
 
     var showSecPower: Boolean
         get() = sp.getBoolean("show_sec_power", true)
@@ -519,6 +533,8 @@ class Prefs(context: Context) {
         showSecPosition = showSecPosition,
         showSecPp = showSecPp,
         showSecPpp = showSecPpp,
+        showNowPpRange = showNowPpRange,
+        showNowPppRange = showNowPppRange,
         topStripMetrics = topStripMetrics,
         bottomStripMetrics = bottomStripMetrics,
         hrAlertEnabled = hrAlertEnabled,
