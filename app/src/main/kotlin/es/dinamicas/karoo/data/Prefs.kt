@@ -217,9 +217,12 @@ class Prefs(context: Context) {
         get() = sp.getInt("manual_page_index", 0)
         set(v) = sp.edit().putInt("manual_page_index", v.coerceAtLeast(0)).apply()
 
-    fun advanceManualPage(): Int {
-        val total = enabledDynamicFields.size.coerceAtLeast(1)
-        val next = (manualPageIndex + 1) % total
+    fun advanceManualPage(
+        pageCount: Int = enabledDynamicFields.size.coerceAtLeast(1),
+        delta: Int = 1,
+    ): Int {
+        val total = pageCount.coerceAtLeast(1)
+        val next = ((manualPageIndex + delta) % total + total) % total
         manualPageIndex = next
         return next
     }
