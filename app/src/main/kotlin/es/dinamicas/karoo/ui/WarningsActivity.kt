@@ -64,13 +64,19 @@ class WarningsActivity : Activity() {
         if (isNight()) {
             if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
         } else {
-            if (active) Color.rgb(15, 118, 110) else Color.rgb(166, 86, 12)
+            if (active) Color.rgb(15, 102, 96) else Color.rgb(148, 72, 10)
         }
+
+    private fun dayPrimaryAccent(): Int =
+        if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
+
+    private fun inactiveCardBorder(): Int =
+        if (isNight()) Color.rgb(64, 82, 110) else Color.rgb(92, 110, 134)
 
     private fun activeGroupBg(active: Boolean): Int {
         val night = isNight()
         return if (!night) {
-            if (active) Color.rgb(209, 236, 224) else Color.rgb(245, 226, 200)
+            if (active) Color.rgb(212, 236, 224) else Color.rgb(245, 226, 200)
         } else {
             if (active) Color.rgb(12, 48, 32) else Color.rgb(58, 33, 8)
         }
@@ -138,6 +144,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepPcoTone))
         }
 
         // 2. Arcos (FP y Pico)
@@ -215,6 +222,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepArcTone))
         }
 
         // 3. Balance
@@ -261,6 +269,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepBalanceTone))
         }
 
         // 4. Cadencia
@@ -315,6 +324,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepCadenceTone))
         }
 
         // 5. Potencia (W) independiente
@@ -360,6 +370,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepPowerTone))
         }
 
         // 6. Frecuencia cardíaca (ppm) independiente
@@ -405,6 +416,7 @@ class WarningsActivity : Activity() {
                 playTonePreview(next)
                 refreshKeepingScroll()
             })
+            box.addFull(testToneButton(t.beepHrTone))
         }
 
         scrollView.removeAllViews()
@@ -428,13 +440,18 @@ class WarningsActivity : Activity() {
         val isOpen = expandedGroup == group
         val accent = activeAccentColor(checked)
         val groupCard = cardContainer(accentBorder = isOpen || checked).apply {
-            if (isOpen) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10f)
-                    setColor(activeGroupBg(checked))
-                    setStroke(max(2, dpi(2)), accent)
-                }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(
+                    if (isOpen) activeGroupBg(checked)
+                    else if (isNight()) Color.rgb(18, 24, 34)
+                    else Color.rgb(232, 237, 244),
+                )
+                setStroke(
+                    if (isOpen || checked) max(2, dpi(2)) else max(1, dpi(1.5f)),
+                    if (isOpen || checked) accent else inactiveCardBorder(),
+                )
             }
         }
 
@@ -497,14 +514,35 @@ class WarningsActivity : Activity() {
         modernButton(
             text = if (active) label else "$label (Pitido OFF)",
             selected = false,
-            accent = if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(21, 78, 138),
+            accent = dayPrimaryAccent(),
             onClick = onClick,
         ).apply {
             textSize = 13.5f
             maxLines = 2
             gravity = Gravity.CENTER
             minHeight = dpi(50)
-            alpha = if (active) 1.0f else 0.72f
+            alpha = if (active) 1.0f else 0.78f
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dpi(6) }
+            layoutParams = lp
+        }
+
+    private fun testToneButton(tone: AlertToneProfile): Button =
+        modernButton(
+            text = if (tone == AlertToneProfile.OFF) "Probar tono (Sin tono)" else "▶ Probar tono",
+            selected = false,
+            accent = dayPrimaryAccent(),
+            onClick = { playTonePreview(tone) },
+        ).apply {
+            textSize = 13.5f
+            maxLines = 1
+            gravity = Gravity.CENTER
+            minHeight = dpi(44)
+            isEnabled = tone != AlertToneProfile.OFF
+            alpha = if (tone != AlertToneProfile.OFF) 1.0f else 0.55f
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -517,7 +555,7 @@ class WarningsActivity : Activity() {
         modernButton(
             text = label,
             selected = false,
-            accent = if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(21, 78, 138),
+            accent = dayPrimaryAccent(),
             onClick = onClick,
         ).apply {
             minWidth = 0
@@ -570,8 +608,8 @@ class WarningsActivity : Activity() {
             rect.set(0f, 0f, w, h)
             fill.color = theme.background
             canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
-            stroke.color = theme.grid
-            stroke.strokeWidth = dp(1f)
+            stroke.color = inactiveCardBorder()
+            stroke.strokeWidth = dp(1.5f)
             canvas.drawRoundRect(rect, dp(6f), dp(6f), stroke)
 
             val barRect = RectF(dp(12f), h * 0.56f, w - dp(12f), h * 0.78f)

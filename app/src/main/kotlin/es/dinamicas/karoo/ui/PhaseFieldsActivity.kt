@@ -72,16 +72,24 @@ class PhaseFieldsActivity : Activity() {
         )
     }
 
-    private fun activeBlockBg(accent: Int): Int {
-        val night = isNight()
+    private fun accentCyan(night: Boolean): Int =
+        if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
+
+    private fun accentAmber(night: Boolean): Int =
+        if (night) Color.rgb(255, 145, 0) else Color.rgb(154, 76, 12)
+
+    private fun accentGreen(night: Boolean): Int =
+        if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
+
+    private fun activeBlockBg(accent: Int, amber: Int, night: Boolean): Int {
         if (!night) {
-            return if (accent == Color.rgb(255, 145, 0)) {
-                Color.rgb(255, 236, 210)
+            return if (accent == amber) {
+                Color.rgb(245, 228, 204)
             } else {
-                Color.rgb(212, 244, 255)
+                Color.rgb(214, 228, 244)
             }
         }
-        return if (accent == Color.rgb(255, 145, 0)) {
+        return if (accent == amber) {
             Color.rgb(58, 33, 8)
         } else {
             Color.rgb(10, 40, 60)
@@ -107,26 +115,41 @@ class PhaseFieldsActivity : Activity() {
         DynamicCycleStyle.CONCENTRIC_HALO -> "Anillo interior con aviso de estado"
     }
 
-    private fun groupAccent(group: BottomStripMetricGroup, fallback: Int): Int = when (group) {
-        BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
-        BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
-        BottomStripMetricGroup.SPEED -> Color.rgb(41, 182, 246)
-        BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 145, 0)
-        BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 196, 0)
-        BottomStripMetricGroup.CADENCE -> Color.rgb(129, 212, 250)
-        BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 82, 82)
-        BottomStripMetricGroup.OTHER -> fallback
-    }
+    private fun groupAccent(group: BottomStripMetricGroup, fallback: Int, night: Boolean): Int =
+        if (night) {
+            when (group) {
+                BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
+                BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
+                BottomStripMetricGroup.SPEED -> Color.rgb(41, 182, 246)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 145, 0)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 196, 0)
+                BottomStripMetricGroup.CADENCE -> Color.rgb(129, 212, 250)
+                BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 82, 82)
+                BottomStripMetricGroup.OTHER -> fallback
+            }
+        } else {
+            when (group) {
+                BottomStripMetricGroup.POWER -> Color.rgb(18, 68, 126)
+                BottomStripMetricGroup.POSITION -> Color.rgb(15, 106, 98)
+                BottomStripMetricGroup.SPEED -> Color.rgb(22, 92, 146)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(154, 76, 12)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(132, 94, 12)
+                BottomStripMetricGroup.CADENCE -> Color.rgb(42, 82, 132)
+                BottomStripMetricGroup.HEART_RATE -> Color.rgb(166, 34, 48)
+                BottomStripMetricGroup.OTHER -> fallback
+            }
+        }
 
     private fun hasAnyActiveRotation(): Boolean =
         (prefs.pageTapRotation && !prefs.pageAutoLoop) || prefs.pageAutoLoop
 
     private fun rebuildUi(savedScrollY: Int) {
+        val night = isNight()
         val root = vertical()
         val labelColor = uiTheme().text
-        val cyan = Color.rgb(0, 229, 255)
-        val amber = Color.rgb(255, 145, 0)
-        val green = Color.rgb(0, 230, 118)
+        val cyan = accentCyan(night)
+        val amber = accentAmber(night)
+        val green = accentGreen(night)
         val cfg = prefs.phaseDisplayConfig()
         val totalFields = DynamicFieldId.entries.size
 
@@ -159,6 +182,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Orden y activación",
                 summary = "(${cfg.enabledDynamicFields.size} de $totalFields activos)",
                 accent = cyan,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = cfg.enabledDynamicFields.isNotEmpty(),
             ) { box ->
                 box.addFull(
@@ -204,6 +230,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Configuración de campos",
                 summary = "(Cajas y datos secundarios)",
                 accent = green,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = true,
             ) { box ->
                 buildBalanceConfigBox(box, cyan, labelColor)
@@ -244,6 +273,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Avance de páginas",
                 summary = if (prefs.pageAutoLoop) "Auto-loop (${prefs.autoLoopSeconds}s)" else "Toque",
                 accent = green,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = hasAnyActiveRotation(),
             ) { box ->
                 box.addFull(
@@ -274,7 +306,7 @@ class PhaseFieldsActivity : Activity() {
                     ),
                 )
                 if (prefs.pageAutoLoop) {
-                    box.addFull(autoLoopStepper())
+                    box.addFull(autoLoopStepper(cyan))
                 }
             }
         }
@@ -286,6 +318,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Gráficos circulares",
                 summary = "(I / D · ${cycleStyleLabel(cfg.dynamicCycleStyle)})",
                 accent = cyan,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = true,
             ) { box ->
                 DynamicCycleStyle.entries.forEach { styleOption ->
@@ -313,6 +348,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Fila superior",
                 summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 accent = cyan,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = cfg.topStripMetrics.isNotEmpty(),
             ) { box ->
                 buildGroupedStripSelector(
@@ -323,6 +361,7 @@ class PhaseFieldsActivity : Activity() {
                     onSelectSlot = { activeTopSlot = it },
                     accent = cyan,
                     labelColor = labelColor,
+                    night = night,
                 )
             }
 
@@ -332,6 +371,9 @@ class PhaseFieldsActivity : Activity() {
                 title = "Fila inferior",
                 summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 accent = amber,
+                amber = amber,
+                green = green,
+                night = night,
                 checked = cfg.bottomStripMetrics.isNotEmpty(),
             ) { box ->
                 buildGroupedStripSelector(
@@ -342,6 +384,7 @@ class PhaseFieldsActivity : Activity() {
                     onSelectSlot = { activeBottomSlot = it },
                     accent = amber,
                     labelColor = labelColor,
+                    night = night,
                 )
             }
         }
@@ -569,6 +612,7 @@ class PhaseFieldsActivity : Activity() {
         onSelectSlot: (Int) -> Unit,
         accent: Int,
         labelColor: Int,
+        night: Boolean,
     ) {
         val safeSlot = currentSlot.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
         onSelectSlot(safeSlot)
@@ -589,7 +633,7 @@ class PhaseFieldsActivity : Activity() {
 
         val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
         BottomStripMetric.grouped().forEach { (group, metrics) ->
-            val groupColor = groupAccent(group, accent)
+            val groupColor = groupAccent(group, accent, night)
             box.addWithMargin(
                 categorySubBox(group.title.uppercase(), groupColor) { sub ->
                     metrics.forEachIndexed { i, metric ->
@@ -634,7 +678,7 @@ class PhaseFieldsActivity : Activity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8f)
             setColor(if (night) Color.rgb(14, 24, 38) else Color.rgb(228, 236, 246))
-            setStroke(max(1, dpi(1)), accent)
+            setStroke(max(1, dpi(2)), accent)
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -676,9 +720,10 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun autoLoopStepper(): LinearLayout = stepperCard(
+    private fun autoLoopStepper(accent: Int): LinearLayout = stepperCard(
         title = "Intervalo auto-loop: ${prefs.autoLoopSeconds} s",
         subtitle = "Rango 2–60 s",
+        accent = accent,
         onMinus = {
             prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceAtLeast(2)
             refreshKeepingScroll()
@@ -695,6 +740,9 @@ class PhaseFieldsActivity : Activity() {
         title: String,
         summary: String,
         accent: Int,
+        amber: Int,
+        green: Int,
+        night: Boolean,
         checked: Boolean,
         buildContent: (LinearLayout) -> Unit,
     ) {
@@ -704,7 +752,7 @@ class PhaseFieldsActivity : Activity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(10f)
-                    setColor(activeBlockBg(accent))
+                    setColor(activeBlockBg(accent, amber, night))
                     setStroke(max(2, dpi(2)), accent)
                 }
             }
@@ -719,7 +767,7 @@ class PhaseFieldsActivity : Activity() {
         val headerBtn = modernButton(
             text = "$title\n$summary",
             selected = isOpen || checked,
-            accent = if (checked && !isOpen) Color.rgb(0, 230, 118) else accent,
+            accent = if (checked && !isOpen) green else accent,
         ) {
             expandedSection = if (expandedSection == section) null else section
             refreshKeepingScroll()
@@ -749,6 +797,7 @@ class PhaseFieldsActivity : Activity() {
     private fun stepperCard(
         title: String,
         subtitle: String,
+        accent: Int,
         onMinus: () -> Unit,
         onPlus: () -> Unit,
     ): LinearLayout {
@@ -757,7 +806,7 @@ class PhaseFieldsActivity : Activity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8f)
             setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(224, 230, 238))
-            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
+            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(138, 154, 176))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -779,7 +828,7 @@ class PhaseFieldsActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             row.addView(
-                modernButton("−", selected = false, accent = Color.rgb(0, 229, 255), onClick = onMinus).apply {
+                modernButton("−", selected = false, accent = accent, onClick = onMinus).apply {
                     textSize = 16f
                     minWidth = 0
                     minimumWidth = 0
@@ -787,7 +836,7 @@ class PhaseFieldsActivity : Activity() {
                 LinearLayout.LayoutParams(0, dpi(42), 1f).apply { rightMargin = dpi(6) },
             )
             row.addView(
-                modernButton("+", selected = false, accent = Color.rgb(0, 229, 255), onClick = onPlus).apply {
+                modernButton("+", selected = false, accent = accent, onClick = onPlus).apply {
                     textSize = 16f
                     minWidth = 0
                     minimumWidth = 0

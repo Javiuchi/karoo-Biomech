@@ -7,8 +7,6 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
 import android.view.Gravity
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -30,13 +28,19 @@ class FieldSettingsActivity : Activity() {
         prefs = Prefs(this)
         val night = isNight()
         val root = vertical()
-        root.addFull(titleText("Campos y avisos"))
-        root.addFull(
-            bodyText(
-                "Configura qué rangos o medias se muestran en el bloque rotatorio y qué umbrales avisan en rojo " +
-                    "en cada pierna.",
-                quiet = true,
-            ),
+        val dayAccent = Color.rgb(18, 68, 126)
+
+        root.addCard(
+            cardContainer(accentBorder = true).apply {
+                addFull(titleText("Campos y avisos"))
+                addFull(
+                    bodyText(
+                        "Configura qué rangos o medias se muestran en el bloque rotatorio y qué umbrales avisan en rojo " +
+                            "en cada pierna.",
+                        quiet = true,
+                    ),
+                )
+            },
         )
 
         root.addFull(sectionText("Fase de potencia general (FP)"))
@@ -83,6 +87,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(pcoLeftLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm - 1).coerceAtLeast(0); refreshThresholds() },
                 onPlus = { prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm + 1).coerceAtMost(20); refreshThresholds() },
                 onResetZero = { prefs.warnPcoLeftMaxMm = 0; refreshThresholds() },
@@ -93,6 +98,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(pcoRightLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPcoRightMaxMm = (prefs.warnPcoRightMaxMm - 1).coerceAtLeast(0); refreshThresholds() },
                 onPlus = { prefs.warnPcoRightMaxMm = (prefs.warnPcoRightMaxMm + 1).coerceAtMost(20); refreshThresholds() },
                 onResetZero = { prefs.warnPcoRightMaxMm = 0; refreshThresholds() },
@@ -103,6 +109,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(ppLeftLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct - 5).coerceAtLeast(0); refreshThresholds() },
                 onPlus = { prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
                 onResetZero = { prefs.warnPpLeftTolerancePct = 0; refreshThresholds() },
@@ -113,6 +120,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(ppRightLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct - 5).coerceAtLeast(0); refreshThresholds() },
                 onPlus = { prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
                 onResetZero = { prefs.warnPpRightTolerancePct = 0; refreshThresholds() },
@@ -123,6 +131,7 @@ class FieldSettingsActivity : Activity() {
         root.addFull(pppLeftLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPppLeftTolerancePct = (prefs.warnPppLeftTolerancePct - 5).coerceAtLeast(0); refreshThresholds() },
                 onPlus = { prefs.warnPppLeftTolerancePct = (prefs.warnPppLeftTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
                 onResetZero = { prefs.warnPppLeftTolerancePct = 0; refreshThresholds() },
@@ -133,8 +142,9 @@ class FieldSettingsActivity : Activity() {
         root.addFull(pppRightLabel)
         root.addFull(
             thresholdControls(
+                accent = dayAccent,
                 onMinus = { prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct - 5).coerceAtLeast(0); refreshThresholds() },
-                onPlus = { prefs.warnPppRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
+                onPlus = { prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct + 5).coerceAtMost(100); refreshThresholds() },
                 onResetZero = { prefs.warnPppRightTolerancePct = 0; refreshThresholds() },
             ),
         )
@@ -156,7 +166,10 @@ class FieldSettingsActivity : Activity() {
             },
         )
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(uiTheme().background)
+            addView(root)
+        })
         refreshThresholds()
     }
 
@@ -164,7 +177,7 @@ class FieldSettingsActivity : Activity() {
         text = if (night) SpannableString(title).apply { setSpan(UnderlineSpan(), 0, length, 0) } else title
         textSize = 16f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(if (night) Color.WHITE else uiTheme().text)
+        setTextColor(if (night) Color.WHITE else Color.rgb(15, 23, 36))
         setPadding(0, dpi(10), 0, dpi(2))
     }
 
@@ -176,12 +189,13 @@ class FieldSettingsActivity : Activity() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, dpi(6), 0, dpi(8))
-        val cb = CheckBox(this@FieldSettingsActivity).apply {
-            text = label
+        val cb = styledCheckBox(
+            label = label,
+            initial = initial,
+            textColor = uiTheme().text,
+            onChanged = onChanged,
+        ).apply {
             textSize = 15f
-            setTextColor(uiTheme().text)
-            isChecked = initial
-            setOnCheckedChangeListener { _, checked -> onChanged(checked) }
         }
         val desc = bodyText(help, quiet = true).apply {
             setPadding(dpi(24), dpi(2), 0, dpi(2))
@@ -191,21 +205,12 @@ class FieldSettingsActivity : Activity() {
     }
 
     private fun thresholdTitle(text: String): TextView = bodyText(text).apply {
+        typeface = Typeface.DEFAULT_BOLD
         setPadding(0, dpi(10), 0, dpi(4))
     }
 
-    private fun equalStepButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 15f
-        maxLines = 1
-        gravity = Gravity.CENTER
-        setTextColor(Color.BLACK)
-        setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
-        setOnClickListener { onClick() }
-    }
-
     private fun thresholdControls(
+        accent: Int,
         onMinus: () -> Unit,
         onPlus: () -> Unit,
         onResetZero: () -> Unit,
@@ -214,12 +219,30 @@ class FieldSettingsActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         val gap = dpi(4)
         val btnH = dpi(42)
-        val pMinus = LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap }
-        val pPlus = LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap; rightMargin = gap }
-        val pZero = LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap }
-        addView(equalStepButton("-", onMinus), pMinus)
-        addView(equalStepButton("+", onPlus), pPlus)
-        addView(equalStepButton("0 (Off)", onResetZero), pZero)
+        addView(
+            modernButton("-", selected = false, accent = accent, onClick = onMinus).apply {
+                minWidth = 0
+                minimumWidth = 0
+                textSize = 15f
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
+        )
+        addView(
+            modernButton("+", selected = false, accent = accent, onClick = onPlus).apply {
+                minWidth = 0
+                minimumWidth = 0
+                textSize = 15f
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap; rightMargin = gap },
+        )
+        addView(
+            modernButton("0 (Off)", selected = false, accent = accent, onClick = onResetZero).apply {
+                minWidth = 0
+                minimumWidth = 0
+                textSize = 15f
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+        )
     }
 
     private fun formatPcoLine(side: String, maxMm: Int): String =
