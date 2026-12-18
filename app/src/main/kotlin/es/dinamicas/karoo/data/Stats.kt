@@ -237,6 +237,10 @@ class RollingWindow(private val seconds: Int) {
         val pw = Mean()
         val cad = Mean()
         val bal = Mean()
+        val smoothL = Mean()
+        val smoothR = Mean()
+        val teL = Mean()
+        val teR = Mean()
         var lastPedaling: Snapshot? = null
         for (s in items) {
             if (!s.pedaling) continue
@@ -250,6 +254,10 @@ class RollingWindow(private val seconds: Int) {
             pw.add(s.powerW)
             cad.add(s.cadenceRpm)
             bal.add(s.balanceRightPct)
+            smoothL.add(s.smoothnessLeftPct)
+            smoothR.add(s.smoothnessRightPct)
+            teL.add(s.torqueEfficiencyLeftPct)
+            teR.add(s.torqueEfficiencyRightPct)
         }
         val last = lastPedaling ?: return null
         return Snapshot(
@@ -264,6 +272,10 @@ class RollingWindow(private val seconds: Int) {
             pppLeft = pppL.mean(),
             ppRight = ppR.mean(),
             pppRight = pppR.mean(),
+            smoothnessLeftPct = smoothL.mean(),
+            smoothnessRightPct = smoothR.mean(),
+            torqueEfficiencyLeftPct = teL.mean(),
+            torqueEfficiencyRightPct = teR.mean(),
         )
     }
 }

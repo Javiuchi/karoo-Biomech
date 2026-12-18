@@ -518,7 +518,6 @@ object DynamicsPainter {
     fun drawPedalPair(
         c: Canvas, rect: RectF, leftMm: Double?, rightMm: Double?, theme: Theme, textPx: Float,
     ) {
-        val halfW = rect.width() * 0.5f
         val gap = max(8f, rect.width() * 0.03f)
         val colW = max(32f, (rect.width() - gap) * 0.5f)
         val leftRect = RectF(rect.left, rect.top, rect.left + colW, rect.bottom)
@@ -534,7 +533,6 @@ object DynamicsPainter {
         c.drawText(rText, rightRect.centerX(), rightRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
         drawPcoBar(c, leftRect, leftMm, isLeft = true, warn = false, theme = theme)
         drawPcoBar(c, rightRect, rightMm, isLeft = false, warn = false, theme = theme)
-        val _ = halfW
     }
 
     private fun drawMetricCardsRow(
@@ -719,8 +717,8 @@ object DynamicsPainter {
             PhasePageKind.SMOOTHNESS -> {
                 val lMain = formatPct(nowSnap.smoothnessLeftPct)
                 val rMain = formatPct(nowSnap.smoothnessRightPct)
-                val avgL = state.avg10?.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct
-                val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct
+                val avgL = state.avg10?.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct ?: nowSnap.smoothnessLeftPct
+                val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: nowSnap.smoothnessRightPct
                 val lSub = if (config.showSecSmoothness) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecSmoothness) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.phase, theme)
@@ -728,8 +726,8 @@ object DynamicsPainter {
             PhasePageKind.TORQUE_EFFICIENCY -> {
                 val lMain = formatPct(nowSnap.torqueEfficiencyLeftPct)
                 val rMain = formatPct(nowSnap.torqueEfficiencyRightPct)
-                val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct
-                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct
+                val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
+                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.phase, theme)
