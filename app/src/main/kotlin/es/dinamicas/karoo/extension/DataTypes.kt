@@ -196,7 +196,12 @@ class GraphicDynamicsType(
                 val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
                 val prefs = Prefs(context)
                 val cfg = prefs.phaseDisplayConfig()
-                val (_, pageIdx) = DynamicsPainter.resolveActivePage(cfg, nowMs)
+                val targetPageIndex = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
+                    (nowMs / (max(2, cfg.pageAutoLoopSeconds) * 1000L)).toInt()
+                } else {
+                    cfg.manualPageIndex
+                }
+                val (_, pageIdx) = DynamicsPainter.resolveActivePageAtIndex(cfg, targetPageIndex)
                 val topStripSig = cfg.topStripMetrics.joinToString(",") { it.name }
                 val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
                 val sig = stateSignature(
