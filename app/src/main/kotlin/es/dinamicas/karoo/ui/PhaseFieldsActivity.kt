@@ -90,8 +90,21 @@ class PhaseFieldsActivity : Activity() {
 
     private fun slotName(index: Int): String = when (index) {
         0 -> "Izquierda"
-        1 -> "Centro"
+        1 -> "Centro-izq"
+        2 -> "Centro-der"
         else -> "Derecha"
+    }
+
+    private fun cycleStyleLabel(style: DynamicCycleStyle): String = when (style) {
+        DynamicCycleStyle.MINIMAL_ARC -> "Arco minimal"
+        DynamicCycleStyle.FILLED_SECTOR -> "Sector relleno"
+        DynamicCycleStyle.CONCENTRIC_HALO -> "Halo concéntrico"
+    }
+
+    private fun cycleStyleSubtitle(style: DynamicCycleStyle): String = when (style) {
+        DynamicCycleStyle.MINIMAL_ARC -> "Trazos limpios para FP y PPP"
+        DynamicCycleStyle.FILLED_SECTOR -> "Relleno angular suave en cada fase"
+        DynamicCycleStyle.CONCENTRIC_HALO -> "Anillo interior con aviso de estado"
     }
 
     private fun hasAnyActiveRotation(): Boolean =
@@ -104,6 +117,7 @@ class PhaseFieldsActivity : Activity() {
         val amber = Color.rgb(255, 145, 0)
         val green = Color.rgb(0, 230, 118)
         val cfg = prefs.phaseDisplayConfig()
+        val totalFields = DynamicFieldId.entries.size
 
         val isCycleOnly = focusMode == SECTION_DYNAMIC_CYCLE
         val isFieldOnly = focusMode == SECTION_DYNAMIC_FIELD
@@ -118,7 +132,7 @@ class PhaseFieldsActivity : Activity() {
             addFull(titleText(screenTitle))
             addFull(
                 bodyText(
-                    "Activos: ${cfg.enabledDynamicFields.size}/9 · Estilo: ${cfg.dynamicCycleStyle.title}",
+                    "Activos: ${cfg.enabledDynamicFields.size}/$totalFields · Estilo: ${cycleStyleLabel(cfg.dynamicCycleStyle)}",
                     quiet = true,
                 ).apply {
                     setPadding(0, dpi(2), 0, dpi(2))
@@ -131,7 +145,7 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.FIELDS_ORDER_AND_ACTIVE,
-                title = "Orden y activación (9 campos)",
+                title = "Orden y activación ($totalFields campos)",
                 summary = "${cfg.enabledDynamicFields.size} activos",
                 accent = cyan,
                 checked = cfg.enabledDynamicFields.isNotEmpty(),
@@ -176,7 +190,7 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.FIELD_CONFIGS,
-                title = "Configuración por campo (1 a 9)",
+                title = "Configuración por campo (1 a $totalFields)",
                 summary = "Cajas y datos secundarios",
                 accent = green,
                 checked = true,
@@ -190,7 +204,7 @@ class PhaseFieldsActivity : Activity() {
                 buildTorqueEfficiencyConfigBox(box, cyan, labelColor)
                 buildArcConfigBox(
                     box = box,
-                    title = "8. FASE DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    title = "FASE DE POTENCIA (2 CAJAS: IZQ / DER)",
                     secondaryLabel = "Longitud del arco",
                     mode = prefs.fpSecondaryMode,
                     accent = amber,
@@ -203,7 +217,7 @@ class PhaseFieldsActivity : Activity() {
                 )
                 buildArcConfigBox(
                     box = box,
-                    title = "9. PICO DE POTENCIA (2 CAJAS: IZQ / DER)",
+                    title = "PICO DE POTENCIA (2 CAJAS: IZQ / DER)",
                     secondaryLabel = "Longitud del pico",
                     mode = prefs.pppSecondaryMode,
                     accent = amber,
@@ -262,7 +276,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.CYCLE_STYLE,
                 title = "Gráficos circulares (I / D)",
-                summary = cfg.dynamicCycleStyle.title,
+                summary = cycleStyleLabel(cfg.dynamicCycleStyle),
                 accent = cyan,
                 checked = true,
             ) { box ->
@@ -270,7 +284,7 @@ class PhaseFieldsActivity : Activity() {
                     val isSelected = prefs.dynamicCycleStyle == styleOption
                     box.addWithMargin(
                         circleOptionRow(
-                            label = "${styleOption.title} — ${styleOption.subtitle}",
+                            label = "${cycleStyleLabel(styleOption)} — ${cycleStyleSubtitle(styleOption)}",
                             selected = isSelected,
                             accent = cyan,
                             textColor = labelColor,
@@ -288,7 +302,7 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
-                title = "Fila superior (Izq · Centro · Der)",
+                title = "Fila superior (${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 summary = cfg.topStripMetrics.joinToString(" · ") { it.tag },
                 accent = cyan,
                 checked = cfg.topStripMetrics.isNotEmpty(),
@@ -308,7 +322,7 @@ class PhaseFieldsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
-                title = "Fila inferior (Izq · Centro · Der)",
+                title = "Fila inferior (${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
                 summary = cfg.bottomStripMetrics.joinToString(" · ") { it.tag },
                 accent = amber,
                 checked = cfg.bottomStripMetrics.isNotEmpty(),
@@ -801,8 +815,8 @@ class PhaseFieldsActivity : Activity() {
                 minimumWidth = 0
             }
             val itemLp = LinearLayout.LayoutParams(0, dpi(48), 1f).apply {
-                if (i > 0) leftMargin = dpi(4)
-                if (i < BottomStripMetric.MAX_STRIP_METRICS - 1) rightMargin = dpi(4)
+                if (i > 0) leftMargin = dpi(3)
+                if (i < BottomStripMetric.MAX_STRIP_METRICS - 1) rightMargin = dpi(3)
             }
             addView(btn, itemLp)
         }

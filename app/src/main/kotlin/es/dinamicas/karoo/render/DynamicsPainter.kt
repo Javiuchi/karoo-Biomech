@@ -310,6 +310,9 @@ object DynamicsPainter {
         return pages[idx] to idx
     }
 
+    fun resolveActivePage(config: PhaseDisplayConfig, pageIndex: Int? = null): PhasePageKind =
+        resolveActivePageAtIndex(config, pageIndex ?: config.manualPageIndex).first
+
     fun duration(s: Int): String {
         val safe = max(0, s)
         val h = safe / 3600
