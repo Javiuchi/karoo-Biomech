@@ -262,7 +262,6 @@ class DynamicsAntChannel(
             when (type) {
                 MessageFromAntType.BROADCAST_DATA,
                 MessageFromAntType.ACKNOWLEDGED_DATA,
-                MessageFromAntType.BURST_DATA,
                 -> {
                     if (type != MessageFromAntType.BROADCAST_DATA) {
                         Timber.d("ANT: mensaje %s recibido", type.name)
