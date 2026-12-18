@@ -258,6 +258,18 @@ class Prefs(context: Context) {
         get() = enumFromName(sp.getString("ppp_secondary_mode", null), ArcSecondaryMode.ONE_AVG)
         set(v) = sp.edit().putString("ppp_secondary_mode", v.name).apply()
 
+    var showAvgPp: Boolean
+        get() = fpSecondaryMode == ArcSecondaryMode.ONE_AVG || fpSecondaryMode == ArcSecondaryMode.TWO_BOTH
+        set(v) {
+            fpSecondaryMode = if (v) ArcSecondaryMode.ONE_AVG else ArcSecondaryMode.NONE
+        }
+
+    var showAvgPpp: Boolean
+        get() = pppSecondaryMode == ArcSecondaryMode.ONE_AVG || pppSecondaryMode == ArcSecondaryMode.TWO_BOTH
+        set(v) {
+            pppSecondaryMode = if (v) ArcSecondaryMode.ONE_AVG else ArcSecondaryMode.NONE
+        }
+
     var showSecPower: Boolean
         get() = sp.getBoolean("show_sec_power", true)
         set(v) = sp.edit().putBoolean("show_sec_power", v).apply()
@@ -285,6 +297,12 @@ class Prefs(context: Context) {
     var showSecPp: Boolean
         get() = sp.getBoolean("show_sec_pp", true)
         set(v) = sp.edit().putBoolean("show_sec_pp", v).apply()
+
+    var showSecFp: Boolean
+        get() = showSecPp
+        set(v) {
+            showSecPp = v
+        }
 
     var showSecPpp: Boolean
         get() = sp.getBoolean("show_sec_ppp", true)
@@ -434,6 +452,23 @@ class Prefs(context: Context) {
             return parsed.ifEmpty { DynamicFieldId.entries.toSet() }
         }
         set(v) = sp.edit().putString("enabled_dynamic_fields", v.joinToString(",") { it.name }).apply()
+
+    fun setFieldEnabled(field: DynamicFieldId, enabled: Boolean) {
+        val updated = enabledDynamicFields.toMutableSet()
+        if (enabled) updated.add(field) else updated.remove(field)
+        enabledDynamicFields = updated.ifEmpty { setOf(field) }
+    }
+
+    fun moveField(field: DynamicFieldId, delta: Int) {
+        val order = dynamicFieldOrder.toMutableList()
+        val idx = order.indexOf(field)
+        if (idx < 0) return
+        val target = (idx + delta).coerceIn(0, order.lastIndex)
+        if (target == idx) return
+        order.removeAt(idx)
+        order.add(target, field)
+        dynamicFieldOrder = order
+    }
 
     fun warningThresholds(): WarningThresholds = WarningThresholds(
         arcsEnabled = warnArcsEnabled,
