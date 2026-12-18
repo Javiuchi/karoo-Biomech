@@ -172,6 +172,10 @@ class Prefs(context: Context) {
             AlertToneProfile.valueOf(sp.getString(key, default.name)!!)
         }.getOrDefault(default)
 
+    var deviceNumber: Int
+        get() = sp.getInt("ant_device_number", 0).coerceIn(0, 65535)
+        set(v) = sp.edit().putInt("ant_device_number", v.coerceIn(0, 65535)).apply()
+
     var powerSecondaryMode: PowerSecondaryMode
         get() = runCatching {
             PowerSecondaryMode.valueOf(sp.getString("sec_power_mode", PowerSecondaryMode.TWO_BOTH.name)!!)

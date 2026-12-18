@@ -48,6 +48,8 @@ class Theme(val night: Boolean) {
     val avgPhase = if (night) Color.rgb(41, 182, 246) else Color.rgb(2, 119, 189)
     val avgPeak = if (night) Color.rgb(255, 196, 0) else Color.rgb(216, 67, 21)
     val pcoNeg = if (night) Color.rgb(0, 230, 118) else Color.rgb(0, 137, 52)
+    val standing = peak
+    val seated = phase
     val warning = if (night) Color.rgb(255, 45, 85) else Color.rgb(198, 40, 40)
     val warningTint = if (night) Color.rgb(88, 16, 28) else Color.rgb(255, 218, 222)
 }
@@ -479,6 +481,26 @@ object DynamicsPainter {
             ppRight = snapshot.ppRight, pppRight = snapshot.pppRight,
             theme = theme, textPx = textPx, angleDisplayMode = angleDisplayMode, style = style,
         )
+    }
+
+    fun drawPedalPair(
+        c: Canvas, rect: RectF, leftMm: Double?, rightMm: Double?, theme: Theme, textPx: Float,
+    ) {
+        val gap = max(8f, rect.width() * 0.03f)
+        val colW = max(32f, (rect.width() - gap) * 0.5f)
+        val leftRect = RectF(rect.left, rect.top, rect.left + colW, rect.bottom)
+        val rightRect = RectF(rect.left + colW + gap, rect.top, rect.right, rect.bottom)
+
+        drawCardSurface(c, leftRect.left, leftRect.top, leftRect.right, leftRect.bottom, 8f, theme.leftBoxFill, theme.leftBoxBorder, 1.6f, 250, 220)
+        drawCardSurface(c, rightRect.left, rightRect.top, rightRect.right, rightRect.bottom, 8f, theme.rightBoxFill, theme.rightBoxBorder, 1.6f, 250, 220)
+
+        val lText = pcoDirectionalText(leftMm)
+        val rText = pcoDirectionalText(rightMm)
+        val valSz = fitTextSize(min(rect.height() * 0.48f, textPx * 1.3f), 16f, maxOf(lText, rText), colW * 0.88f, bold = true, condensed = true)
+        c.drawText(lText, leftRect.centerX(), leftRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
+        c.drawText(rText, rightRect.centerX(), rightRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
+        drawPcoBar(c, leftRect, leftMm, isLeft = true, warn = false, theme = theme)
+        drawPcoBar(c, rightRect, rightMm, isLeft = false, warn = false, theme = theme)
     }
 
     private fun drawMetricCardsRow(
