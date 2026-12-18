@@ -274,6 +274,15 @@ class Prefs(context: Context) {
         get() = sp.getInt("manual_page_idx", 0).coerceAtLeast(0)
         set(v) = sp.edit().putInt("manual_page_idx", v.coerceAtLeast(0)).apply()
 
+    fun advanceManualPage(totalPages: Int) {
+        val safeTotal = totalPages.coerceAtLeast(1)
+        manualPageIndex = (manualPageIndex + 1) % safeTotal
+    }
+
+    fun advanceManualPage() {
+        advanceManualPage(enabledDynamicFields.size.coerceAtLeast(1))
+    }
+
     var ftpWatts: Int
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
