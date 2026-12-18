@@ -11,11 +11,11 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.WarningThresholds
@@ -47,8 +47,7 @@ class WarningsActivity : Activity() {
         prefs = Prefs(this)
         expandedGroup = null
         scrollView = ScrollView(this)
-        rebuildUi(savedScrollY = 0)
-        setContentView(scrollView)
+        setContentView(buildScreenLayout(savedScrollY = 0))
         connectKarooBeepService()
     }
 
@@ -69,7 +68,7 @@ class WarningsActivity : Activity() {
 
     private fun refreshKeepingScroll() {
         val currentY = if (::scrollView.isInitialized) scrollView.scrollY else 0
-        rebuildUi(savedScrollY = currentY)
+        setContentView(buildScreenLayout(savedScrollY = currentY))
     }
 
     private fun nextTone(cur: AlertToneProfile): AlertToneProfile {
@@ -77,29 +76,21 @@ class WarningsActivity : Activity() {
         return values[(cur.ordinal + 1) % values.size]
     }
 
-    private fun playTonePreview(tone: AlertToneProfile, showToast: Boolean = false) {
+    private fun playTonePreview(tone: AlertToneProfile) {
         if (tone == AlertToneProfile.OFF) return
         val pattern = DinamicasExtension.patternForTone(tone)
-        var dispatched = false
         val svc = karooService
         if (svc != null && karooConnected && pattern.isNotEmpty()) {
-            dispatched = runCatching {
-                svc.dispatch(PlayBeepPattern(pattern))
-                true
-            }.getOrDefault(false)
+            runCatching { svc.dispatch(PlayBeepPattern(pattern)) }
         }
         DinamicasExtension.playToneGeneratorPreview(tone, "TEST")
-        if (showToast) {
-            val via = if (dispatched) "PlayBeepPattern + ToneGenerator" else "ToneGenerator"
-            Toast.makeText(this, "Probando ${tone.label} ($via)", Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun activeAccentColor(active: Boolean): Int =
         if (isNight()) {
-            if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
+            if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 102, 0)
         } else {
-            if (active) Color.rgb(15, 102, 96) else Color.rgb(148, 72, 10)
+            if (active) Color.rgb(15, 102, 96) else Color.rgb(196, 52, 0)
         }
 
     private fun dayPrimaryAccent(): Int =
@@ -107,6 +98,9 @@ class WarningsActivity : Activity() {
 
     private fun inactiveCardBorder(): Int =
         if (isNight()) Color.rgb(64, 82, 110) else Color.rgb(92, 110, 134)
+
+    private fun foldGray(): Int =
+        if (isNight()) Color.rgb(122, 134, 152) else Color.rgb(110, 122, 138)
 
     private fun activeGroupBg(active: Boolean): Int {
         val night = isNight()
@@ -117,10 +111,11 @@ class WarningsActivity : Activity() {
         }
     }
 
-    private fun rebuildUi(savedScrollY: Int) {
+    private fun buildScreenLayout(savedScrollY: Int): LinearLayout {
+        val theme = uiTheme()
         val t = prefs.warningThresholds()
         val root = vertical()
-        val labelColor = uiTheme().text
+        val labelColor = theme.text
 
         val headerCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("ALERTAS"))
@@ -428,8 +423,19 @@ class WarningsActivity : Activity() {
             box.addFull(testToneButton(t.beepHrTone))
         }
 
-        val acceptCard = cardContainer(accentBorder = true).apply {
-            addFull(
+        scrollView = ScrollView(this).apply {
+            setBackgroundColor(theme.background)
+            addView(root)
+        }
+        if (savedScrollY > 0) {
+            scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+
+        val footerBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.surface)
+            setPadding(dpi(10), dpi(6), dpi(10), dpi(10))
+            addView(
                 modernButton(
                     text = "Aceptar",
                     selected = true,
@@ -444,13 +450,12 @@ class WarningsActivity : Activity() {
                 },
             )
         }
-        root.addCard(acceptCard)
 
-        scrollView.removeAllViews()
-        scrollView.setBackgroundColor(uiTheme().background)
-        scrollView.addView(root)
-        if (savedScrollY > 0) {
-            scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.background)
+            addView(scrollView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(footerBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
 
@@ -515,14 +520,15 @@ class WarningsActivity : Activity() {
             val foldBtn = modernButton(
                 text = "Listo / Plegar",
                 selected = false,
-                accent = accent,
+                accent = foldGray(),
                 onClick = {
                     expandedGroup = null
                     refreshKeepingScroll()
                 },
             ).apply {
-                textSize = 14f
-                minHeight = dpi(44)
+                textSize = 13.5f
+                minHeight = dpi(42)
+                alpha = 0.90f
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -579,7 +585,7 @@ class WarningsActivity : Activity() {
             text = if (tone == AlertToneProfile.OFF) "Probar tono (Sin tono)" else "▶ Probar tono",
             selected = false,
             accent = dayPrimaryAccent(),
-            onClick = { playTonePreview(tone, showToast = true) },
+            onClick = { playTonePreview(tone) },
         ).apply {
             textSize = 13.5f
             maxLines = 1

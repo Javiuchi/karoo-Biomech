@@ -49,16 +49,16 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Paleta cálida sin rojizos/granates: naranja/ámbar y amarillo/dorado (rojo solo para alertas)
-    val phase = if (night) Color.rgb(255, 145, 0) else Color.rgb(224, 108, 0)
-    val peak = if (night) Color.rgb(255, 224, 48) else Color.rgb(154, 118, 0)
-    val avgPhase = if (night) Color.rgb(245, 130, 10) else Color.rgb(184, 86, 0)
-    val avgPeak = if (night) Color.rgb(224, 196, 36) else Color.rgb(122, 92, 0)
+    // Paleta agresiva de alta saturación (rojo reservado exclusivamente a alertas)
+    val phase = if (night) Color.rgb(255, 102, 0) else Color.rgb(235, 72, 0)
+    val peak = if (night) Color.rgb(255, 230, 0) else Color.rgb(204, 132, 0)
+    val avgPhase = if (night) Color.rgb(255, 68, 0) else Color.rgb(196, 52, 0)
+    val avgPeak = if (night) Color.rgb(255, 200, 0) else Color.rgb(168, 96, 0)
 
     val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
     val seated = phase
-    val warning = if (night) Color.rgb(255, 45, 85) else Color.rgb(198, 40, 40)
+    val warning = if (night) Color.rgb(255, 23, 68) else Color.rgb(213, 0, 0)
     val warningTint = if (night) Color.rgb(88, 16, 28) else Color.rgb(255, 218, 222)
 }
 
@@ -425,7 +425,7 @@ object DynamicsPainter {
                     arcTo(RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR), startDeg, sweepDeg, false)
                     close()
                 }
-                c.drawPath(path, makeFillPaint(ppColor, alpha = if (ppWarning) 95 else 56))
+                c.drawPath(path, makeFillPaint(ppColor, alpha = if (ppWarning) 105 else 72))
             }
             c.drawArc(RectF(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR), startDeg, sweepDeg, false, makeStrokePaint(ppColor, outerRingW, alpha = 255))
             if (showPp) {
@@ -445,7 +445,7 @@ object DynamicsPainter {
                     arcTo(RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR), startDeg, sweepDeg, false)
                     close()
                 }
-                c.drawPath(path, makeFillPaint(pppColor, alpha = if (pppWarning) 105 else 68))
+                c.drawPath(path, makeFillPaint(pppColor, alpha = if (pppWarning) 115 else 82))
             }
             c.drawArc(RectF(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR), startDeg, sweepDeg, false, makeStrokePaint(pppColor, innerRingW, alpha = 255))
             if (showPpp) {

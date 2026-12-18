@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +28,7 @@ class FieldSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         val night = isNight()
+        val theme = uiTheme()
         val root = vertical()
         val dayAccent = if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
         val acceptAccent = if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
@@ -167,29 +169,38 @@ class FieldSettingsActivity : Activity() {
             },
         )
 
-        root.addCard(
-            cardContainer(accentBorder = true).apply {
-                addFull(
-                    modernButton(
-                        text = "Aceptar",
-                        selected = true,
-                        accent = acceptAccent,
-                        onClick = {
-                            setResult(RESULT_OK)
-                            finish()
-                        },
-                    ).apply {
-                        textSize = 15f
-                        minHeight = dpi(48)
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(theme.background)
+            addView(root)
+        }
+        val footerBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.surface)
+            setPadding(dpi(10), dpi(6), dpi(10), dpi(10))
+            addView(
+                modernButton(
+                    text = "Aceptar",
+                    selected = true,
+                    accent = acceptAccent,
+                    onClick = {
+                        setResult(RESULT_OK)
+                        finish()
                     },
-                )
+                ).apply {
+                    textSize = 15f
+                    minHeight = dpi(48)
+                },
+            )
+        }
+
+        setContentView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(theme.background)
+                addView(scrollView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                addView(footerBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             },
         )
-
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(uiTheme().background)
-            addView(root)
-        })
         refreshThresholds()
     }
 

@@ -163,6 +163,20 @@ class GraphicDynamicsType(
         }
     }
 
+    private fun buildRotateIntent(context: Context, direction: Int): PendingIntent {
+        val intent = Intent(context, CycleRotaryPageReceiver::class.java).apply {
+            action = ACTION_CYCLE_ROTARY_PAGE
+            putExtra(EXTRA_ROTATE_DIR, direction)
+        }
+        val reqCode = typeId.hashCode() * 31 + direction
+        return PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
@@ -173,17 +187,8 @@ class GraphicDynamicsType(
         var lastRenderedSig: String? = null
 
         val isRotaryInteractive = (kind == FieldKind.ROTARY)
-        val pendingIntent: PendingIntent? = if (isRotaryInteractive) {
-            val tapIntent = Intent(ACTION_CYCLE_ROTARY_PAGE).setPackage(context.packageName)
-            PendingIntent.getBroadcast(
-                context,
-                typeId.hashCode(),
-                tapIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        } else {
-            null
-        }
+        val prevIntent = if (isRotaryInteractive) buildRotateIntent(context, -1) else null
+        val nextIntent = if (isRotaryInteractive) buildRotateIntent(context, 1) else null
 
         suspend fun render(rawState: LiveState, force: Boolean = false) {
             renderMutex.withLock {
@@ -232,8 +237,10 @@ class GraphicDynamicsType(
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
-                    if (pendingIntent != null) {
-                        rv.setOnClickPendingIntent(R.id.field_image, pendingIntent)
+                    if (isRotaryInteractive && prevIntent != null && nextIntent != null) {
+                        rv.setOnClickPendingIntent(R.id.field_image, nextIntent)
+                        runCatching { rv.setOnClickPendingIntent(R.id.left_tap_zone, prevIntent) }
+                        runCatching { rv.setOnClickPendingIntent(R.id.right_tap_zone, nextIntent) }
                     }
                     emitter.updateView(rv)
                     lastRenderedSig = sig

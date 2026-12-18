@@ -43,13 +43,12 @@ class PhaseFieldsActivity : Activity() {
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
         expandedSection = null
         scrollView = ScrollView(this)
-        rebuildUi(savedScrollY = 0)
-        setContentView(scrollView)
+        setContentView(buildScreenLayout(savedScrollY = 0))
     }
 
     private fun refreshKeepingScroll() {
         val currentY = if (::scrollView.isInitialized) scrollView.scrollY else 0
-        rebuildUi(savedScrollY = currentY)
+        setContentView(buildScreenLayout(savedScrollY = currentY))
     }
 
     private fun LinearLayout.addWithMargin(
@@ -73,10 +72,13 @@ class PhaseFieldsActivity : Activity() {
         if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
 
     private fun accentAmber(night: Boolean): Int =
-        if (night) Color.rgb(255, 145, 0) else Color.rgb(154, 76, 12)
+        if (night) Color.rgb(255, 102, 0) else Color.rgb(204, 132, 0)
 
     private fun accentGreen(night: Boolean): Int =
         if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
+
+    private fun foldGray(night: Boolean): Int =
+        if (night) Color.rgb(122, 134, 152) else Color.rgb(110, 122, 138)
 
     private fun activeBlockBg(accent: Int, amber: Int, night: Boolean): Int {
         if (!night) {
@@ -125,10 +127,10 @@ class PhaseFieldsActivity : Activity() {
                 BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
                 BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
                 BottomStripMetricGroup.SPEED -> Color.rgb(41, 182, 246)
-                BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 145, 0)
-                BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 196, 0)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 102, 0)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 230, 0)
                 BottomStripMetricGroup.CADENCE -> Color.rgb(129, 212, 250)
-                BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 82, 82)
+                BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 23, 68)
                 BottomStripMetricGroup.OTHER -> fallback
             }
         } else {
@@ -136,10 +138,10 @@ class PhaseFieldsActivity : Activity() {
                 BottomStripMetricGroup.POWER -> Color.rgb(18, 68, 126)
                 BottomStripMetricGroup.POSITION -> Color.rgb(15, 106, 98)
                 BottomStripMetricGroup.SPEED -> Color.rgb(22, 92, 146)
-                BottomStripMetricGroup.DISTANCE -> Color.rgb(154, 76, 12)
-                BottomStripMetricGroup.ELEVATION -> Color.rgb(132, 94, 12)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(235, 72, 0)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(204, 132, 0)
                 BottomStripMetricGroup.CADENCE -> Color.rgb(42, 82, 132)
-                BottomStripMetricGroup.HEART_RATE -> Color.rgb(166, 34, 48)
+                BottomStripMetricGroup.HEART_RATE -> Color.rgb(213, 0, 0)
                 BottomStripMetricGroup.OTHER -> fallback
             }
         }
@@ -147,10 +149,14 @@ class PhaseFieldsActivity : Activity() {
     private fun hasAnyActiveRotation(): Boolean =
         (prefs.pageTapRotation && !prefs.pageAutoLoop) || prefs.pageAutoLoop
 
-    private fun rebuildUi(savedScrollY: Int) {
+    private fun stripSummary(metrics: List<BottomStripMetric>): String =
+        if (metrics.isEmpty()) "Sin asignar" else metrics.joinToString(" · ") { it.tag }
+
+    private fun buildScreenLayout(savedScrollY: Int): LinearLayout {
         val night = isNight()
+        val theme = uiTheme()
         val root = vertical()
-        val labelColor = uiTheme().text
+        val labelColor = theme.text
         val cyan = accentCyan(night)
         val amber = accentAmber(night)
         val green = accentGreen(night)
@@ -376,7 +382,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.TOP_STRIP_METRICS,
                 title = "Fila superior",
-                summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
+                summary = stripSummary(cfg.topStripMetrics),
                 accent = cyan,
                 amber = amber,
                 green = green,
@@ -400,7 +406,7 @@ class PhaseFieldsActivity : Activity() {
                 root = root,
                 section = PhaseSection.BOTTOM_STRIP_METRICS,
                 title = "Fila inferior",
-                summary = "(${BottomStripMetric.MAX_STRIP_METRICS} huecos)",
+                summary = stripSummary(cfg.bottomStripMetrics),
                 accent = amber,
                 amber = amber,
                 green = green,
@@ -421,8 +427,19 @@ class PhaseFieldsActivity : Activity() {
             }
         }
 
-        val acceptCard = cardContainer(accentBorder = true).apply {
-            addFull(
+        scrollView = ScrollView(this).apply {
+            setBackgroundColor(theme.background)
+            addView(root)
+        }
+        if (savedScrollY > 0) {
+            scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        }
+
+        val footerBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.surface)
+            setPadding(dpi(10), dpi(6), dpi(10), dpi(10))
+            addView(
                 modernButton(
                     text = "Aceptar",
                     selected = true,
@@ -437,13 +454,12 @@ class PhaseFieldsActivity : Activity() {
                 },
             )
         }
-        root.addCard(acceptCard)
 
-        scrollView.removeAllViews()
-        scrollView.setBackgroundColor(uiTheme().background)
-        scrollView.addView(root)
-        if (savedScrollY > 0) {
-            scrollView.post { scrollView.scrollTo(0, savedScrollY) }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.background)
+            addView(scrollView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(footerBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
 
@@ -851,14 +867,15 @@ class PhaseFieldsActivity : Activity() {
                 modernButton(
                     text = "Listo / Plegar",
                     selected = false,
-                    accent = accent,
+                    accent = foldGray(night),
                     onClick = {
                         expandedSection = null
                         refreshKeepingScroll()
                     },
                 ).apply {
-                    textSize = 14f
-                    minHeight = dpi(44)
+                    textSize = 13.5f
+                    minHeight = dpi(42)
+                    alpha = 0.90f
                 },
                 topDp = 8,
                 bottomDp = 2,

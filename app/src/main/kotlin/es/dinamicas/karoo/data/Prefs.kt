@@ -290,6 +290,15 @@ class Prefs(context: Context) {
         advanceManualPage(enabledDynamicFields.size.coerceAtLeast(1))
     }
 
+    fun retreatManualPage(totalPages: Int) {
+        val safeTotal = totalPages.coerceAtLeast(1)
+        manualPageIndex = (manualPageIndex - 1 + safeTotal) % safeTotal
+    }
+
+    fun retreatManualPage() {
+        retreatManualPage(enabledDynamicFields.size.coerceAtLeast(1))
+    }
+
     var ftpWatts: Int
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
