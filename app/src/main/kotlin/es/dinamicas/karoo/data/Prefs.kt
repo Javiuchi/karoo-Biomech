@@ -13,6 +13,14 @@ enum class PageRotationMode { MANUAL_TAP, AUTO_LOOP }
 
 enum class DynamicCycleStyle { MINIMAL_ARC, FILLED_SECTOR, CONCENTRIC_HALO }
 
+enum class AlertToneProfile(val label: String) {
+    OFF("Sin tono"),
+    TONE_A("Tono A"),
+    TONE_B("Tono B"),
+    TONE_C("Tono C"),
+    TONE_D("Tono D"),
+}
+
 enum class DynamicFieldId(val title: String, val boxHeader: String) {
     BALANCE("Balance / Equilibrio", "BALANCE (IZQ / DER)"),
     PCO("PCO (Centro de offset)", "PCO (IZQ / DER)"),
@@ -91,6 +99,42 @@ enum class BottomStripMetric(
     }
 }
 
+data class WarningThresholds(
+    val pcoEnabled: Boolean = false,
+    val pcoLeftMaxMm: Int = 0,
+    val pcoRightMaxMm: Int = 0,
+    val beepPcoEnabled: Boolean = false,
+    val beepPcoTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val arcsEnabled: Boolean = false,
+    val ppLeftTolerancePct: Int = 0,
+    val ppRightTolerancePct: Int = 0,
+    val pppLeftTolerancePct: Int = 0,
+    val pppRightTolerancePct: Int = 0,
+    val beepArcPpEnabled: Boolean = false,
+    val beepArcPppEnabled: Boolean = false,
+    val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val balanceEnabled: Boolean = false,
+    val balanceMaxImbalancePct: Int = 0,
+    val beepBalanceEnabled: Boolean = false,
+    val beepBalanceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val cadenceEnabled: Boolean = false,
+    val cadenceMinRpm: Int = 0,
+    val cadenceMaxRpm: Int = 0,
+    val beepCadenceEnabled: Boolean = false,
+    val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val powerAlertEnabled: Boolean = false,
+    val powerMaxWatts: Int = 350,
+    val hrAlertEnabled: Boolean = false,
+    val hrMaxBpm: Int = 175,
+) {
+    companion object {
+        const val STANDARD_PP_MIN_DEG = 289.0
+        const val STANDARD_PP_MAX_DEG = 235.0
+        const val STANDARD_PPP_MIN_DEG = 51.0
+        const val STANDARD_PPP_MAX_DEG = 155.0
+    }
+}
+
 data class PhaseDisplayConfig(
     val showSecPower: Boolean = true,
     val showSecBalance: Boolean = true,
@@ -113,11 +157,20 @@ data class PhaseDisplayConfig(
     val enabledDynamicFields: Set<DynamicFieldId> = DynamicFieldId.DEFAULT_ENABLED,
     val topStripMetrics: List<BottomStripMetric> = emptyList(),
     val bottomStripMetrics: List<BottomStripMetric> = emptyList(),
+    val powerAlertEnabled: Boolean = false,
+    val powerMaxWatts: Int = 350,
+    val hrAlertEnabled: Boolean = false,
+    val hrMaxBpm: Int = 175,
 )
 
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
+
+    private fun toneFromKey(key: String, default: AlertToneProfile): AlertToneProfile =
+        runCatching {
+            AlertToneProfile.valueOf(sp.getString(key, default.name)!!)
+        }.getOrDefault(default)
 
     var powerSecondaryMode: PowerSecondaryMode
         get() = runCatching {
@@ -200,6 +253,140 @@ class Prefs(context: Context) {
     var ftpWatts: Int
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
+
+    // --- Umbrales y alertas (WarningsActivity / DynamicsPainter) ---
+    var warnPcoEnabled: Boolean
+        get() = sp.getBoolean("warn_pco_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_pco_enabled", v).apply()
+
+    var warnPcoLeftMaxMm: Int
+        get() = sp.getInt("warn_pco_left_mm", 0).coerceIn(0, 20)
+        set(v) = sp.edit().putInt("warn_pco_left_mm", v.coerceIn(0, 20)).apply()
+
+    var warnPcoRightMaxMm: Int
+        get() = sp.getInt("warn_pco_right_mm", 0).coerceIn(0, 20)
+        set(v) = sp.edit().putInt("warn_pco_right_mm", v.coerceIn(0, 20)).apply()
+
+    var beepPcoEnabled: Boolean
+        get() = sp.getBoolean("beep_pco_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_pco_enabled", v).apply()
+
+    var beepPcoTone: AlertToneProfile
+        get() = toneFromKey("beep_pco_tone", AlertToneProfile.TONE_C)
+        set(v) = sp.edit().putString("beep_pco_tone", v.name).apply()
+
+    var warnArcsEnabled: Boolean
+        get() = sp.getBoolean("warn_arcs_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_arcs_enabled", v).apply()
+
+    var warnPpLeftTolerancePct: Int
+        get() = sp.getInt("warn_pp_left_pct", 0).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("warn_pp_left_pct", v.coerceIn(0, 100)).apply()
+
+    var warnPpRightTolerancePct: Int
+        get() = sp.getInt("warn_pp_right_pct", 0).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("warn_pp_right_pct", v.coerceIn(0, 100)).apply()
+
+    var warnPppLeftTolerancePct: Int
+        get() = sp.getInt("warn_ppp_left_pct", 0).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("warn_ppp_left_pct", v.coerceIn(0, 100)).apply()
+
+    var warnPppRightTolerancePct: Int
+        get() = sp.getInt("warn_ppp_right_pct", 0).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("warn_ppp_right_pct", v.coerceIn(0, 100)).apply()
+
+    var beepArcPpEnabled: Boolean
+        get() = sp.getBoolean("beep_arc_pp_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_arc_pp_enabled", v).apply()
+
+    var beepArcPppEnabled: Boolean
+        get() = sp.getBoolean("beep_arc_ppp_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_arc_ppp_enabled", v).apply()
+
+    var beepArcTone: AlertToneProfile
+        get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_C)
+        set(v) = sp.edit().putString("beep_arc_tone", v.name).apply()
+
+    var warnBalanceEnabled: Boolean
+        get() = sp.getBoolean("warn_balance_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_balance_enabled", v).apply()
+
+    var warnBalanceMaxImbalancePct: Int
+        get() = sp.getInt("warn_balance_max_pct", 0).coerceIn(0, 25)
+        set(v) = sp.edit().putInt("warn_balance_max_pct", v.coerceIn(0, 25)).apply()
+
+    var beepBalanceEnabled: Boolean
+        get() = sp.getBoolean("beep_balance_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_balance_enabled", v).apply()
+
+    var beepBalanceTone: AlertToneProfile
+        get() = toneFromKey("beep_balance_tone", AlertToneProfile.TONE_C)
+        set(v) = sp.edit().putString("beep_balance_tone", v.name).apply()
+
+    var warnCadenceEnabled: Boolean
+        get() = sp.getBoolean("warn_cadence_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_cadence_enabled", v).apply()
+
+    var warnCadenceMinRpm: Int
+        get() = sp.getInt("warn_cadence_min_rpm", 0).coerceIn(0, 130)
+        set(v) = sp.edit().putInt("warn_cadence_min_rpm", v.coerceIn(0, 130)).apply()
+
+    var warnCadenceMaxRpm: Int
+        get() = sp.getInt("warn_cadence_max_rpm", 0).coerceIn(0, 180)
+        set(v) = sp.edit().putInt("warn_cadence_max_rpm", v.coerceIn(0, 180)).apply()
+
+    var beepCadenceEnabled: Boolean
+        get() = sp.getBoolean("beep_cadence_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_cadence_enabled", v).apply()
+
+    var beepCadenceTone: AlertToneProfile
+        get() = toneFromKey("beep_cadence_tone", AlertToneProfile.TONE_C)
+        set(v) = sp.edit().putString("beep_cadence_tone", v.name).apply()
+
+    var powerAlertEnabled: Boolean
+        get() = sp.getBoolean("warn_power_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_power_enabled", v).apply()
+
+    var powerMaxWatts: Int
+        get() = sp.getInt("warn_power_max_w", 350).coerceIn(50, 1500)
+        set(v) = sp.edit().putInt("warn_power_max_w", v.coerceIn(50, 1500)).apply()
+
+    var hrAlertEnabled: Boolean
+        get() = sp.getBoolean("warn_hr_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_hr_enabled", v).apply()
+
+    var hrMaxBpm: Int
+        get() = sp.getInt("warn_hr_max_bpm", 175).coerceIn(80, 230)
+        set(v) = sp.edit().putInt("warn_hr_max_bpm", v.coerceIn(80, 230)).apply()
+
+    fun warningThresholds(): WarningThresholds = WarningThresholds(
+        pcoEnabled = warnPcoEnabled,
+        pcoLeftMaxMm = warnPcoLeftMaxMm,
+        pcoRightMaxMm = warnPcoRightMaxMm,
+        beepPcoEnabled = beepPcoEnabled,
+        beepPcoTone = beepPcoTone,
+        arcsEnabled = warnArcsEnabled,
+        ppLeftTolerancePct = warnPpLeftTolerancePct,
+        ppRightTolerancePct = warnPpRightTolerancePct,
+        pppLeftTolerancePct = warnPppLeftTolerancePct,
+        pppRightTolerancePct = warnPppRightTolerancePct,
+        beepArcPpEnabled = beepArcPpEnabled,
+        beepArcPppEnabled = beepArcPppEnabled,
+        beepArcTone = beepArcTone,
+        balanceEnabled = warnBalanceEnabled,
+        balanceMaxImbalancePct = warnBalanceMaxImbalancePct,
+        beepBalanceEnabled = beepBalanceEnabled,
+        beepBalanceTone = beepBalanceTone,
+        cadenceEnabled = warnCadenceEnabled,
+        cadenceMinRpm = warnCadenceMinRpm,
+        cadenceMaxRpm = warnCadenceMaxRpm,
+        beepCadenceEnabled = beepCadenceEnabled,
+        beepCadenceTone = beepCadenceTone,
+        powerAlertEnabled = powerAlertEnabled,
+        powerMaxWatts = powerMaxWatts,
+        hrAlertEnabled = hrAlertEnabled,
+        hrMaxBpm = hrMaxBpm,
+    )
 
     var dynamicFieldOrder: List<DynamicFieldId>
         get() = fieldOrderFromCsv(sp.getString("dynamic_field_order", null))
@@ -296,6 +483,10 @@ class Prefs(context: Context) {
         enabledDynamicFields = enabledDynamicFields,
         topStripMetrics = topStripMetrics,
         bottomStripMetrics = bottomStripMetrics,
+        powerAlertEnabled = powerAlertEnabled,
+        powerMaxWatts = powerMaxWatts,
+        hrAlertEnabled = hrAlertEnabled,
+        hrMaxBpm = hrMaxBpm,
     )
 
     companion object {
