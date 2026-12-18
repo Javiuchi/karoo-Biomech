@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.ArcSecondaryMode
 import es.dinamicas.karoo.data.BottomStripMetric
+import es.dinamicas.karoo.data.BottomStripMetricGroup
 import es.dinamicas.karoo.data.DynamicCycleStyle
 import es.dinamicas.karoo.data.DynamicFieldId
 import es.dinamicas.karoo.data.PowerSecondaryMode
@@ -95,6 +96,13 @@ class PhaseFieldsActivity : Activity() {
         else -> "Derecha"
     }
 
+    private fun slotShortLabel(index: Int): String = when (index) {
+        0 -> "IZQ"
+        1 -> "C-I"
+        2 -> "C-D"
+        else -> "DER"
+    }
+
     private fun cycleStyleLabel(style: DynamicCycleStyle): String = when (style) {
         DynamicCycleStyle.MINIMAL_ARC -> "Arco minimal"
         DynamicCycleStyle.FILLED_SECTOR -> "Sector relleno"
@@ -105,6 +113,15 @@ class PhaseFieldsActivity : Activity() {
         DynamicCycleStyle.MINIMAL_ARC -> "Trazos limpios para FP y PPP"
         DynamicCycleStyle.FILLED_SECTOR -> "Relleno angular suave en cada fase"
         DynamicCycleStyle.CONCENTRIC_HALO -> "Anillo interior con aviso de estado"
+    }
+
+    private fun groupAccent(group: BottomStripMetricGroup, fallback: Int): Int = when (group) {
+        BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
+        BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
+        BottomStripMetricGroup.ROUTE -> Color.rgb(255, 145, 0)
+        BottomStripMetricGroup.CADENCE -> Color.rgb(41, 182, 246)
+        BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 196, 0)
+        else -> fallback
     }
 
     private fun hasAnyActiveRotation(): Boolean =
@@ -740,32 +757,50 @@ class PhaseFieldsActivity : Activity() {
                 },
             ),
             topDp = 2,
-            bottomDp = 8,
+            bottomDp = 10,
         )
 
         val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
-        BottomStripMetric.entries.forEach { metric ->
-            val isInCurrentSlot = currentSlotMetric == metric
-            val sameRowPos = slotMetrics.indexOf(metric)
-            val blockedByOther = otherRowMetrics.contains(metric)
-            val suffix = when {
-                isInCurrentSlot -> " · ${slotName(safeSlot)}"
-                sameRowPos >= 0 -> " · En ${slotName(sameRowPos)}"
-                blockedByOther -> " · En otra fila"
-                else -> ""
-            }
-            box.addFull(
-                circleOptionRow(
-                    label = "${metric.tag} — ${metric.label}$suffix",
-                    selected = isInCurrentSlot,
-                    accent = accent,
-                    textColor = labelColor,
-                    enabled = !blockedByOther,
-                    onClick = {
-                        prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
-                        refreshKeepingScroll()
-                    },
-                ),
+        BottomStripMetric.grouped().forEach { (group, metrics) ->
+            val groupColor = groupAccent(group, accent)
+            box.addWithMargin(
+                categorySubBox(group.title.uppercase(), groupColor) { sub ->
+                    metrics.forEachIndexed { i, metric ->
+                        val isInCurrentSlot = currentSlotMetric == metric
+                        val sameRowPos = slotMetrics.indexOf(metric)
+                        val blockedByOther = otherRowMetrics.contains(metric)
+                        val suffix = when {
+                            isInCurrentSlot -> " · ${slotName(safeSlot)}"
+                            sameRowPos >= 0 -> " · En ${slotName(sameRowPos)}"
+                            blockedByOther -> " · En otra fila"
+                            else -> ""
+                        }
+                        val unitPart = if (metric.unit.isNotEmpty()) " (${metric.unit})" else ""
+                        val row = circleOptionRow(
+                            label = "${metric.tag}$unitPart — ${metric.label}$suffix",
+                            selected = isInCurrentSlot,
+                            accent = groupColor,
+                            textColor = labelColor,
+                            enabled = !blockedByOther,
+                            onClick = {
+                                prefs.setStripSlotMetric(isTopRow = isTopRow, slotIndex = safeSlot, metric = metric)
+                                refreshKeepingScroll()
+                            },
+                        )
+                        sub.addView(
+                            row,
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ).apply {
+                                topMargin = if (i == 0) dpi(2) else dpi(4)
+                                bottomMargin = dpi(2)
+                            },
+                        )
+                    }
+                },
+                topDp = 2,
+                bottomDp = 10,
             )
         }
     }
@@ -803,7 +838,7 @@ class PhaseFieldsActivity : Activity() {
         for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
             val tag = slotMetrics.getOrNull(i)?.tag ?: "—"
             val btn = modernButton(
-                text = "${slotName(i).take(3).uppercase()}\n$tag",
+                text = "${slotShortLabel(i)}\n$tag",
                 selected = selectedSlot == i,
                 accent = accent,
                 onClick = { onSelectSlot(i) },

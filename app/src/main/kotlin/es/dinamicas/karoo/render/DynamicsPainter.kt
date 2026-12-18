@@ -129,7 +129,7 @@ object DynamicsPainter {
     }
 
     private fun formatPct(v: Double?): String =
-        v?.takeIf { it.isFinite() }?.let { "${it.roundToInt()} %" } ?: "— %"
+        v?.takeIf { it.isFinite() }?.let { "${it.roundToInt()}" } ?: "—"
 
     private fun arcSecondaryLines(
         currentArc: Angles?,
@@ -156,8 +156,12 @@ object DynamicsPainter {
         DynamicFieldId.PEAK_POWER_PHASE -> PhasePageKind.PPP
     }
 
-    private fun metricHeaderLabel(metric: BottomStripMetric): String =
-        if (metric.unit.isNotEmpty()) "${metric.tag} (${metric.unit})" else metric.tag
+    private fun metricHeaderLabel(metric: BottomStripMetric): String = when (metric) {
+        BottomStripMetric.FTP_PCT -> "FTP (%)"
+        BottomStripMetric.POSITION_PCT -> "PIE/SEN (%)"
+        BottomStripMetric.STAND_COUNT -> "PIE/SEN (↻)"
+        else -> if (metric.unit.isNotEmpty()) "${metric.tag} (${metric.unit})" else metric.tag
+    }
 
     private fun positionTotals(state: LiveState): Triple<Int, Int, Int> {
         val seatedS = max(0, state.nativeMetrics.seatedTimeS ?: state.ride?.seatedS ?: 0)
@@ -197,7 +201,7 @@ object DynamicsPainter {
         BottomStripMetric.POSITION_TIME -> {
             val (seatedS, standingS, totalS) = positionTotals(state)
             if (totalS <= 0) "—"
-            else "${duration(standingS)}/${duration(seatedS)}"
+            else "${standingS / 60}'/${seatedS / 60}'"
         }
         BottomStripMetric.STAND_COUNT -> (state.ride?.standCount ?: 0).toString()
         BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm
@@ -555,6 +559,7 @@ object DynamicsPainter {
         val count = metrics.size
         val gap = max(5f, rect.width() * 0.015f)
         val cardW = (rect.width() - gap * (count - 1)) / count.toFloat()
+        val innerMaxW = max(14f, cardW - 6f)
         val h = rect.height()
         val radius = min(11f, h * 0.20f)
 
@@ -562,6 +567,21 @@ object DynamicsPainter {
         val valSz = min(46f, max(32f, h * 0.60f))
         val headerY = rect.top + headerSz * 0.94f + 2f
         val valY = rect.bottom - max(3f, h * 0.06f)
+
+        val headers = metrics.map { metricHeaderLabel(it) }
+        val values = metrics.map { formatMetricValue(it, state, config) }
+
+        var sharedHeaderSz = headerSz
+        headers.forEach { title ->
+            val fitted = fitTextSize(sharedHeaderSz, 16f, title, innerMaxW, bold = true, condensed = true)
+            if (fitted < sharedHeaderSz) sharedHeaderSz = fitted
+        }
+
+        var sharedValSz = valSz
+        values.forEach { rawVal ->
+            val fitted = fitTextSize(sharedValSz, 22f, rawVal, innerMaxW, bold = true, condensed = true)
+            if (fitted < sharedValSz) sharedValSz = fitted
+        }
 
         metrics.forEachIndexed { idx, m ->
             val cardLeft = rect.left + idx * (cardW + gap)
@@ -582,8 +602,8 @@ object DynamicsPainter {
             c.save()
             c.clipRect(cardLeft + 2f, rect.top + 1f, cardRight - 2f, rect.bottom - 1f)
 
-            val rawVal = formatMetricValue(m, state, config)
-            val headerTitle = metricHeaderLabel(m)
+            val rawVal = values[idx]
+            val headerTitle = headers[idx]
             val tagColor = when {
                 outOfRange -> theme.warning
                 m == BottomStripMetric.HEART_RATE || m == BottomStripMetric.MAX_HR -> theme.warning
@@ -591,12 +611,8 @@ object DynamicsPainter {
             }
             val valColor = if (outOfRange) theme.warning else theme.text
 
-            val innerMaxW = max(14f, cardW - 6f)
-            val fittedHeaderSz = fitTextSize(headerSz, 16f, headerTitle, innerMaxW, bold = true, condensed = true)
-            c.drawText(headerTitle, cardCx, headerY, makeTextPaint(tagColor, fittedHeaderSz, bold = true, condensed = true))
-
-            val fittedValSz = fitTextSize(valSz, 22f, rawVal, innerMaxW, bold = true, condensed = true)
-            c.drawText(rawVal, cardCx, valY, makeTextPaint(valColor, fittedValSz, bold = true, condensed = true))
+            c.drawText(headerTitle, cardCx, headerY, makeTextPaint(tagColor, sharedHeaderSz, bold = true, condensed = true))
+            c.drawText(rawVal, cardCx, valY, makeTextPaint(valColor, sharedValSz, bold = true, condensed = true))
 
             c.restore()
         }
@@ -709,12 +725,12 @@ object DynamicsPainter {
 
         when (activePage) {
             PhasePageKind.BALANCE -> {
-                val lMain = balLeft?.let { "$it %" } ?: "—"
-                val rMain = balRight?.let { "$it %" } ?: "—"
+                val lMain = balLeft?.let { "$it%" } ?: "—"
+                val rMain = balRight?.let { "$it%" } ?: "—"
                 val avgBalR = state.avg3?.balanceRightPct ?: state.avg10?.balanceRightPct
                 val avgBalL = avgBalR?.let { 100 - it }
-                val lSub = if (config.showSecBalance) (avgBalL?.let { "MED: $it %" } ?: "MED: —") else ""
-                val rSub = if (config.showSecBalance) (avgBalR?.let { "MED: $it %" } ?: "MED: —") else ""
+                val lSub = if (config.showSecBalance) (avgBalL?.let { "MED: $it%" } ?: "MED: —") else ""
+                val rSub = if (config.showSecBalance) (avgBalR?.let { "MED: $it%" } ?: "MED: —") else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, balWarn, balWarn, theme.quiet, theme)
             }
             PhasePageKind.PCO -> {
@@ -727,8 +743,10 @@ object DynamicsPainter {
                 drawPcoBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), pcoR, false, pcoRightWarn, theme)
             }
             PhasePageKind.SMOOTHNESS -> {
-                val lMain = formatPct(nowSnap.smoothnessLeftPct)
-                val rMain = formatPct(nowSnap.smoothnessRightPct)
+                val lVal = nowSnap.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct ?: state.avg10?.smoothnessLeftPct
+                val rVal = nowSnap.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: state.avg10?.smoothnessRightPct
+                val lMain = formatPct(lVal)
+                val rMain = formatPct(rVal)
                 val avgL = state.avg10?.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct ?: nowSnap.smoothnessLeftPct
                 val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: nowSnap.smoothnessRightPct
                 val lSub = if (config.showSecSmoothness) "MED: ${formatPct(avgL)}" else ""
@@ -736,8 +754,10 @@ object DynamicsPainter {
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.phase, theme)
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
-                val lMain = formatPct(nowSnap.torqueEfficiencyLeftPct)
-                val rMain = formatPct(nowSnap.torqueEfficiencyRightPct)
+                val lVal = nowSnap.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: state.avg10?.torqueEfficiencyLeftPct
+                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyRightPct
+                val lMain = formatPct(lVal)
+                val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
                 val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
