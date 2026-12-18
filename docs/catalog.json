@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "catalog": [
+    {
+      "order": 1,
+      "id": "dyn_bilateral_carousel",
+      "formatter": "formatBilateralCarousel",
+      "sizeHint": "full_width_header",
+      "positionHint": "top",
+      "nameKey": "field_dyn_bilateral_carousel_name",
+      "descKey": "field_dyn_bilateral_carousel_desc"
+    },
+    {
+      "order": 2,
+      "id": "dyn_cycle_main",
+      "formatter": "formatDynamicCycle",
+      "sizeHint": "main_bounded_height",
+      "positionHint": "bottom",
+      "nameKey": "field_dyn_cycle_main_name",
+      "descKey": "field_dyn_cycle_main_desc"
+    },
+    {
+      "order": 3,
+      "id": "dyn_pco_left",
+      "formatter": "formatPcoLeftMm",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_pco_left_name",
+      "descKey": "field_dyn_pco_left_desc"
+    },
+    {
+      "order": 4,
+      "id": "dyn_pco_right",
+      "formatter": "formatPcoRightMm",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_pco_right_name",
+      "descKey": "field_dyn_pco_right_desc"
+    },
+    {
+      "order": 5,
+      "id": "dyn_power_phase_left",
+      "formatter": "formatPowerPhaseLeftDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_power_phase_left_name",
+      "descKey": "field_dyn_power_phase_left_desc"
+    },
+    {
+      "order": 6,
+      "id": "dyn_power_phase_right",
+      "formatter": "formatPowerPhaseRightDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_power_phase_right_name",
+      "descKey": "field_dyn_power_phase_right_desc"
+    },
+    {
+      "order": 7,
+      "id": "dyn_power_phase_arc_left",
+      "formatter": "formatPowerPhaseArcLeftDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_power_phase_arc_left_name",
+      "descKey": "field_dyn_power_phase_arc_left_desc"
+    },
+    {
+      "order": 8,
+      "id": "dyn_power_phase_arc_right",
+      "formatter": "formatPowerPhaseArcRightDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_power_phase_arc_right_name",
+      "descKey": "field_dyn_power_phase_arc_right_desc"
+    },
+    {
+      "order": 9,
+      "id": "dyn_ppp_left",
+      "formatter": "formatPppLeftDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_ppp_left_name",
+      "descKey": "field_dyn_ppp_left_desc"
+    },
+    {
+      "order": 10,
+      "id": "dyn_ppp_right",
+      "formatter": "formatPppRightDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_ppp_right_name",
+      "descKey": "field_dyn_ppp_right_desc"
+    },
+    {
+      "order": 11,
+      "id": "dyn_ppp_arc_left",
+      "formatter": "formatPppArcLeftDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_ppp_arc_left_name",
+      "descKey": "field_dyn_ppp_arc_left_desc"
+    },
+    {
+      "order": 12,
+      "id": "dyn_ppp_arc_right",
+      "formatter": "formatPppArcRightDeg",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_ppp_arc_right_name",
+      "descKey": "field_dyn_ppp_arc_right_desc"
+    },
+    {
+      "order": 13,
+      "id": "dyn_standing_time",
+      "formatter": "formatStandingTimeDuration",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_standing_time_name",
+      "descKey": "field_dyn_standing_time_desc"
+    },
+    {
+      "order": 14,
+      "id": "dyn_standing_time_pct",
+      "formatter": "formatStandingTimePercent",
+      "sizeHint": "cell_1x1",
+      "positionHint": "free",
+      "nameKey": "field_dyn_standing_time_pct_name",
+      "descKey": "field_dyn_standing_time_pct_desc"
+    }
+  ]
+}

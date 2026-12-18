@@ -307,18 +307,19 @@ class GraphicDynamicsType(
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
     return listOf(
-        GraphicDynamicsType(extension, "ciclo-dinamico", FieldKind.PHASE),
-        GraphicDynamicsType(extension, "fase-potencia", FieldKind.PHASE),
-        GraphicDynamicsType(extension, "rotacion-dinamica", FieldKind.ROTARY),
-        GraphicDynamicsType(extension, "pco", FieldKind.PCO),
-        GraphicDynamicsType(extension, "posicion", FieldKind.POSITION),
-        num("fp-izq") { it.avg3?.ppLeft?.arc },
-        num("fp-der") { it.avg3?.ppRight?.arc },
-        num("fpp-izq") { it.avg3?.pppLeft?.arc },
-        num("fpp-der") { it.avg3?.pppRight?.arc },
-        num("pco-izq") { it.avg3?.pcoLeftMm?.toDouble() },
-        num("pco-der") { it.avg3?.pcoRightMm?.toDouble() },
-        num("pct-de-pie") { it.ride?.standingPct },
-        num("veces-de-pie") { it.ride?.standCount?.toDouble() },
+        GraphicDynamicsType(extension, "dyn_bilateral_carousel", FieldKind.ROTARY),
+        GraphicDynamicsType(extension, "dyn_cycle_main", FieldKind.PHASE),
+        num("dyn_pco_left") { it.avg3?.pcoLeftMm?.toDouble() },
+        num("dyn_pco_right") { it.avg3?.pcoRightMm?.toDouble() },
+        num("dyn_power_phase_left") { it.avg3?.ppLeft?.start },
+        num("dyn_power_phase_right") { it.avg3?.ppRight?.start },
+        num("dyn_power_phase_arc_left") { it.avg3?.ppLeft?.arc },
+        num("dyn_power_phase_arc_right") { it.avg3?.ppRight?.arc },
+        num("dyn_ppp_left") { it.avg3?.pppLeft?.start },
+        num("dyn_ppp_right") { it.avg3?.pppRight?.start },
+        num("dyn_ppp_arc_left") { it.avg3?.pppLeft?.arc },
+        num("dyn_ppp_arc_right") { it.avg3?.pppRight?.arc },
+        num("dyn_standing_time") { it.ride?.standingS?.toDouble() },
+        num("dyn_standing_time_pct") { it.ride?.standingPct },
     )
 }

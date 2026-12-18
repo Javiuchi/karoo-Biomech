@@ -6,20 +6,127 @@
     scansDevices="false"
     fitFile="true">
 
-    <!-- Campos gráficos -->
-    <DataType typeId="ciclo-dinamico" displayName="@string/dt_ciclo" description="@string/dt_ciclo_desc" graphical="true" icon="@drawable/ic_dinamicas" />
-    <DataType typeId="fase-potencia" displayName="@string/dt_fase" description="@string/dt_fase_desc" graphical="true" icon="@drawable/ic_fase" />
-    <DataType typeId="rotacion-dinamica" displayName="@string/dt_rotacion" description="@string/dt_rotacion_desc" graphical="true" icon="@drawable/ic_dinamicas" />
-    <DataType typeId="pco" displayName="@string/dt_pco" description="@string/dt_pco_desc" graphical="true" icon="@drawable/ic_pco" />
-    <DataType typeId="posicion" displayName="@string/dt_posicion" description="@string/dt_posicion_desc" graphical="true" icon="@drawable/ic_posicion" />
+    <!-- 1. Dinámica bilateral (carrusel rotatorio) -->
+    <DataType
+        typeId="dyn_bilateral_carousel"
+        displayName="@string/field_dyn_bilateral_carousel_name"
+        description="@string/field_dyn_bilateral_carousel_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
 
-    <!-- Campos numéricos -->
-    <DataType typeId="fp-izq" displayName="@string/dt_fp_izq" description="@string/dt_fp_izq_desc" graphical="false" previewValue="185" icon="@drawable/ic_fase" />
-    <DataType typeId="fp-der" displayName="@string/dt_fp_der" description="@string/dt_fp_der_desc" graphical="false" previewValue="190" icon="@drawable/ic_fase" />
-    <DataType typeId="fpp-izq" displayName="@string/dt_fpp_izq" description="@string/dt_fpp_izq_desc" graphical="false" previewValue="75" icon="@drawable/ic_fase" />
-    <DataType typeId="fpp-der" displayName="@string/dt_fpp_der" description="@string/dt_fpp_der_desc" graphical="false" previewValue="80" icon="@drawable/ic_fase" />
-    <DataType typeId="pco-izq" displayName="@string/dt_pco_izq" description="@string/dt_pco_izq_desc" graphical="false" previewValue="3" icon="@drawable/ic_pco" />
-    <DataType typeId="pco-der" displayName="@string/dt_pco_der" description="@string/dt_pco_der_desc" graphical="false" previewValue="-2" icon="@drawable/ic_pco" />
-    <DataType typeId="pct-de-pie" displayName="@string/dt_pct_pie" description="@string/dt_pct_pie_desc" graphical="false" previewValue="12" icon="@drawable/ic_posicion" />
-    <DataType typeId="veces-de-pie" displayName="@string/dt_veces_pie" description="@string/dt_veces_pie_desc" graphical="false" previewValue="9" icon="@drawable/ic_posicion" />
+    <!-- 2. Ciclo dinámico -->
+    <DataType
+        typeId="dyn_cycle_main"
+        displayName="@string/field_dyn_cycle_main_name"
+        description="@string/field_dyn_cycle_main_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <!-- 3. PCO izquierda -->
+    <DataType
+        typeId="dyn_pco_left"
+        displayName="@string/field_dyn_pco_left_name"
+        description="@string/field_dyn_pco_left_desc"
+        graphical="false"
+        previewValue="3"
+        icon="@drawable/ic_pco" />
+
+    <!-- 4. PCO derecha -->
+    <DataType
+        typeId="dyn_pco_right"
+        displayName="@string/field_dyn_pco_right_name"
+        description="@string/field_dyn_pco_right_desc"
+        graphical="false"
+        previewValue="-2"
+        icon="@drawable/ic_pco" />
+
+    <!-- 5. Fase de potencia izquierda -->
+    <DataType
+        typeId="dyn_power_phase_left"
+        displayName="@string/field_dyn_power_phase_left_name"
+        description="@string/field_dyn_power_phase_left_desc"
+        graphical="false"
+        previewValue="355"
+        icon="@drawable/ic_fase" />
+
+    <!-- 6. Fase de potencia derecha -->
+    <DataType
+        typeId="dyn_power_phase_right"
+        displayName="@string/field_dyn_power_phase_right_name"
+        description="@string/field_dyn_power_phase_right_desc"
+        graphical="false"
+        previewValue="352"
+        icon="@drawable/ic_fase" />
+
+    <!-- 7. Arco de fase izquierda -->
+    <DataType
+        typeId="dyn_power_phase_arc_left"
+        displayName="@string/field_dyn_power_phase_arc_left_name"
+        description="@string/field_dyn_power_phase_arc_left_desc"
+        graphical="false"
+        previewValue="185"
+        icon="@drawable/ic_fase" />
+
+    <!-- 8. Arco de fase derecha -->
+    <DataType
+        typeId="dyn_power_phase_arc_right"
+        displayName="@string/field_dyn_power_phase_arc_right_name"
+        description="@string/field_dyn_power_phase_arc_right_desc"
+        graphical="false"
+        previewValue="190"
+        icon="@drawable/ic_fase" />
+
+    <!-- 9. Pico de potencia izquierda -->
+    <DataType
+        typeId="dyn_ppp_left"
+        displayName="@string/field_dyn_ppp_left_name"
+        description="@string/field_dyn_ppp_left_desc"
+        graphical="false"
+        previewValue="52"
+        icon="@drawable/ic_fase" />
+
+    <!-- 10. Pico de potencia derecha -->
+    <DataType
+        typeId="dyn_ppp_right"
+        displayName="@string/field_dyn_ppp_right_name"
+        description="@string/field_dyn_ppp_right_desc"
+        graphical="false"
+        previewValue="55"
+        icon="@drawable/ic_fase" />
+
+    <!-- 11. Arco de pico de potencia izquierdo -->
+    <DataType
+        typeId="dyn_ppp_arc_left"
+        displayName="@string/field_dyn_ppp_arc_left_name"
+        description="@string/field_dyn_ppp_arc_left_desc"
+        graphical="false"
+        previewValue="75"
+        icon="@drawable/ic_fase" />
+
+    <!-- 12. Arco de pico de potencia derecho -->
+    <DataType
+        typeId="dyn_ppp_arc_right"
+        displayName="@string/field_dyn_ppp_arc_right_name"
+        description="@string/field_dyn_ppp_arc_right_desc"
+        graphical="false"
+        previewValue="80"
+        icon="@drawable/ic_fase" />
+
+    <!-- 13. Tiempo de pie -->
+    <DataType
+        typeId="dyn_standing_time"
+        displayName="@string/field_dyn_standing_time_name"
+        description="@string/field_dyn_standing_time_desc"
+        graphical="false"
+        previewValue="300"
+        icon="@drawable/ic_posicion" />
+
+    <!-- 14. Porcentaje de tiempo de pie -->
+    <DataType
+        typeId="dyn_standing_time_pct"
+        displayName="@string/field_dyn_standing_time_pct_name"
+        description="@string/field_dyn_standing_time_pct_desc"
+        graphical="false"
+        previewValue="12"
+        icon="@drawable/ic_posicion" />
 </ExtensionInfo>
