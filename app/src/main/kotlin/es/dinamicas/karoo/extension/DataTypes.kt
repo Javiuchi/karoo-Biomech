@@ -187,7 +187,7 @@ class GraphicDynamicsType(
         var lastRenderedSig: String? = null
 
         val isRotaryInteractive = (kind == FieldKind.ROTARY)
-        val nextIntent = if (isRotaryInteractive) buildRotateIntent(context, 1) else null
+        val nextIntent: PendingIntent? = null
 
         suspend fun render(rawState: LiveState, force: Boolean = false) {
             renderMutex.withLock {
