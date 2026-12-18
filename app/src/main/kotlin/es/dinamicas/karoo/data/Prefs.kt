@@ -69,39 +69,42 @@ enum class BottomStripMetric(
     val unit: String,
     val label: String,
     val group: BottomStripMetricGroup,
+    val subtitle: String = "",
 ) {
     // Bloque Potencia
-    POWER("POT", "W", "Potencia instantánea", BottomStripMetricGroup.POWER),
-    POWER_3S("P3S", "W", "Potencia instantánea 3s", BottomStripMetricGroup.POWER),
-    AVG_POWER("PMED", "W", "Potencia media", BottomStripMetricGroup.POWER),
-    MAX_POWER("PMAX", "W", "Potencia máxima", BottomStripMetricGroup.POWER),
-    NORM_POWER("NP", "W", "Potencia normalizada", BottomStripMetricGroup.POWER),
-    FTP_PCT("%FTP", "%", "% potencia FTP", BottomStripMetricGroup.POWER),
+    POWER("POT", "W", "Potencia instantánea", BottomStripMetricGroup.POWER, "Potencia W"),
+    POWER_3S("P3S", "W", "Potencia instantánea 3s", BottomStripMetricGroup.POWER, "Media 3 s"),
+    AVG_POWER("PMED", "W", "Potencia media", BottomStripMetricGroup.POWER, "Media sesión"),
+    MAX_POWER("PMAX", "W", "Potencia máxima", BottomStripMetricGroup.POWER, "Pico sesión"),
+    NORM_POWER("NP", "W", "Potencia normalizada", BottomStripMetricGroup.POWER, "NP 30 s"),
+    FTP_PCT("%FTP", "%", "% potencia FTP", BottomStripMetricGroup.POWER, "Respecto FTP"),
 
     // Bloque Cadencia
-    CADENCE("CAD", "rpm", "Cadencia instantánea", BottomStripMetricGroup.CADENCE),
-    AVG_CADENCE("CMED", "rpm", "Cadencia media", BottomStripMetricGroup.CADENCE),
-    MAX_CADENCE("CMAX", "rpm", "Cadencia máxima", BottomStripMetricGroup.CADENCE),
-    MIN_CADENCE("CMIN", "rpm", "Cadencia mínima", BottomStripMetricGroup.CADENCE),
+    CADENCE("CAD", "rpm", "Cadencia instantánea", BottomStripMetricGroup.CADENCE, "Cadencia rpm"),
+    AVG_CADENCE("CMED", "rpm", "Cadencia media", BottomStripMetricGroup.CADENCE, "Media sesión"),
+    MAX_CADENCE("CMAX", "rpm", "Cadencia máxima", BottomStripMetricGroup.CADENCE, "Máxima sesión"),
+    MIN_CADENCE("CMIN", "rpm", "Cadencia mínima", BottomStripMetricGroup.CADENCE, "Mínima sesión"),
 
     // Bloque Posición y cinemática
-    POSITION_PCT("PIE/SEN", "%", "% de pie/sentado", BottomStripMetricGroup.POSITION),
-    POSITION_TIME("T.PIE/SEN", "", "Tiempo de pie/sentado", BottomStripMetricGroup.POSITION),
-    STAND_COUNT("VECES PIE", "", "Veces de pie", BottomStripMetricGroup.POSITION),
+    POSITION_PCT("PIE/SEN", "%", "% de pie/sentado", BottomStripMetricGroup.POSITION, "Reparto %"),
+    POSITION_TIME("T.PIE/SEN", "", "Tiempo de pie/sentado", BottomStripMetricGroup.POSITION, "Duración"),
+    STAND_COUNT("VECES PIE", "", "Veces de pie", BottomStripMetricGroup.POSITION, "Contador"),
 
     // Bloque Frecuencia cardíaca
-    HEART_RATE("FC", "bpm", "Frecuencia cardíaca", BottomStripMetricGroup.HEART_RATE),
-    MAX_HR("FCMAX", "bpm", "Pulso máximo", BottomStripMetricGroup.HEART_RATE),
+    HEART_RATE("FC", "bpm", "Frecuencia cardíaca", BottomStripMetricGroup.HEART_RATE, "Pulsaciones"),
+    MAX_HR("FCMAX", "bpm", "Pulso máximo", BottomStripMetricGroup.HEART_RATE, "Pico FC"),
 
     // Bloque Ruta y sesión
-    SPEED("VEL", "km/h", "Velocidad", BottomStripMetricGroup.ROUTE),
-    AVG_SPEED("VMED", "km/h", "Velocidad media", BottomStripMetricGroup.ROUTE),
-    DISTANCE("DIST", "km", "Distancia", BottomStripMetricGroup.ROUTE),
-    GRADE("PEND", "%", "Pendiente", BottomStripMetricGroup.ROUTE),
-    ELEVATION("ALT", "m", "Desnivel", BottomStripMetricGroup.ROUTE),
-    TEMPERATURE("TEMP", "°C", "Temperatura", BottomStripMetricGroup.ROUTE),
-    TIME("TIEMPO", "", "Tiempo de actividad", BottomStripMetricGroup.ROUTE),
+    SPEED("VEL", "km/h", "Velocidad", BottomStripMetricGroup.ROUTE, "Instantánea"),
+    AVG_SPEED("VMED", "km/h", "Velocidad media", BottomStripMetricGroup.ROUTE, "Media ruta"),
+    DISTANCE("DIST", "km", "Distancia", BottomStripMetricGroup.ROUTE, "Acumulada"),
+    GRADE("PEND", "%", "Pendiente", BottomStripMetricGroup.ROUTE, "Inclinación"),
+    ELEVATION("ALT", "m", "Desnivel", BottomStripMetricGroup.ROUTE, "Ganancia"),
+    TEMPERATURE("TEMP", "°C", "Temperatura", BottomStripMetricGroup.ROUTE, "Ambiente"),
+    TIME("TIEMPO", "", "Tiempo de actividad", BottomStripMetricGroup.ROUTE, "Cronómetro"),
     ;
+
+    val title: String get() = label
 
     companion object {
         const val MAX_STRIP_METRICS = 4
@@ -176,6 +179,8 @@ data class PhaseDisplayConfig(
     val powerSecondaryMode: PowerSecondaryMode = PowerSecondaryMode.TWO_BOTH,
     val fpSecondaryMode: ArcSecondaryMode = ArcSecondaryMode.ONE_AVG,
     val pppSecondaryMode: ArcSecondaryMode = ArcSecondaryMode.ONE_AVG,
+    val showSecPower: Boolean = true,
+    val showSecCadence: Boolean = true,
     val showSecBalance: Boolean = true,
     val showSecSmoothness: Boolean = true,
     val showSecTorqueEfficiency: Boolean = true,
@@ -214,6 +219,12 @@ class Prefs(context: Context) {
             pageAutoLoopSeconds = v
         }
 
+    var pageAutoLoop: Boolean
+        get() = pageRotationMode == PageRotationMode.AUTO_LOOP
+        set(v) {
+            pageRotationMode = if (v) PageRotationMode.AUTO_LOOP else PageRotationMode.MANUAL_TAP
+        }
+
     var pageRotationMode: PageRotationMode
         get() = enumFromName(sp.getString("page_rotation_mode", null), PageRotationMode.MANUAL_TAP)
         set(v) = sp.edit().putString("page_rotation_mode", v.name).apply()
@@ -237,6 +248,14 @@ class Prefs(context: Context) {
     var pppSecondaryMode: ArcSecondaryMode
         get() = enumFromName(sp.getString("ppp_secondary_mode", null), ArcSecondaryMode.ONE_AVG)
         set(v) = sp.edit().putString("ppp_secondary_mode", v.name).apply()
+
+    var showSecPower: Boolean
+        get() = sp.getBoolean("show_sec_power", true)
+        set(v) = sp.edit().putBoolean("show_sec_power", v).apply()
+
+    var showSecCadence: Boolean
+        get() = sp.getBoolean("show_sec_cadence", true)
+        set(v) = sp.edit().putBoolean("show_sec_cadence", v).apply()
 
     var showSecBalance: Boolean
         get() = sp.getBoolean("show_sec_balance", true)
@@ -440,6 +459,8 @@ class Prefs(context: Context) {
         powerSecondaryMode = powerSecondaryMode,
         fpSecondaryMode = fpSecondaryMode,
         pppSecondaryMode = pppSecondaryMode,
+        showSecPower = showSecPower,
+        showSecCadence = showSecCadence,
         showSecBalance = showSecBalance,
         showSecSmoothness = showSecSmoothness,
         showSecTorqueEfficiency = showSecTorqueEfficiency,
