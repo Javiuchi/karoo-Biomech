@@ -310,8 +310,17 @@ object DynamicsPainter {
         return pages[idx] to idx
     }
 
-    fun resolveActivePage(config: PhaseDisplayConfig, pageIndex: Int? = null): PhasePageKind =
-        resolveActivePageAtIndex(config, pageIndex ?: config.manualPageIndex).first
+    fun resolveActivePage(config: PhaseDisplayConfig, nowMs: Long = System.currentTimeMillis()): Pair<PhasePageKind, Int> {
+        val pages = buildEnabledPages(config)
+        val total = pages.size
+        val idx = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) {
+            val stepMs = max(1, config.pageAutoLoopSeconds) * 1000L
+            ((nowMs / stepMs) % total).toInt()
+        } else {
+            ((config.manualPageIndex % total) + total) % total
+        }
+        return pages[idx] to idx
+    }
 
     fun duration(s: Int): String {
         val safe = max(0, s)

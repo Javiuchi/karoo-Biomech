@@ -217,6 +217,13 @@ class Prefs(context: Context) {
         get() = sp.getInt("manual_page_index", 0)
         set(v) = sp.edit().putInt("manual_page_index", v.coerceAtLeast(0)).apply()
 
+    fun advanceManualPage(): Int {
+        val total = enabledDynamicFields.size.coerceAtLeast(1)
+        val next = (manualPageIndex + 1) % total
+        manualPageIndex = next
+        return next
+    }
+
     var pageAutoLoopSeconds: Int
         get() = sp.getInt("page_auto_loop_seconds", 5)
         set(v) = sp.edit().putInt("page_auto_loop_seconds", v.coerceIn(2, 60)).apply()
