@@ -88,26 +88,46 @@ class WarningsActivity : Activity() {
 
     private fun activeAccentColor(active: Boolean): Int =
         if (isNight()) {
-            if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 102, 0)
+            if (active) Color.rgb(0, 230, 118) else Color.rgb(0, 176, 255)
         } else {
-            if (active) Color.rgb(15, 102, 96) else Color.rgb(196, 52, 0)
+            if (active) Color.rgb(0, 128, 118) else Color.rgb(0, 82, 204)
         }
 
     private fun dayPrimaryAccent(): Int =
-        if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
+        if (isNight()) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
 
     private fun inactiveCardBorder(): Int =
         if (isNight()) Color.rgb(64, 82, 110) else Color.rgb(92, 110, 134)
 
-    private fun foldGray(): Int =
-        if (isNight()) Color.rgb(122, 134, 152) else Color.rgb(110, 122, 138)
-
     private fun activeGroupBg(active: Boolean): Int {
         val night = isNight()
         return if (!night) {
-            if (active) Color.rgb(212, 236, 224) else Color.rgb(245, 226, 200)
+            if (active) Color.rgb(212, 236, 224) else Color.rgb(214, 228, 248)
         } else {
-            if (active) Color.rgb(12, 48, 32) else Color.rgb(58, 33, 8)
+            if (active) Color.rgb(12, 48, 32) else Color.rgb(10, 34, 62)
+        }
+    }
+
+    private fun buildFoldButton(onClick: () -> Unit): TextView {
+        val night = isNight()
+        val stroke = if (night) Color.rgb(186, 200, 220) else Color.rgb(62, 76, 96)
+        val fill = if (night) Color.rgb(32, 40, 52) else Color.rgb(212, 220, 232)
+        val textColor = if (night) Color.rgb(238, 243, 250) else Color.rgb(20, 28, 40)
+        return TextView(this).apply {
+            text = "Listo / Plegar"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minHeight = dpi(44)
+            alpha = 1f
+            setTextColor(textColor)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8f)
+                setColor(fill)
+                setStroke(max(2, dpi(2)), stroke)
+            }
+            setOnClickListener { onClick() }
         }
     }
 
@@ -424,6 +444,7 @@ class WarningsActivity : Activity() {
         }
 
         scrollView = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(theme.background)
             addView(root)
         }
@@ -517,18 +538,9 @@ class WarningsActivity : Activity() {
                 setPadding(dpi(2), dpi(6), dpi(2), dpi(4))
             }
             buildContent(content)
-            val foldBtn = modernButton(
-                text = "Listo / Plegar",
-                selected = false,
-                accent = foldGray(),
-                onClick = {
-                    expandedGroup = null
-                    refreshKeepingScroll()
-                },
-            ).apply {
-                textSize = 13.5f
-                minHeight = dpi(42)
-                alpha = 0.90f
+            val foldBtn = buildFoldButton {
+                expandedGroup = null
+                refreshKeepingScroll()
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

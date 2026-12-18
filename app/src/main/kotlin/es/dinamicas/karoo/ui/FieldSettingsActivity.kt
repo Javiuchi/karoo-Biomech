@@ -30,8 +30,8 @@ class FieldSettingsActivity : Activity() {
         val night = isNight()
         val theme = uiTheme()
         val root = vertical()
-        val dayAccent = if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
-        val acceptAccent = if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
+        val dayAccent = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
+        val acceptAccent = if (night) Color.rgb(0, 230, 118) else Color.rgb(0, 128, 118)
 
         root.addCard(
             cardContainer(accentBorder = true).apply {
@@ -170,6 +170,7 @@ class FieldSettingsActivity : Activity() {
         )
 
         val scrollView = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(theme.background)
             addView(root)
         }

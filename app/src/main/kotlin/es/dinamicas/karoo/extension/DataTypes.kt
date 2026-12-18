@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
@@ -164,8 +165,10 @@ class GraphicDynamicsType(
     }
 
     private fun buildRotateIntent(context: Context, direction: Int): PendingIntent {
+        val dirKey = if (direction < 0) "prev" else "next"
         val intent = Intent(context, CycleRotaryPageReceiver::class.java).apply {
             action = ACTION_CYCLE_ROTARY_PAGE
+            data = Uri.parse("karoo://rotate/$typeId/$dirKey")
             putExtra(EXTRA_ROTATE_DIR, direction)
         }
         val reqCode = typeId.hashCode() * 31 + direction
@@ -238,9 +241,8 @@ class GraphicDynamicsType(
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
                     if (isRotaryInteractive && prevIntent != null && nextIntent != null) {
-                        rv.setOnClickPendingIntent(R.id.field_image, nextIntent)
-                        runCatching { rv.setOnClickPendingIntent(R.id.left_tap_zone, prevIntent) }
-                        runCatching { rv.setOnClickPendingIntent(R.id.right_tap_zone, nextIntent) }
+                        rv.setOnClickPendingIntent(R.id.left_tap_zone, prevIntent)
+                        rv.setOnClickPendingIntent(R.id.right_tap_zone, nextIntent)
                     }
                     emitter.updateView(rv)
                     lastRenderedSig = sig

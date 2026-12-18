@@ -69,29 +69,26 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun accentCyan(night: Boolean): Int =
-        if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
+        if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
 
     private fun accentAmber(night: Boolean): Int =
-        if (night) Color.rgb(255, 102, 0) else Color.rgb(204, 132, 0)
+        if (night) Color.rgb(255, 234, 0) else Color.rgb(184, 138, 0)
 
     private fun accentGreen(night: Boolean): Int =
-        if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
-
-    private fun foldGray(night: Boolean): Int =
-        if (night) Color.rgb(122, 134, 152) else Color.rgb(110, 122, 138)
+        if (night) Color.rgb(0, 230, 118) else Color.rgb(0, 128, 118)
 
     private fun activeBlockBg(accent: Int, amber: Int, night: Boolean): Int {
         if (!night) {
             return if (accent == amber) {
-                Color.rgb(245, 228, 204)
+                Color.rgb(252, 245, 212)
             } else {
-                Color.rgb(214, 228, 244)
+                Color.rgb(214, 228, 248)
             }
         }
         return if (accent == amber) {
-            Color.rgb(58, 33, 8)
+            Color.rgb(52, 46, 8)
         } else {
-            Color.rgb(10, 40, 60)
+            Color.rgb(10, 34, 62)
         }
     }
 
@@ -124,22 +121,22 @@ class PhaseFieldsActivity : Activity() {
     private fun groupAccent(group: BottomStripMetricGroup, fallback: Int, night: Boolean): Int =
         if (night) {
             when (group) {
-                BottomStripMetricGroup.POWER -> Color.rgb(0, 229, 255)
+                BottomStripMetricGroup.POWER -> Color.rgb(0, 176, 255)
                 BottomStripMetricGroup.POSITION -> Color.rgb(0, 230, 118)
-                BottomStripMetricGroup.SPEED -> Color.rgb(41, 182, 246)
-                BottomStripMetricGroup.DISTANCE -> Color.rgb(255, 102, 0)
-                BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 230, 0)
+                BottomStripMetricGroup.SPEED -> Color.rgb(41, 121, 255)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(0, 230, 180)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(255, 234, 0)
                 BottomStripMetricGroup.CADENCE -> Color.rgb(129, 212, 250)
                 BottomStripMetricGroup.HEART_RATE -> Color.rgb(255, 23, 68)
                 BottomStripMetricGroup.OTHER -> fallback
             }
         } else {
             when (group) {
-                BottomStripMetricGroup.POWER -> Color.rgb(18, 68, 126)
-                BottomStripMetricGroup.POSITION -> Color.rgb(15, 106, 98)
-                BottomStripMetricGroup.SPEED -> Color.rgb(22, 92, 146)
-                BottomStripMetricGroup.DISTANCE -> Color.rgb(235, 72, 0)
-                BottomStripMetricGroup.ELEVATION -> Color.rgb(204, 132, 0)
+                BottomStripMetricGroup.POWER -> Color.rgb(0, 82, 204)
+                BottomStripMetricGroup.POSITION -> Color.rgb(0, 128, 118)
+                BottomStripMetricGroup.SPEED -> Color.rgb(13, 59, 140)
+                BottomStripMetricGroup.DISTANCE -> Color.rgb(0, 106, 128)
+                BottomStripMetricGroup.ELEVATION -> Color.rgb(184, 138, 0)
                 BottomStripMetricGroup.CADENCE -> Color.rgb(42, 82, 132)
                 BottomStripMetricGroup.HEART_RATE -> Color.rgb(213, 0, 0)
                 BottomStripMetricGroup.OTHER -> fallback
@@ -151,6 +148,28 @@ class PhaseFieldsActivity : Activity() {
 
     private fun stripSummary(metrics: List<BottomStripMetric>): String =
         if (metrics.isEmpty()) "Sin asignar" else metrics.joinToString(" · ") { it.tag }
+
+    private fun buildFoldButton(night: Boolean, onClick: () -> Unit): TextView {
+        val stroke = if (night) Color.rgb(186, 200, 220) else Color.rgb(62, 76, 96)
+        val fill = if (night) Color.rgb(32, 40, 52) else Color.rgb(212, 220, 232)
+        val textColor = if (night) Color.rgb(238, 243, 250) else Color.rgb(20, 28, 40)
+        return TextView(this).apply {
+            text = "Listo / Plegar"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minHeight = dpi(44)
+            alpha = 1f
+            setTextColor(textColor)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8f)
+                setColor(fill)
+                setStroke(max(2, dpi(2)), stroke)
+            }
+            setOnClickListener { onClick() }
+        }
+    }
 
     private fun buildScreenLayout(savedScrollY: Int): LinearLayout {
         val night = isNight()
@@ -428,6 +447,7 @@ class PhaseFieldsActivity : Activity() {
         }
 
         scrollView = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(theme.background)
             addView(root)
         }
@@ -864,18 +884,9 @@ class PhaseFieldsActivity : Activity() {
             }
             buildContent(content)
             content.addWithMargin(
-                modernButton(
-                    text = "Listo / Plegar",
-                    selected = false,
-                    accent = foldGray(night),
-                    onClick = {
-                        expandedSection = null
-                        refreshKeepingScroll()
-                    },
-                ).apply {
-                    textSize = 13.5f
-                    minHeight = dpi(42)
-                    alpha = 0.90f
+                buildFoldButton(night) {
+                    expandedSection = null
+                    refreshKeepingScroll()
                 },
                 topDp = 8,
                 bottomDp = 2,

@@ -49,11 +49,11 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Paleta agresiva de alta saturación (rojo reservado exclusivamente a alertas)
-    val phase = if (night) Color.rgb(255, 102, 0) else Color.rgb(235, 72, 0)
-    val peak = if (night) Color.rgb(255, 230, 0) else Color.rgb(204, 132, 0)
-    val avgPhase = if (night) Color.rgb(255, 68, 0) else Color.rgb(196, 52, 0)
-    val avgPeak = if (night) Color.rgb(255, 200, 0) else Color.rgb(168, 96, 0)
+    // Paleta de alto contraste: Azul cobalto/eléctrico + Amarillo puro (rojo solo alertas)
+    val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
+    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(230, 184, 0)
+    val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
+    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(184, 138, 0)
 
     val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
@@ -717,7 +717,7 @@ object DynamicsPainter {
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
-                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
+                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyLeftPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
