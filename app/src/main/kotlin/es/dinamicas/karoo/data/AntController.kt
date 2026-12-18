@@ -15,6 +15,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.ArrayDeque
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -25,9 +27,14 @@ data class NativeRideMetrics(
     val elevationGainM: Double? = null,
     val temperatureC: Double? = null,
     val heartRateBpm: Int? = null,
+    val maxHeartRateBpm: Int? = null,
     val gradePct: Double? = null,
     val avgPowerW: Int? = null,
+    val maxPowerW: Int? = null,
     val normalizedPowerW: Int? = null,
+    val avgCadenceRpm: Int? = null,
+    val maxCadenceRpm: Int? = null,
+    val minCadenceRpm: Int? = null,
     val seatedTimeS: Int? = null,
     val standingTimeS: Int? = null,
 )
@@ -67,9 +74,17 @@ object AntController {
 
     private var powerSamplesSum = 0.0
     private var powerSamplesCount = 0
+    private var computedMaxPowerW: Int? = null
     private val rolling30sPower = ArrayDeque<Int>(30)
     private var fourthPowerSum = 0.0
     private var fourthPowerCount = 0
+
+    private var cadenceSamplesSum = 0L
+    private var cadenceSamplesCount = 0
+    private var computedMinCadenceRpm: Int? = null
+    private var computedMaxCadenceRpm: Int? = null
+
+    private var computedMaxHrBpm: Int? = null
 
     /** Proveedor del resumen de la actividad en curso (lo registra la extensión). */
     @Volatile var rideSummaryProvider: (() -> Pair<SegmentSummary?, SegmentSummary?>)? = null
@@ -109,21 +124,36 @@ object AntController {
 
     /** Permite actualizar lecturas nativas desde la extensión cuando haya stream disponible. */
     fun updateNativeMetrics(transform: (NativeRideMetrics) -> NativeRideMetrics) {
-        latestNative = transform(latestNative)
+        val updated = transform(latestNative)
+        latestNative = updated
+        updated.heartRateBpm?.takeIf { it > 0 }?.let { hr ->
+            computedMaxHrBpm = computedMaxHrBpm?.let { max(it, hr) } ?: hr
+        }
     }
 
     private fun resetPowerStats() {
         powerSamplesSum = 0.0
         powerSamplesCount = 0
+        computedMaxPowerW = null
         rolling30sPower.clear()
         fourthPowerSum = 0.0
         fourthPowerCount = 0
+
+        cadenceSamplesSum = 0L
+        cadenceSamplesCount = 0
+        computedMinCadenceRpm = null
+        computedMaxCadenceRpm = null
+
+        computedMaxHrBpm = null
     }
 
     private fun recordPowerSample(powerW: Int?) {
         val p = powerW?.coerceAtLeast(0) ?: return
         powerSamplesSum += p.toDouble()
         powerSamplesCount += 1
+        if (p > 0) {
+            computedMaxPowerW = computedMaxPowerW?.let { max(it, p) } ?: p
+        }
 
         if (rolling30sPower.size == 30) {
             rolling30sPower.removeFirst()
@@ -133,6 +163,16 @@ object AntController {
         val avg30 = rolling30sPower.average()
         fourthPowerSum += avg30.pow(4.0)
         fourthPowerCount += 1
+    }
+
+    private fun recordCadenceSample(cadenceRpm: Int?) {
+        val c = cadenceRpm ?: return
+        if (c > 0) {
+            cadenceSamplesSum += c.toLong()
+            cadenceSamplesCount += 1
+            computedMinCadenceRpm = computedMinCadenceRpm?.let { min(it, c) } ?: c
+            computedMaxCadenceRpm = computedMaxCadenceRpm?.let { max(it, c) } ?: c
+        }
     }
 
     private fun startChannel() {
@@ -179,14 +219,24 @@ object AntController {
         window3.add(snap)
         window10.add(snap)
         recordPowerSample(snap.powerW)
+        recordCadenceSample(snap.cadenceRpm)
+        latestNative.heartRateBpm?.takeIf { it > 0 }?.let { hr ->
+            computedMaxHrBpm = computedMaxHrBpm?.let { max(it, hr) } ?: hr
+        }
 
         val (ride, lap) = rideSummaryProvider?.invoke() ?: (null to null)
         val computedAvgPower = if (powerSamplesCount > 0) (powerSamplesSum / powerSamplesCount).roundToInt() else null
         val computedNormPower = if (fourthPowerCount > 0) (fourthPowerSum / fourthPowerCount).pow(0.25).roundToInt() else null
+        val computedAvgCadence = if (cadenceSamplesCount > 0) (cadenceSamplesSum.toDouble() / cadenceSamplesCount).roundToInt() else null
 
         val enrichedNative = latestNative.copy(
+            maxHeartRateBpm = latestNative.maxHeartRateBpm ?: computedMaxHrBpm,
             avgPowerW = latestNative.avgPowerW ?: computedAvgPower,
+            maxPowerW = latestNative.maxPowerW ?: computedMaxPowerW,
             normalizedPowerW = latestNative.normalizedPowerW ?: computedNormPower,
+            avgCadenceRpm = latestNative.avgCadenceRpm ?: computedAvgCadence,
+            maxCadenceRpm = latestNative.maxCadenceRpm ?: computedMaxCadenceRpm,
+            minCadenceRpm = latestNative.minCadenceRpm ?: computedMinCadenceRpm,
             seatedTimeS = latestNative.seatedTimeS ?: ride?.seatedS,
             standingTimeS = latestNative.standingTimeS ?: ride?.standingS,
         )

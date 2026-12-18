@@ -1,5 +1,13 @@
 package es.dinamicas.karoo.data
 
+enum class AlertToneProfile(val label: String) {
+    OFF("Sin sonido"),
+    TONE_A("Tono A"),
+    TONE_B("Tono B"),
+    TONE_C("Tono C"),
+    TONE_D("Tono D"),
+}
+
 enum class PageRotationMode {
     MANUAL_TAP,
     AUTO_LOOP,
@@ -132,6 +140,15 @@ data class WarningThresholds(
     val powerMaxWatts: Int = 450,
     val hrAlertEnabled: Boolean = false,
     val hrMaxBpm: Int = 175,
+    val beepPcoEnabled: Boolean = false,
+    val beepPcoTone: AlertToneProfile = AlertToneProfile.OFF,
+    val beepArcPpEnabled: Boolean = false,
+    val beepArcPppEnabled: Boolean = false,
+    val beepArcTone: AlertToneProfile = AlertToneProfile.OFF,
+    val beepBalanceEnabled: Boolean = false,
+    val beepBalanceTone: AlertToneProfile = AlertToneProfile.OFF,
+    val beepCadenceEnabled: Boolean = false,
+    val beepCadenceTone: AlertToneProfile = AlertToneProfile.OFF,
 ) {
     companion object {
         const val DEFAULT_PCO_MAX_MM = 12
