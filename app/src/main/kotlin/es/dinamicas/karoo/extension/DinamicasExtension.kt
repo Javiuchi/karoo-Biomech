@@ -202,7 +202,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         monitorTicker = rideScope.launch {
             while (isActive) {
                 delay(1_000L)
-                if (!recording) {
+                if (recording) {
                     val live = AntController.live.value
                     evaluateThresholdBeep(live.now, live.nativeMetrics.heartRateBpm, prefs.warningThresholds())
                 }
