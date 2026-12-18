@@ -8,8 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -20,13 +18,7 @@ import android.widget.TextView
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.WarningThresholds
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import es.dinamicas.karoo.extension.DinamicasExtension
 import kotlin.math.max
 import kotlin.math.min
 
@@ -35,7 +27,8 @@ private enum class AlertGroup {
     ARCS,
     BALANCE,
     CADENCE,
-    POWER_HR,
+    POWER,
+    HR,
 }
 
 /** Configuración unificada de umbrales, alertas visuales y alertas sonoras. */
@@ -43,8 +36,6 @@ class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
     private var expandedGroup: AlertGroup? = null
-    private val previewScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var previewJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,12 +43,6 @@ class WarningsActivity : Activity() {
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
-    }
-
-    override fun onDestroy() {
-        previewJob?.cancel()
-        previewScope.cancel()
-        super.onDestroy()
     }
 
     private fun refreshKeepingScroll() {
@@ -72,54 +57,22 @@ class WarningsActivity : Activity() {
 
     private fun playTonePreview(tone: AlertToneProfile) {
         if (tone == AlertToneProfile.OFF) return
-        previewJob?.cancel()
-        previewJob = previewScope.launch(Dispatchers.Default) {
-            runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-                try {
-                    when (tone) {
-                        AlertToneProfile.OFF -> Unit
-                        AlertToneProfile.TONE_A -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
-                            delay(170)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
-                            delay(150)
-                        }
-                        AlertToneProfile.TONE_B -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                            delay(150)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 170)
-                            delay(180)
-                        }
-                        AlertToneProfile.TONE_C -> {
-                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 260)
-                            delay(270)
-                        }
-                        AlertToneProfile.TONE_D -> {
-                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
-                            delay(170)
-                        }
-                    }
-                } finally {
-                    tg.release()
-                }
-            }
-        }
+        DinamicasExtension.playToneGeneratorPreview(tone, "TEST")
     }
 
-    private fun activeGroupBg(accent: Int): Int {
-        val night = isNight()
-        if (!night) {
-            return if (accent == Color.rgb(0, 230, 118)) {
-                Color.rgb(214, 248, 228)
-            } else {
-                Color.rgb(255, 236, 210)
-            }
-        }
-        return if (accent == Color.rgb(0, 230, 118)) {
-            Color.rgb(12, 48, 32)
+    private fun activeAccentColor(active: Boolean): Int =
+        if (isNight()) {
+            if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
         } else {
-            Color.rgb(58, 33, 8)
+            if (active) Color.rgb(15, 118, 110) else Color.rgb(166, 86, 12)
+        }
+
+    private fun activeGroupBg(active: Boolean): Int {
+        val night = isNight()
+        return if (!night) {
+            if (active) Color.rgb(209, 236, 224) else Color.rgb(245, 226, 200)
+        } else {
+            if (active) Color.rgb(12, 48, 32) else Color.rgb(58, 33, 8)
         }
     }
 
@@ -133,6 +86,7 @@ class WarningsActivity : Activity() {
         }
         root.addCard(headerCard)
 
+        // 1. PCO
         val pcoHasSelection = t.pcoEnabled &&
             (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0 || (t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF))
         val pcoSummary = if (pcoHasSelection) {
@@ -186,6 +140,7 @@ class WarningsActivity : Activity() {
             })
         }
 
+        // 2. Arcos (FP y Pico)
         val arcsHasSound = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF
         val arcsHasSelection = t.arcsEnabled &&
             (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || arcsHasSound)
@@ -262,6 +217,7 @@ class WarningsActivity : Activity() {
             })
         }
 
+        // 3. Balance
         val balanceHasSelection = t.balanceEnabled &&
             (t.balanceMaxImbalancePct > 0 || (t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF))
         val balanceSummary = if (balanceHasSelection) {
@@ -307,6 +263,7 @@ class WarningsActivity : Activity() {
             })
         }
 
+        // 4. Cadencia
         val cadenceHasSelection = t.cadenceEnabled &&
             (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0 || (t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF))
         val cadenceSummary = if (cadenceHasSelection) {
@@ -360,40 +317,29 @@ class WarningsActivity : Activity() {
             })
         }
 
-        val powerHrActive = prefs.powerAlertEnabled || prefs.hrAlertEnabled
-        val powerHrSummary = if (powerHrActive) {
-            "Pot. ${prefs.powerMaxWatts} W · FC ${prefs.hrMaxBpm} ppm"
+        // 5. Potencia (W) independiente
+        val powerActive = t.powerAlertEnabled || (t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF)
+        val powerSummary = if (powerActive) {
+            "Máx. ${t.powerMaxWatts} W · ${t.beepPowerTone.label}"
         } else {
             "Sin alerta seleccionada"
         }
 
         addGroupBlock(
             root = root,
-            group = AlertGroup.POWER_HR,
-            title = "Potencia (W) y Frecuencia cardíaca (ppm)",
-            checked = powerHrActive,
+            group = AlertGroup.POWER,
+            title = "Potencia (W)",
+            checked = powerActive,
             textColor = labelColor,
             onCheckedChange = { checked ->
                 prefs.powerAlertEnabled = checked
-                prefs.hrAlertEnabled = checked
-                if (checked) expandedGroup = AlertGroup.POWER_HR
+                if (checked) expandedGroup = AlertGroup.POWER
                 refreshKeepingScroll()
             },
-            summary = powerHrSummary,
+            summary = powerSummary,
         ) { box ->
-            box.addFull(thresholdTitle("Alerta visual de potencia (W)"))
-            box.addFull(
-                optionBlock(
-                    label = "Resaltar en rojo al superar umbral de potencia",
-                    help = "Resalta en rojo las lecturas/cajas de potencia al superar el límite.",
-                    initial = prefs.powerAlertEnabled,
-                    textColor = labelColor,
-                    onChanged = {
-                        prefs.powerAlertEnabled = it
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
+            box.addFull(AlertRangePreviewView(this, AlertGroup.POWER, t), heightPx = dpi(54))
+            box.addFull(thresholdTitle("Umbral máximo: ${t.powerMaxWatts} W"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500); refreshKeepingScroll() },
@@ -401,21 +347,44 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.powerMaxWatts = 50; refreshKeepingScroll() },
                 ),
             )
-            box.addFull(bodyText("Umbral potencia: ${prefs.powerMaxWatts} W", quiet = true))
+            box.addFull(thresholdTitle("Alerta sonora de potencia"))
+            box.addFull(alertToggleButton(if (t.beepPowerEnabled) "Pitido Potencia: ON" else "Pitido Potencia: OFF", t.beepPowerEnabled) {
+                val nextEnabled = !t.beepPowerEnabled
+                prefs.beepPowerEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepPowerTone)
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepPowerTone.label}", t.beepPowerEnabled) {
+                val next = nextTone(t.beepPowerTone)
+                prefs.beepPowerTone = next
+                playTonePreview(next)
+                refreshKeepingScroll()
+            })
+        }
 
-            box.addFull(thresholdTitle("Alerta visual de frecuencia cardíaca (ppm)"))
-            box.addFull(
-                optionBlock(
-                    label = "Resaltar caja FC en rojo al superar umbral",
-                    help = "Resalta en rojo la caja de FC al superar el límite.",
-                    initial = prefs.hrAlertEnabled,
-                    textColor = labelColor,
-                    onChanged = {
-                        prefs.hrAlertEnabled = it
-                        refreshKeepingScroll()
-                    },
-                ),
-            )
+        // 6. Frecuencia cardíaca (ppm) independiente
+        val hrActive = t.hrAlertEnabled || (t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF)
+        val hrSummary = if (hrActive) {
+            "Máx. ${t.hrMaxBpm} ppm · ${t.beepHrTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
+        addGroupBlock(
+            root = root,
+            group = AlertGroup.HR,
+            title = "Frecuencia cardíaca (ppm)",
+            checked = hrActive,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.hrAlertEnabled = checked
+                if (checked) expandedGroup = AlertGroup.HR
+                refreshKeepingScroll()
+            },
+            summary = hrSummary,
+        ) { box ->
+            box.addFull(AlertRangePreviewView(this, AlertGroup.HR, t), heightPx = dpi(54))
+            box.addFull(thresholdTitle("Umbral máximo: ${t.hrMaxBpm} ppm"))
             box.addFull(
                 thresholdControls(
                     onMinus = { prefs.hrMaxBpm = (prefs.hrMaxBpm - 1).coerceIn(80, 230); refreshKeepingScroll() },
@@ -423,7 +392,19 @@ class WarningsActivity : Activity() {
                     onResetZero = { prefs.hrMaxBpm = 80; refreshKeepingScroll() },
                 ),
             )
-            box.addFull(bodyText("Umbral máximo FC: ${prefs.hrMaxBpm} ppm", quiet = true))
+            box.addFull(thresholdTitle("Alerta sonora de FC"))
+            box.addFull(alertToggleButton(if (t.beepHrEnabled) "Pitido FC: ON" else "Pitido FC: OFF", t.beepHrEnabled) {
+                val nextEnabled = !t.beepHrEnabled
+                prefs.beepHrEnabled = nextEnabled
+                if (nextEnabled) playTonePreview(t.beepHrTone)
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepHrTone.label}", t.beepHrEnabled) {
+                val next = nextTone(t.beepHrTone)
+                prefs.beepHrTone = next
+                playTonePreview(next)
+                refreshKeepingScroll()
+            })
         }
 
         scrollView.removeAllViews()
@@ -445,13 +426,13 @@ class WarningsActivity : Activity() {
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedGroup == group
-        val accent = if (checked) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0)
+        val accent = activeAccentColor(checked)
         val groupCard = cardContainer(accentBorder = isOpen || checked).apply {
             if (isOpen) {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(10f)
-                    setColor(activeGroupBg(accent))
+                    setColor(activeGroupBg(checked))
                     setStroke(max(2, dpi(2)), accent)
                 }
             }
@@ -460,7 +441,7 @@ class WarningsActivity : Activity() {
         val cb = styledCheckBox(
             label = title,
             initial = checked,
-            textColor = if (checked) Color.rgb(0, 230, 118) else textColor,
+            textColor = if (checked) accent else textColor,
             onChanged = onCheckedChange,
         )
         groupCard.addFull(cb)
@@ -502,7 +483,7 @@ class WarningsActivity : Activity() {
         modernButton(
             text = label,
             selected = active,
-            accent = if (active) Color.rgb(0, 230, 118) else Color.rgb(255, 145, 0),
+            accent = activeAccentColor(active),
             onClick = onClick,
         ).apply {
             textSize = 13.5f
@@ -516,14 +497,14 @@ class WarningsActivity : Activity() {
         modernButton(
             text = if (active) label else "$label (Pitido OFF)",
             selected = false,
-            accent = Color.rgb(0, 229, 255),
+            accent = if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(21, 78, 138),
             onClick = onClick,
         ).apply {
             textSize = 13.5f
             maxLines = 2
             gravity = Gravity.CENTER
             minHeight = dpi(50)
-            alpha = if (active) 1.0f else 0.65f
+            alpha = if (active) 1.0f else 0.72f
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -536,7 +517,7 @@ class WarningsActivity : Activity() {
         modernButton(
             text = label,
             selected = false,
-            accent = Color.rgb(0, 229, 255),
+            accent = if (isNight()) Color.rgb(0, 229, 255) else Color.rgb(21, 78, 138),
             onClick = onClick,
         ).apply {
             minWidth = 0
@@ -559,28 +540,6 @@ class WarningsActivity : Activity() {
         addView(equalStepButton("−", onMinus), LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap })
         addView(equalStepButton("+", onPlus), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap; rightMargin = gap })
         addView(equalStepButton("0 (Off)", onResetZero), LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap })
-    }
-
-    private fun optionBlock(
-        label: String, help: String?, initial: Boolean, textColor: Int, onChanged: (Boolean) -> Unit,
-    ): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dpi(4), 0, dpi(4))
-        val cb = styledCheckBox(
-            label = label,
-            initial = initial,
-            textColor = if (initial) Color.rgb(0, 230, 118) else textColor,
-            onChanged = onChanged,
-        )
-        addView(cb)
-        if (!help.isNullOrBlank()) {
-            addView(
-                bodyText(help, quiet = true).apply {
-                    textSize = 13f
-                    setPadding(dpi(30), dpi(1), 0, dpi(2))
-                },
-            )
-        }
     }
 
     private fun formatArcLine(title: String, side: String, pct: Int, minDeg: Double, maxDeg: Double): String {
@@ -624,12 +583,13 @@ class WarningsActivity : Activity() {
                 AlertGroup.ARCS -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
                 AlertGroup.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
                 AlertGroup.CADENCE -> (t.cadenceMaxRpm - t.cadenceMinRpm).coerceIn(0, 120) / 120f
-                AlertGroup.POWER_HR -> (prefs.powerMaxWatts.coerceIn(50, 1500) - 50) / 1450f
+                AlertGroup.POWER -> (t.powerMaxWatts.coerceIn(50, 1500) - 50) / 1450f
+                AlertGroup.HR -> (t.hrMaxBpm.coerceIn(80, 230) - 80) / 150f
             }
 
             if (frac > 0f) {
                 val safeRect = RectF(barRect.left, barRect.top, barRect.left + barRect.width() * min(1f, frac), barRect.bottom)
-                fill.color = Color.rgb(0, 230, 118)
+                fill.color = activeAccentColor(active = true)
                 canvas.drawRoundRect(safeRect, dp(4f), dp(4f), fill)
             }
 
@@ -642,7 +602,8 @@ class WarningsActivity : Activity() {
                 AlertGroup.ARCS -> "Tolerancia FP: ±${t.ppLeftTolerancePct}% / ±${t.ppRightTolerancePct}%"
                 AlertGroup.BALANCE -> "Desviación máx.: ${t.balanceMaxImbalancePct}%"
                 AlertGroup.CADENCE -> "Rango objetivo: ${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm"
-                AlertGroup.POWER_HR -> "Potencia: ${prefs.powerMaxWatts} W · FC: ${prefs.hrMaxBpm} ppm"
+                AlertGroup.POWER -> "Límite potencia: ${t.powerMaxWatts} W"
+                AlertGroup.HR -> "Límite FC: ${t.hrMaxBpm} ppm"
             }
             canvas.drawText(summary, dp(12f), h * 0.36f, text)
         }

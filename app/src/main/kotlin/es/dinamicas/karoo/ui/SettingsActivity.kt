@@ -54,7 +54,7 @@ class SettingsActivity : Activity() {
     private var previewView: PedalLinkPreviewView? = null
     private var liveFieldView: LiveFieldView? = null
 
-    private var currentState: LiveState = LiveState()
+    private var currentState: LiveState = AntController.live.value
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,7 +136,11 @@ class SettingsActivity : Activity() {
                 currentState = st
                 val n = st.now
                 val dn = prefs.deviceNumber
-                val modeTxt = if (dn == 0) "Sin sensor fijado" else "ID #$dn"
+                val modeTxt = when {
+                    dn > 0 -> "ID #$dn"
+                    st.status == AntLinkStatus.TRACKING -> "Auto (enlace activo)"
+                    else -> "Sin sensor fijado"
+                }
                 val stTxt = when (st.status) {
                     AntLinkStatus.STARTING -> "Iniciando ANT+"
                     AntLinkStatus.SEARCHING -> "Buscando medidor"
@@ -171,7 +175,7 @@ class SettingsActivity : Activity() {
         liveJob?.cancel()
         liveJob = null
         AntController.release(HOLDER)
-        currentState = LiveState(status = AntLinkStatus.STOPPED)
+        currentState = AntController.live.value
         if (updateUi) {
             refreshKeepingScroll()
         }
@@ -181,9 +185,9 @@ class SettingsActivity : Activity() {
         val night = isNight()
         if (!night) {
             return when (accent) {
-                Color.rgb(0, 230, 118) -> Color.rgb(214, 248, 228)
-                Color.rgb(255, 145, 0) -> Color.rgb(255, 236, 210)
-                else -> Color.rgb(212, 244, 255)
+                Color.rgb(0, 230, 118) -> Color.rgb(209, 236, 224)
+                Color.rgb(255, 145, 0) -> Color.rgb(245, 226, 200)
+                else -> Color.rgb(212, 228, 244)
             }
         }
         return when (accent) {
@@ -195,19 +199,21 @@ class SettingsActivity : Activity() {
 
     private fun rebuildUi(savedScrollY: Int) {
         val root = vertical()
-        val cyan = Color.rgb(0, 229, 255)
-        val amber = Color.rgb(255, 145, 0)
-        val green = Color.rgb(0, 230, 118)
+        val cyan = Color.rgb(21, 78, 138)
+        val amber = Color.rgb(166, 86, 12)
+        val green = Color.rgb(15, 118, 110)
+        val liveNow = AntController.live.value
+        val autoTracking = prefs.deviceNumber == 0 && liveNow.status == AntLinkStatus.TRACKING
 
         val topCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("VINCULACIÓN DISPOSITIVO"))
         }
         root.addCard(topCard)
 
-        val linkSummary = if (prefs.deviceNumber == 0) {
-            "Sin vincular (elige medidor)"
-        } else {
-            "Vinculado · ID #${prefs.deviceNumber}"
+        val linkSummary = when {
+            prefs.deviceNumber > 0 -> "Vinculado · ID #${prefs.deviceNumber}"
+            autoTracking -> "Auto activo (${if (liveNow.now.hasDynamics) "dinámicas OK" else "potencia"})"
+            else -> "Auto / Sin ID fijado"
         }
 
         addSectionBlock(
@@ -216,11 +222,11 @@ class SettingsActivity : Activity() {
             title = "Selección manual de pedales ANT+",
             summary = linkSummary,
             accent = cyan,
-            hasActiveOption = prefs.deviceNumber > 0,
+            hasActiveOption = prefs.deviceNumber > 0 || autoTracking,
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Busca los medidores cercanos y pulsa el que quieras asociar (por ejemplo, tus pedales y no el rodillo). No se enlaza ninguno automáticamente.",
+                    "Si ya estás recibiendo datos por autodetección no es obligatorio fijar ID. Busca sensores cercanos solo si quieres forzar un medidor concreto.",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
@@ -239,7 +245,7 @@ class SettingsActivity : Activity() {
             if (!scanErrorMsg.isNullOrBlank()) {
                 box.addFull(
                     bodyText(scanErrorMsg ?: "", quiet = false).apply {
-                        setTextColor(Color.rgb(255, 75, 105))
+                        setTextColor(Color.rgb(198, 40, 40))
                         setPadding(0, dpi(6), 0, dpi(2))
                     },
                 )
@@ -301,7 +307,7 @@ class SettingsActivity : Activity() {
 
             box.addFull(
                 stepperCard(
-                    title = if (prefs.deviceNumber == 0) "ID manual: ninguno (0)" else "ID manual: #${prefs.deviceNumber}",
+                    title = if (prefs.deviceNumber == 0) "ID manual: auto (0)" else "ID manual: #${prefs.deviceNumber}",
                     subtitle = "Ajuste directo del ID ANT+ (0–65535)",
                     onMinus = {
                         selectMeter((prefs.deviceNumber - 1).coerceAtLeast(0))
@@ -313,7 +319,7 @@ class SettingsActivity : Activity() {
             )
         }
 
-        val testSummary = if (scanActive) "Prueba activa" else "En espera"
+        val testSummary = if (scanActive) "Prueba activa" else if (autoTracking) "Enlace activo" else "En espera"
 
         addSectionBlock(
             root = root,
@@ -321,7 +327,7 @@ class SettingsActivity : Activity() {
             title = "Prueba y diagnóstico en vivo",
             summary = testSummary,
             accent = green,
-            hasActiveOption = scanActive,
+            hasActiveOption = scanActive || autoTracking,
         ) { box ->
             box.addFull(
                 bodyText(
@@ -447,7 +453,7 @@ class SettingsActivity : Activity() {
         val headerBtn = modernButton(
             text = "$title\n$summary",
             selected = isOpen || hasActiveOption,
-            accent = if (hasActiveOption && !isOpen) Color.rgb(0, 230, 118) else accent,
+            accent = if (hasActiveOption && !isOpen) Color.rgb(15, 118, 110) else accent,
         ) {
             val closingThis = expandedSection == section
             if (closingThis && section == PedalSettingsSection.LIVE_TEST) {
@@ -486,8 +492,8 @@ class SettingsActivity : Activity() {
         val boxBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8f)
-            setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(224, 230, 238))
-            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(176, 188, 204))
+            setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(220, 227, 236))
+            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(138, 154, 176))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -520,7 +526,7 @@ class SettingsActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             row.addView(
-                modernButton("−", selected = false, accent = Color.rgb(0, 229, 255), onClick = onMinus).apply {
+                modernButton("−", selected = false, accent = Color.rgb(21, 78, 138), onClick = onMinus).apply {
                     textSize = 16f
                     minWidth = 0
                     minimumWidth = 0
@@ -528,7 +534,7 @@ class SettingsActivity : Activity() {
                 LinearLayout.LayoutParams(0, dpi(42), 1f).apply { rightMargin = dpi(6) },
             )
             row.addView(
-                modernButton("+", selected = false, accent = Color.rgb(0, 229, 255), onClick = onPlus).apply {
+                modernButton("+", selected = false, accent = Color.rgb(21, 78, 138), onClick = onPlus).apply {
                     textSize = 16f
                     minWidth = 0
                     minimumWidth = 0
@@ -591,8 +597,8 @@ class SettingsActivity : Activity() {
             canvas.drawRoundRect(rectF, r, r, fillPaint)
 
             val accent = when (status) {
-                AntLinkStatus.TRACKING -> Color.rgb(0, 230, 118)
-                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> Color.rgb(0, 229, 255)
+                AntLinkStatus.TRACKING -> Color.rgb(15, 118, 110)
+                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> Color.rgb(21, 78, 138)
                 AntLinkStatus.NO_CHANNEL, AntLinkStatus.NO_ANT_SERVICE -> theme.warning
                 AntLinkStatus.STOPPED -> theme.grid
             }
@@ -610,7 +616,11 @@ class SettingsActivity : Activity() {
             val rightMargin = dp(12f)
             val availW = max(20f, rectF.right - leftX - rightMargin)
 
-            val idLabel = if (deviceNumber == 0) "SIN ID" else "ID #$deviceNumber"
+            val idLabel = when {
+                deviceNumber > 0 -> "ID #$deviceNumber"
+                status == AntLinkStatus.TRACKING -> "AUTO"
+                else -> "SIN ID"
+            }
             val stateLabel = when (status) {
                 AntLinkStatus.TRACKING -> "ENLACE ACTIVO"
                 AntLinkStatus.SEARCHING -> "BUSCANDO"

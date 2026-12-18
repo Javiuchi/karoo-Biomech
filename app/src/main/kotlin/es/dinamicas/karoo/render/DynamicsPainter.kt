@@ -36,18 +36,26 @@ class Theme(val night: Boolean) {
     val background = if (night) Color.BLACK else Color.WHITE
     val surface = if (night) Color.rgb(18, 24, 34) else Color.rgb(232, 236, 242)
     val surfaceDeep = if (night) Color.rgb(11, 16, 24) else Color.rgb(218, 224, 234)
-    val leftBoxFill = if (night) Color.rgb(14, 28, 42) else Color.rgb(214, 232, 246)
-    val rightBoxFill = if (night) Color.rgb(34, 22, 16) else Color.rgb(246, 226, 210)
-    val leftBoxBorder = if (night) Color.rgb(52, 138, 196) else Color.rgb(24, 112, 168)
-    val rightBoxBorder = if (night) Color.rgb(196, 114, 48) else Color.rgb(186, 86, 18)
+
+    // Recuadros superiores unificados (sin mezcla azul/sepia)
+    val boxFill = if (night) Color.rgb(16, 24, 36) else Color.rgb(220, 231, 242)
+    val boxBorder = if (night) Color.rgb(66, 138, 196) else Color.rgb(30, 96, 152)
+    val leftBoxFill = boxFill
+    val rightBoxFill = boxFill
+    val leftBoxBorder = boxBorder
+    val rightBoxBorder = boxBorder
+
     val text = if (night) Color.WHITE else Color.rgb(10, 12, 15)
-    val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(58, 66, 78)
-    val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(156, 166, 180)
+    val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
+    val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
+
+    // Paleta sin rojizos para FP y PPP (rojo reservado exclusivamente para alertas)
     val phase = if (night) Color.rgb(0, 229, 255) else Color.rgb(0, 119, 182)
-    val peak = if (night) Color.rgb(255, 145, 0) else Color.rgb(230, 81, 0)
-    val avgPhase = if (night) Color.rgb(41, 182, 246) else Color.rgb(2, 119, 189)
-    val avgPeak = if (night) Color.rgb(255, 196, 0) else Color.rgb(216, 67, 21)
-    val pcoNeg = if (night) Color.rgb(0, 230, 118) else Color.rgb(0, 137, 52)
+    val peak = if (night) Color.rgb(168, 112, 255) else Color.rgb(94, 53, 177)
+    val avgPhase = if (night) Color.rgb(56, 189, 248) else Color.rgb(2, 102, 164)
+    val avgPeak = if (night) Color.rgb(196, 152, 255) else Color.rgb(123, 74, 201)
+
+    val pcoNeg = if (night) Color.rgb(20, 210, 160) else Color.rgb(0, 121, 107)
     val standing = peak
     val seated = phase
     val warning = if (night) Color.rgb(255, 45, 85) else Color.rgb(198, 40, 40)
@@ -421,7 +429,7 @@ object DynamicsPainter {
             }
             c.drawArc(RectF(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR), startDeg, sweepDeg, false, makeStrokePaint(ppColor, outerRingW, alpha = 255))
             if (showPp) {
-                val degSz = max(19f, min(25f, safeR * 0.29f))
+                val degSz = max(18f, min(24f, safeR * 0.28f))
                 drawArcTipLabel(c, cx, cy, outerTrackR, pp.start, "${pp.start.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = true)
                 drawArcTipLabel(c, cx, cy, outerTrackR, pp.end, "${pp.end.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = false)
             }
@@ -441,7 +449,7 @@ object DynamicsPainter {
             }
             c.drawArc(RectF(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR), startDeg, sweepDeg, false, makeStrokePaint(pppColor, innerRingW, alpha = 255))
             if (showPpp) {
-                val degSz = max(17f, min(22.5f, safeR * 0.25f))
+                val degSz = max(16.5f, min(22f, safeR * 0.24f))
                 drawArcTipLabel(c, cx, cy, innerRingR, ppp.start, "${ppp.start.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = true)
                 drawArcTipLabel(c, cx, cy, innerRingR, ppp.end, "${ppp.end.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = false)
             }
@@ -491,8 +499,8 @@ object DynamicsPainter {
         val leftRect = RectF(rect.left, rect.top, rect.left + colW, rect.bottom)
         val rightRect = RectF(rect.left + colW + gap, rect.top, rect.right, rect.bottom)
 
-        drawCardSurface(c, leftRect.left, leftRect.top, leftRect.right, leftRect.bottom, 8f, theme.leftBoxFill, theme.leftBoxBorder, 1.6f, 250, 220)
-        drawCardSurface(c, rightRect.left, rightRect.top, rightRect.right, rightRect.bottom, 8f, theme.rightBoxFill, theme.rightBoxBorder, 1.6f, 250, 220)
+        drawCardSurface(c, leftRect.left, leftRect.top, leftRect.right, leftRect.bottom, 8f, theme.boxFill, theme.boxBorder, 1.6f, 250, 220)
+        drawCardSurface(c, rightRect.left, rightRect.top, rightRect.right, rightRect.bottom, 8f, theme.boxFill, theme.boxBorder, 1.6f, 250, 220)
 
         val lText = pcoDirectionalText(leftMm)
         val rText = pcoDirectionalText(rightMm)
@@ -554,11 +562,7 @@ object DynamicsPainter {
             c.save()
             c.clipRect(cardLeft + 2f, rect.top + 1f, cardRight - 2f, rect.bottom - 1f)
 
-            val tagColor = when {
-                outOfRange -> theme.warning
-                m == BottomStripMetric.HEART_RATE || m == BottomStripMetric.MAX_HR -> theme.warning
-                else -> theme.quiet
-            }
+            val tagColor = if (outOfRange) theme.warning else theme.quiet
             val valColor = if (outOfRange) theme.warning else theme.text
 
             c.drawText(headers[idx], cardCx, headerY, makeTextPaint(tagColor, sharedHeaderSz, bold = true, condensed = true))
@@ -723,14 +727,22 @@ object DynamicsPainter {
                 val rMain = anglesText(nowSnap.ppRight)
                 val (lSub, _) = arcSecondaryLines(nowSnap.ppLeft, ride?.ppLeft, config.fpSecondaryMode, "ARCO")
                 val (rSub, _) = arcSecondaryLines(nowSnap.ppRight, ride?.ppRight, config.fpSecondaryMode, "ARCO")
-                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, ppLeftWarn, ppRightWarn, theme.avgPhase, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW,
+                    cardsTop, cardsBottom, lMain, rMain, lSub, rSub, ppLeftWarn, ppRightWarn,
+                    theme.avgPhase, theme, sizeReferenceText = "355°–210°", maxMainCapPx = 38f,
+                )
             }
             PhasePageKind.PPP -> {
                 val lMain = anglesText(nowSnap.pppLeft)
                 val rMain = anglesText(nowSnap.pppRight)
                 val (lSub, _) = arcSecondaryLines(nowSnap.pppLeft, ride?.pppLeft, config.pppSecondaryMode, "PICO")
                 val (rSub, _) = arcSecondaryLines(nowSnap.pppRight, ride?.pppRight, config.pppSecondaryMode, "PICO")
-                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, pppLeftWarn, pppRightWarn, theme.avgPeak, theme)
+                drawDualColumnValues(
+                    c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW,
+                    cardsTop, cardsBottom, lMain, rMain, lSub, rSub, pppLeftWarn, pppRightWarn,
+                    theme.avgPeak, theme, sizeReferenceText = "355°–210°", maxMainCapPx = 38f,
+                )
             }
         }
 
@@ -764,31 +776,44 @@ object DynamicsPainter {
         leftMain: String, rightMain: String, leftSub: String, rightSub: String,
         leftWarn: Boolean, rightWarn: Boolean, subColor: Int, theme: Theme,
         bottomReservePx: Float = 0f,
+        sizeReferenceText: String? = null,
+        maxMainCapPx: Float = 54f,
     ) {
         val availH = max(22f, bottomY - topY)
-        val maxW = max(24f, colW * 0.90f)
+        val maxW = max(24f, colW * 0.88f)
         val hasSub = leftSub.isNotEmpty() || rightSub.isNotEmpty()
         val cardR = min(9f, max(5f, availH * 0.12f))
 
-        drawCardSurface(c, leftCardLeft, topY, leftCardRight, bottomY, cardR, if (leftWarn) theme.warningTint else theme.leftBoxFill, if (leftWarn) theme.warning else theme.leftBoxBorder, 1.8f, 252, 220)
-        drawCardSurface(c, rightCardLeft, topY, rightCardRight, bottomY, cardR, if (rightWarn) theme.warningTint else theme.rightBoxFill, if (rightWarn) theme.warning else theme.rightBoxBorder, 1.8f, 252, 220)
+        drawCardSurface(c, leftCardLeft, topY, leftCardRight, bottomY, cardR, if (leftWarn) theme.warningTint else theme.boxFill, if (leftWarn) theme.warning else theme.boxBorder, 1.8f, 252, 220)
+        drawCardSurface(c, rightCardLeft, topY, rightCardRight, bottomY, cardR, if (rightWarn) theme.warningTint else theme.boxFill, if (rightWarn) theme.warning else theme.boxBorder, 1.8f, 252, 220)
 
         val innerTop = topY + 2f
         val innerBot = bottomY - 2f - bottomReservePx
         val innerH = max(16f, innerBot - innerTop)
         val subSz = if (hasSub) fitTextSize(min(innerH * 0.34f, 22f), 15f, maxOf(leftSub, rightSub), maxW, bold = true, condensed = true) else 0f
-        val mainSz = fitTextSize(if (hasSub) min(innerH * 0.56f, 46f) else min(innerH * 0.64f, 54f), 22f, maxOf(leftMain, rightMain), maxW, bold = true, condensed = true)
+        val refText = listOfNotNull(leftMain, rightMain, sizeReferenceText).maxByOrNull { it.length } ?: "—"
+        val desiredMain = if (hasSub) min(innerH * 0.54f, min(46f, maxMainCapPx)) else min(innerH * 0.64f, maxMainCapPx)
+        val mainSz = fitTextSize(desiredMain, 20f, refText, maxW, bold = true, condensed = true)
         val pairGap = if (hasSub) max(2f, innerH * 0.04f) else 0f
         val blockTop = innerTop + max(0f, (innerH - (mainSz + pairGap + subSz)) * 0.5f)
         val mainY = blockTop + mainSz * 0.86f
         val subY = mainY + pairGap + subSz * 0.86f
 
+        c.save()
+        c.clipRect(leftCardLeft + 3f, topY + 2f, leftCardRight - 3f, bottomY - 2f)
         c.drawText(leftMain, leftCx, mainY, makeTextPaint(if (leftWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-        c.drawText(rightMain, rightCx, mainY, makeTextPaint(if (rightWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
-        if (hasSub) {
-            if (leftSub.isNotEmpty()) c.drawText(leftSub, leftCx, subY, makeTextPaint(if (leftWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
-            if (rightSub.isNotEmpty()) c.drawText(rightSub, rightCx, subY, makeTextPaint(if (rightWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
+        if (hasSub && leftSub.isNotEmpty()) {
+            c.drawText(leftSub, leftCx, subY, makeTextPaint(if (leftWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
         }
+        c.restore()
+
+        c.save()
+        c.clipRect(rightCardLeft + 3f, topY + 2f, rightCardRight - 3f, bottomY - 2f)
+        c.drawText(rightMain, rightCx, mainY, makeTextPaint(if (rightWarn) theme.warning else theme.text, mainSz, bold = true, condensed = true))
+        if (hasSub && rightSub.isNotEmpty()) {
+            c.drawText(rightSub, rightCx, subY, makeTextPaint(if (rightWarn) theme.warning else subColor, subSz, bold = true, condensed = true))
+        }
+        c.restore()
     }
 
     private fun drawSingleCrankSlot(
@@ -805,9 +830,37 @@ object DynamicsPainter {
     }
 
     fun drawMessage(c: Canvas, rect: RectF, message: String, theme: Theme, textPx: Float, color: Int = theme.quiet) {
-        if (rect.width() <= 12f || rect.height() <= 12f) return
-        val p = makeTextPaint(color, max(12f, min(rect.height() * 0.14f, textPx * 0.45f)), bold = true, condensed = true)
-        c.drawText(message, rect.centerX(), rect.centerY() + p.textSize * 0.35f, p)
+        val availW = rect.width() - 16f
+        val availH = rect.height() - 12f
+        if (availW <= 12f || availH <= 12f) return
+
+        c.save()
+        c.clipRect(rect.left + 4f, rect.top + 4f, rect.right - 4f, rect.bottom - 4f)
+
+        val preferred = max(12f, min(rect.height() * 0.14f, textPx * 0.45f))
+        val singleSize = fitTextSize(preferred, 11f, message, availW, bold = true, condensed = true)
+        val pSingle = makeTextPaint(color, singleSize, bold = true, condensed = true)
+
+        if (pSingle.measureText(message) <= availW) {
+            c.drawText(message, rect.centerX(), rect.centerY() + singleSize * 0.35f, pSingle)
+        } else {
+            val words = message.split(" ")
+            val mid = max(1, words.size / 2)
+            val line1 = words.take(mid).joinToString(" ")
+            val line2 = words.drop(mid).joinToString(" ")
+            val lineSz = min(
+                fitTextSize(preferred * 0.85f, 10f, line1, availW, bold = true, condensed = true),
+                fitTextSize(preferred * 0.85f, 10f, line2, availW, bold = true, condensed = true),
+            )
+            val pLine = makeTextPaint(color, lineSz, bold = true, condensed = true)
+            val gap = lineSz * 0.25f
+            val totalH = lineSz * 2f + gap
+            val y1 = rect.centerY() - totalH * 0.5f + lineSz * 0.85f
+            val y2 = y1 + lineSz + gap
+            c.drawText(line1, rect.centerX(), y1, pLine)
+            c.drawText(line2, rect.centerX(), y2, pLine)
+        }
+        c.restore()
     }
 
     fun renderField(

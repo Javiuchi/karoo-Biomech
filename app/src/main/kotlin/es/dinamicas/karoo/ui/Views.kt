@@ -41,10 +41,12 @@ fun Context.uiTheme(): Theme = Theme(isNight())
 fun Context.bodyTextPx(): Float = 19f * resources.displayMetrics.scaledDensity
 
 private val accentCyan = Color.rgb(0, 229, 255)
+private val accentDayPrimary = Color.rgb(21, 78, 138)
+private val accentDaySelected = Color.rgb(15, 118, 110)
 private val cardDarkBg = Color.rgb(18, 24, 34)
-private val cardLightBg = Color.rgb(236, 240, 246)
+private val cardLightBg = Color.rgb(232, 237, 244)
 private val cardDarkBorder = Color.rgb(42, 58, 82)
-private val cardLightBorder = Color.rgb(176, 188, 204)
+private val cardLightBorder = Color.rgb(138, 154, 176)
 private val activeChipBg = Color.rgb(10, 54, 72)
 private val inactiveChipBg = Color.rgb(26, 34, 48)
 
@@ -127,6 +129,8 @@ fun Context.styledCheckBox(
         }
         buttonDrawable = states
         buttonTintList = ColorStateList.valueOf(Color.WHITE)
+    } else {
+        buttonTintList = ColorStateList.valueOf(accentDayPrimary)
     }
     setOnCheckedChangeListener { _, checked -> onChanged(checked) }
 }
@@ -142,13 +146,14 @@ fun Context.circleOptionRow(
     val night = isNight()
     val outerSize = dpi(20)
     val ringStroke = max(2, dpi(2))
-    val activeColor = if (selected) Color.rgb(0, 230, 118) else accent
+    val activeColor = if (night) Color.rgb(0, 230, 118) else accentDaySelected
+    val ringColor = if (selected) activeColor else if (night) Color.rgb(165, 180, 200) else Color.rgb(65, 78, 96)
 
     val circleDrawable = object : Drawable() {
         private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = ringStroke.toFloat()
-            color = if (selected) activeColor else if (night) Color.rgb(165, 180, 200) else Color.rgb(90, 105, 125)
+            color = ringColor
         }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -202,7 +207,7 @@ fun Context.circleOptionRow(
             maxLines = 2
             setSingleLine(false)
             ellipsize = null
-            setTextColor(if (selected) Color.rgb(0, 230, 118) else textColor)
+            setTextColor(if (selected) activeColor else textColor)
             typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -226,7 +231,7 @@ fun Context.cardContainer(accentBorder: Boolean = false): LinearLayout {
             if (night) {
                 if (accentBorder) accentCyan else cardDarkBorder
             } else {
-                if (accentBorder) uiTheme().phase else cardLightBorder
+                if (accentBorder) accentDayPrimary else cardLightBorder
             },
         )
     }
@@ -244,6 +249,8 @@ fun Context.modernButton(
     onClick: () -> Unit,
 ): Button {
     val night = isNight()
+    val dayFill = if (selected) accentDayPrimary else Color.rgb(245, 247, 250)
+    val dayStroke = if (selected) accentDayPrimary else Color.rgb(110, 126, 148)
     val bg = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(8f)
@@ -254,8 +261,8 @@ fun Context.modernButton(
                 if (selected) accent else cardDarkBorder,
             )
         } else {
-            setColor(if (selected) accent else cardLightBg)
-            setStroke(max(1, dpi(1)), if (selected) accent else cardLightBorder)
+            setColor(dayFill)
+            setStroke(if (selected) max(2, dpi(2)) else max(1, dpi(1)), dayStroke)
         }
     }
     return Button(this).apply {
@@ -269,7 +276,7 @@ fun Context.modernButton(
                 night && selected -> Color.WHITE
                 night -> uiTheme().text
                 selected -> Color.WHITE
-                else -> uiTheme().text
+                else -> Color.rgb(15, 23, 36)
             },
         )
         setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
@@ -288,7 +295,7 @@ fun Context.titleText(text: String): TextView = TextView(this).apply {
     this.text = text
     textSize = 23f
     typeface = Typeface.DEFAULT_BOLD
-    setTextColor(if (night) Color.WHITE else uiTheme().text)
+    setTextColor(if (night) Color.WHITE else Color.rgb(12, 18, 28))
     setPadding(0, dpi(6), 0, dpi(4))
 }
 
@@ -297,7 +304,7 @@ fun Context.sectionText(text: String): TextView = TextView(this).apply {
     this.text = text
     textSize = 16f
     typeface = Typeface.DEFAULT_BOLD
-    setTextColor(if (night) accentCyan else uiTheme().phase)
+    setTextColor(if (night) accentCyan else accentDayPrimary)
     setPadding(0, dpi(4), 0, dpi(6))
 }
 

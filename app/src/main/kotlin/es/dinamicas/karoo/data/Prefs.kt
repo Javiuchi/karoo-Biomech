@@ -15,10 +15,12 @@ enum class DynamicCycleStyle { MINIMAL_ARC, FILLED_SECTOR, CONCENTRIC_HALO }
 
 enum class AlertToneProfile(val label: String) {
     OFF("Sin tono"),
-    TONE_A("Tono A"),
-    TONE_B("Tono B"),
-    TONE_C("Tono C"),
-    TONE_D("Tono D"),
+    TONE_A("Tono A · Doble agudo"),
+    TONE_B("Tono B · Ascendente"),
+    TONE_C("Tono C · Grave largo"),
+    TONE_D("Tono D · Triple pulso"),
+    TONE_E("Tono E · Campana corta"),
+    TONE_F("Tono F · Aviso escalonado"),
 }
 
 enum class DynamicFieldId(val title: String, val boxHeader: String) {
@@ -112,20 +114,24 @@ data class WarningThresholds(
     val pppRightTolerancePct: Int = 0,
     val beepArcPpEnabled: Boolean = false,
     val beepArcPppEnabled: Boolean = false,
-    val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
     val balanceEnabled: Boolean = false,
     val balanceMaxImbalancePct: Int = 0,
     val beepBalanceEnabled: Boolean = false,
-    val beepBalanceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val beepBalanceTone: AlertToneProfile = AlertToneProfile.TONE_A,
     val cadenceEnabled: Boolean = false,
     val cadenceMinRpm: Int = 0,
     val cadenceMaxRpm: Int = 0,
     val beepCadenceEnabled: Boolean = false,
-    val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_C,
+    val beepCadenceTone: AlertToneProfile = AlertToneProfile.TONE_D,
     val powerAlertEnabled: Boolean = false,
     val powerMaxWatts: Int = 350,
+    val beepPowerEnabled: Boolean = false,
+    val beepPowerTone: AlertToneProfile = AlertToneProfile.TONE_E,
     val hrAlertEnabled: Boolean = false,
     val hrMaxBpm: Int = 175,
+    val beepHrEnabled: Boolean = false,
+    val beepHrTone: AlertToneProfile = AlertToneProfile.TONE_F,
 ) {
     companion object {
         const val STANDARD_PP_MIN_DEG = 289.0
@@ -287,7 +293,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
 
-    // --- Umbrales y alertas (WarningsActivity / DynamicsPainter) ---
+    // --- Umbrales y alertas ---
     var warnPcoEnabled: Boolean
         get() = sp.getBoolean("warn_pco_enabled", false)
         set(v) = sp.edit().putBoolean("warn_pco_enabled", v).apply()
@@ -337,7 +343,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("beep_arc_ppp_enabled", v).apply()
 
     var beepArcTone: AlertToneProfile
-        get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_C)
+        get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_B)
         set(v) = sp.edit().putString("beep_arc_tone", v.name).apply()
 
     var warnBalanceEnabled: Boolean
@@ -353,7 +359,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("beep_balance_enabled", v).apply()
 
     var beepBalanceTone: AlertToneProfile
-        get() = toneFromKey("beep_balance_tone", AlertToneProfile.TONE_C)
+        get() = toneFromKey("beep_balance_tone", AlertToneProfile.TONE_A)
         set(v) = sp.edit().putString("beep_balance_tone", v.name).apply()
 
     var warnCadenceEnabled: Boolean
@@ -373,7 +379,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("beep_cadence_enabled", v).apply()
 
     var beepCadenceTone: AlertToneProfile
-        get() = toneFromKey("beep_cadence_tone", AlertToneProfile.TONE_C)
+        get() = toneFromKey("beep_cadence_tone", AlertToneProfile.TONE_D)
         set(v) = sp.edit().putString("beep_cadence_tone", v.name).apply()
 
     var powerAlertEnabled: Boolean
@@ -384,6 +390,14 @@ class Prefs(context: Context) {
         get() = sp.getInt("warn_power_max_w", 350).coerceIn(50, 1500)
         set(v) = sp.edit().putInt("warn_power_max_w", v.coerceIn(50, 1500)).apply()
 
+    var beepPowerEnabled: Boolean
+        get() = sp.getBoolean("beep_power_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_power_enabled", v).apply()
+
+    var beepPowerTone: AlertToneProfile
+        get() = toneFromKey("beep_power_tone", AlertToneProfile.TONE_E)
+        set(v) = sp.edit().putString("beep_power_tone", v.name).apply()
+
     var hrAlertEnabled: Boolean
         get() = sp.getBoolean("warn_hr_enabled", false)
         set(v) = sp.edit().putBoolean("warn_hr_enabled", v).apply()
@@ -391,6 +405,14 @@ class Prefs(context: Context) {
     var hrMaxBpm: Int
         get() = sp.getInt("warn_hr_max_bpm", 175).coerceIn(80, 230)
         set(v) = sp.edit().putInt("warn_hr_max_bpm", v.coerceIn(80, 230)).apply()
+
+    var beepHrEnabled: Boolean
+        get() = sp.getBoolean("beep_hr_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_hr_enabled", v).apply()
+
+    var beepHrTone: AlertToneProfile
+        get() = toneFromKey("beep_hr_tone", AlertToneProfile.TONE_F)
+        set(v) = sp.edit().putString("beep_hr_tone", v.name).apply()
 
     fun warningThresholds(): WarningThresholds = WarningThresholds(
         pcoEnabled = warnPcoEnabled,
@@ -417,8 +439,12 @@ class Prefs(context: Context) {
         beepCadenceTone = beepCadenceTone,
         powerAlertEnabled = powerAlertEnabled,
         powerMaxWatts = powerMaxWatts,
+        beepPowerEnabled = beepPowerEnabled,
+        beepPowerTone = beepPowerTone,
         hrAlertEnabled = hrAlertEnabled,
         hrMaxBpm = hrMaxBpm,
+        beepHrEnabled = beepHrEnabled,
+        beepHrTone = beepHrTone,
     )
 
     var dynamicFieldOrder: List<DynamicFieldId>

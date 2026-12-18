@@ -198,15 +198,14 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         recorder?.newLap()
     }
 
-    /** Evalúa alertas sonoras aunque el usuario esté viendo el campo sin haber iniciado grabación. */
     private fun startMonitorTicker() {
         if (monitorTicker?.isActive == true) return
         monitorTicker = rideScope.launch {
             while (isActive) {
                 delay(1_000L)
                 if (!recording) {
-                    val snap = AntController.live.value.now
-                    evaluateThresholdBeep(snap, prefs.warningThresholds())
+                    val live = AntController.live.value
+                    evaluateThresholdBeep(live.now, live.nativeMetrics.heartRateBpm, prefs.warningThresholds())
                 }
             }
         }
@@ -226,7 +225,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val rec = recorder ?: return
         val snap = DynamicsHub.snapshot()
         rec.onSecond(snap)
-        evaluateThresholdBeep(snap, prefs.warningThresholds())
+        evaluateThresholdBeep(snap, AntController.live.value.nativeMetrics.heartRateBpm, prefs.warningThresholds())
 
         val emitter = fitEmitter
         if (emitter == null) {
@@ -250,7 +249,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         }
     }
 
-    private fun evaluateThresholdBeep(snap: Snapshot, t: WarningThresholds) {
+    private fun evaluateThresholdBeep(snap: Snapshot, hrBpm: Int?, t: WarningThresholds) {
         val now = System.currentTimeMillis()
         if (now - lastBeepMs < BEEP_COOLDOWN_MS) return
 
@@ -294,6 +293,19 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         if (cadOut && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF) {
             emitBeep(t.beepCadenceTone, "CADENCIA")
             lastBeepMs = now
+            return
+        }
+
+        val pwr = snap.powerW
+        if (t.powerAlertEnabled && pwr != null && pwr > t.powerMaxWatts && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF) {
+            emitBeep(t.beepPowerTone, "POTENCIA")
+            lastBeepMs = now
+            return
+        }
+
+        if (t.hrAlertEnabled && hrBpm != null && hrBpm > 0 && hrBpm > t.hrMaxBpm && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF) {
+            emitBeep(t.beepHrTone, "FC")
+            lastBeepMs = now
         }
     }
 
@@ -306,64 +318,12 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     private fun emitBeep(tone: AlertToneProfile, tag: String) {
         if (tone == AlertToneProfile.OFF) return
         runCatching {
-            val pattern = when (tone) {
-                AlertToneProfile.OFF -> emptyList()
-                AlertToneProfile.TONE_A -> listOf(
-                    PlayBeepPattern.Tone(2400, 110),
-                    PlayBeepPattern.Tone(0, 80),
-                    PlayBeepPattern.Tone(2400, 110),
-                )
-                AlertToneProfile.TONE_B -> listOf(
-                    PlayBeepPattern.Tone(1800, 100),
-                    PlayBeepPattern.Tone(2800, 160),
-                )
-                AlertToneProfile.TONE_C -> listOf(
-                    PlayBeepPattern.Tone(1200, 260),
-                )
-                AlertToneProfile.TONE_D -> listOf(
-                    PlayBeepPattern.Tone(3000, 90),
-                    PlayBeepPattern.Tone(0, 60),
-                    PlayBeepPattern.Tone(3000, 90),
-                    PlayBeepPattern.Tone(0, 60),
-                    PlayBeepPattern.Tone(3000, 90),
-                )
-            }
+            val pattern = patternForTone(tone)
             if (pattern.isNotEmpty()) {
                 karooSystem.dispatch(PlayBeepPattern(pattern))
             }
         }
-        rideScope.launch(Dispatchers.Default) {
-            runCatching {
-                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)
-                try {
-                    when (tone) {
-                        AlertToneProfile.OFF -> Unit
-                        AlertToneProfile.TONE_A -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                            delay(150)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                            delay(130)
-                        }
-                        AlertToneProfile.TONE_B -> {
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-                            delay(130)
-                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
-                            delay(160)
-                        }
-                        AlertToneProfile.TONE_C -> {
-                            tg.startTone(ToneGenerator.TONE_SUP_ERROR, 240)
-                            delay(250)
-                        }
-                        AlertToneProfile.TONE_D -> {
-                            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140)
-                            delay(150)
-                        }
-                    }
-                } finally {
-                    tg.release()
-                }
-            }.onFailure { Timber.w(it, "Error reproduciendo pitido %s (%s)", tag, tone.name) }
-        }
+        playToneGeneratorPreview(tone, tag)
     }
 
     private fun writeSession() {
@@ -387,5 +347,99 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         private const val HOLDER_RIDE = "ride"
         private const val SESSION_EVERY_S = 60
         private const val BEEP_COOLDOWN_MS = 4_000L
+
+        fun patternForTone(tone: AlertToneProfile): List<PlayBeepPattern.Tone> = when (tone) {
+            AlertToneProfile.OFF -> emptyList()
+            AlertToneProfile.TONE_A -> listOf(
+                PlayBeepPattern.Tone(2400, 110),
+                PlayBeepPattern.Tone(0, 80),
+                PlayBeepPattern.Tone(2400, 110),
+            )
+            AlertToneProfile.TONE_B -> listOf(
+                PlayBeepPattern.Tone(1700, 100),
+                PlayBeepPattern.Tone(2800, 160),
+            )
+            AlertToneProfile.TONE_C -> listOf(
+                PlayBeepPattern.Tone(1100, 280),
+            )
+            AlertToneProfile.TONE_D -> listOf(
+                PlayBeepPattern.Tone(3000, 90),
+                PlayBeepPattern.Tone(0, 60),
+                PlayBeepPattern.Tone(3000, 90),
+                PlayBeepPattern.Tone(0, 60),
+                PlayBeepPattern.Tone(3000, 90),
+            )
+            AlertToneProfile.TONE_E -> listOf(
+                PlayBeepPattern.Tone(2100, 130),
+                PlayBeepPattern.Tone(0, 110),
+                PlayBeepPattern.Tone(1500, 130),
+            )
+            AlertToneProfile.TONE_F -> listOf(
+                PlayBeepPattern.Tone(1400, 90),
+                PlayBeepPattern.Tone(0, 55),
+                PlayBeepPattern.Tone(2000, 90),
+                PlayBeepPattern.Tone(0, 55),
+                PlayBeepPattern.Tone(2600, 140),
+            )
+        }
+
+        fun playToneGeneratorPreview(tone: AlertToneProfile, tag: String = "PREVIEW") {
+            if (tone == AlertToneProfile.OFF) return
+            Thread {
+                val streams = intArrayOf(AudioManager.STREAM_ALARM, AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING)
+                var played = false
+                for (stream in streams) {
+                    val tg = runCatching { ToneGenerator(stream, 100) }.getOrNull() ?: continue
+                    try {
+                        when (tone) {
+                            AlertToneProfile.OFF -> Unit
+                            AlertToneProfile.TONE_A -> {
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                                Thread.sleep(160)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                                Thread.sleep(140)
+                            }
+                            AlertToneProfile.TONE_B -> {
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 95)
+                                Thread.sleep(135)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 160)
+                                Thread.sleep(180)
+                            }
+                            AlertToneProfile.TONE_C -> {
+                                tg.startTone(ToneGenerator.TONE_SUP_ERROR, 260)
+                                Thread.sleep(280)
+                            }
+                            AlertToneProfile.TONE_D -> {
+                                repeat(3) {
+                                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 85)
+                                    Thread.sleep(145)
+                                }
+                            }
+                            AlertToneProfile.TONE_E -> {
+                                tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 130)
+                                Thread.sleep(160)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                                Thread.sleep(140)
+                            }
+                            AlertToneProfile.TONE_F -> {
+                                tg.startTone(ToneGenerator.TONE_PROP_PROMPT, 95)
+                                Thread.sleep(140)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 165)
+                                Thread.sleep(185)
+                            }
+                        }
+                        played = true
+                        break
+                    } catch (e: Throwable) {
+                        Timber.w(e, "Error reproduciendo pitido %s (%s) en stream %d", tag, tone.name, stream)
+                    } finally {
+                        runCatching { tg.release() }
+                    }
+                }
+                if (!played) {
+                    Timber.w("No se pudo reproducir el tono %s (%s)", tag, tone.name)
+                }
+            }.start()
+        }
     }
 }
