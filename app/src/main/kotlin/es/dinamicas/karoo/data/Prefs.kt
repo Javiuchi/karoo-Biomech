@@ -176,6 +176,26 @@ class Prefs(context: Context) {
         get() = sp.getInt("ant_device_number", 0).coerceIn(0, 65535)
         set(v) = sp.edit().putInt("ant_device_number", v.coerceIn(0, 65535)).apply()
 
+    var currentRideId: Long
+        get() = sp.getLong("current_ride_id", 0L)
+        set(v) = sp.edit().putLong("current_ride_id", v).apply()
+
+    var showNowPpRange: Boolean
+        get() = sp.getBoolean("show_now_pp_range", true)
+        set(v) = sp.edit().putBoolean("show_now_pp_range", v).apply()
+
+    var showAvgPp: Boolean
+        get() = sp.getBoolean("show_avg_pp", true)
+        set(v) = sp.edit().putBoolean("show_avg_pp", v).apply()
+
+    var showNowPppRange: Boolean
+        get() = sp.getBoolean("show_now_ppp_range", true)
+        set(v) = sp.edit().putBoolean("show_now_ppp_range", v).apply()
+
+    var showAvgPpp: Boolean
+        get() = sp.getBoolean("show_avg_ppp", true)
+        set(v) = sp.edit().putBoolean("show_avg_ppp", v).apply()
+
     var powerSecondaryMode: PowerSecondaryMode
         get() = runCatching {
             PowerSecondaryMode.valueOf(sp.getString("sec_power_mode", PowerSecondaryMode.TWO_BOTH.name)!!)
