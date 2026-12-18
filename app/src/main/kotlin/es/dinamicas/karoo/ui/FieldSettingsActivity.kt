@@ -28,7 +28,8 @@ class FieldSettingsActivity : Activity() {
         prefs = Prefs(this)
         val night = isNight()
         val root = vertical()
-        val dayAccent = Color.rgb(18, 68, 126)
+        val dayAccent = if (night) Color.rgb(0, 229, 255) else Color.rgb(18, 68, 126)
+        val acceptAccent = if (night) Color.rgb(0, 230, 118) else Color.rgb(15, 106, 98)
 
         root.addCard(
             cardContainer(accentBorder = true).apply {
@@ -163,6 +164,25 @@ class FieldSettingsActivity : Activity() {
             ).apply {
                 setPadding(0, dpi(12), 0, dpi(8))
                 setLineSpacing(dp(2f), 1.15f)
+            },
+        )
+
+        root.addCard(
+            cardContainer(accentBorder = true).apply {
+                addFull(
+                    modernButton(
+                        text = "Aceptar",
+                        selected = true,
+                        accent = acceptAccent,
+                        onClick = {
+                            setResult(RESULT_OK)
+                            finish()
+                        },
+                    ).apply {
+                        textSize = 15f
+                        minHeight = dpi(48)
+                    },
+                )
             },
         )
 

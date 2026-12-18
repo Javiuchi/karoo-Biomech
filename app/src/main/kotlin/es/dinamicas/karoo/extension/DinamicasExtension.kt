@@ -24,7 +24,6 @@ import io.hammerhead.karooext.models.PlayBeepPattern
 import io.hammerhead.karooext.models.RideState
 import io.hammerhead.karooext.models.StreamState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -381,6 +380,13 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 PlayBeepPattern.Tone(0, 55),
                 PlayBeepPattern.Tone(2600, 140),
             )
+            AlertToneProfile.TONE_G -> listOf(
+                PlayBeepPattern.Tone(2600, 100),
+                PlayBeepPattern.Tone(0, 60),
+                PlayBeepPattern.Tone(1600, 100),
+                PlayBeepPattern.Tone(0, 60),
+                PlayBeepPattern.Tone(2600, 150),
+            )
         }
 
         fun playToneGeneratorPreview(tone: AlertToneProfile, tag: String = "PREVIEW") {
@@ -426,6 +432,14 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                                 Thread.sleep(140)
                                 tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 165)
                                 Thread.sleep(185)
+                            }
+                            AlertToneProfile.TONE_G -> {
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 100)
+                                Thread.sleep(145)
+                                tg.startTone(ToneGenerator.TONE_PROP_PROMPT, 100)
+                                Thread.sleep(145)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
+                                Thread.sleep(175)
                             }
                         }
                         played = true

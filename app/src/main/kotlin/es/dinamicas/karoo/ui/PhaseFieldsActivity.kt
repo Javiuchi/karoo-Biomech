@@ -33,7 +33,7 @@ class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
     private var focusMode: String? = null
-    private var expandedSection: PhaseSection? = PhaseSection.FIELDS_ORDER_AND_ACTIVE
+    private var expandedSection: PhaseSection? = null
     private var activeTopSlot: Int = 0
     private var activeBottomSlot: Int = 0
 
@@ -41,11 +41,7 @@ class PhaseFieldsActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
-        expandedSection = when (focusMode) {
-            SECTION_DYNAMIC_CYCLE -> PhaseSection.CYCLE_STYLE
-            SECTION_DYNAMIC_FIELD -> PhaseSection.FIELDS_ORDER_AND_ACTIVE
-            else -> PhaseSection.FIELDS_ORDER_AND_ACTIVE
-        }
+        expandedSection = null
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
@@ -391,6 +387,7 @@ class PhaseFieldsActivity : Activity() {
                     box = box,
                     isTopRow = true,
                     slotMetrics = cfg.topStripMetrics,
+                    otherRowMetrics = cfg.bottomStripMetrics,
                     currentSlot = activeTopSlot,
                     onSelectSlot = { activeTopSlot = it },
                     accent = cyan,
@@ -414,6 +411,7 @@ class PhaseFieldsActivity : Activity() {
                     box = box,
                     isTopRow = false,
                     slotMetrics = cfg.bottomStripMetrics,
+                    otherRowMetrics = cfg.topStripMetrics,
                     currentSlot = activeBottomSlot,
                     onSelectSlot = { activeBottomSlot = it },
                     accent = amber,
@@ -422,6 +420,24 @@ class PhaseFieldsActivity : Activity() {
                 )
             }
         }
+
+        val acceptCard = cardContainer(accentBorder = true).apply {
+            addFull(
+                modernButton(
+                    text = "Aceptar",
+                    selected = true,
+                    accent = green,
+                    onClick = {
+                        setResult(RESULT_OK)
+                        finish()
+                    },
+                ).apply {
+                    textSize = 15f
+                    minHeight = dpi(48)
+                },
+            )
+        }
+        root.addCard(acceptCard)
 
         scrollView.removeAllViews()
         scrollView.setBackgroundColor(uiTheme().background)
@@ -642,6 +658,7 @@ class PhaseFieldsActivity : Activity() {
         box: LinearLayout,
         isTopRow: Boolean,
         slotMetrics: List<BottomStripMetric>,
+        otherRowMetrics: List<BottomStripMetric>,
         currentSlot: Int,
         onSelectSlot: (Int) -> Unit,
         accent: Int,
@@ -666,11 +683,19 @@ class PhaseFieldsActivity : Activity() {
         )
 
         val currentSlotMetric = slotMetrics.getOrNull(safeSlot)
+        val usedInOtherSlots = buildSet {
+            slotMetrics.forEachIndexed { idx, m -> if (idx != safeSlot) add(m) }
+            addAll(otherRowMetrics)
+        }
+
         BottomStripMetric.grouped().forEach { (group, metrics) ->
+            val availableMetrics = metrics.filter { it == currentSlotMetric || it !in usedInOtherSlots }
+            if (availableMetrics.isEmpty()) return@forEach
+
             val groupColor = groupAccent(group, accent, night)
             box.addWithMargin(
                 categorySubBox(group.title.uppercase(), groupColor) { sub ->
-                    metrics.forEachIndexed { i, metric ->
+                    availableMetrics.forEachIndexed { i, metric ->
                         val isInCurrentSlot = currentSlotMetric == metric
                         val unitPart = if (metric.unit.isNotEmpty()) " (${metric.unit})" else ""
                         val row = circleOptionRow(
@@ -822,6 +847,22 @@ class PhaseFieldsActivity : Activity() {
                 setPadding(dpi(2), dpi(8), dpi(2), dpi(4))
             }
             buildContent(content)
+            content.addWithMargin(
+                modernButton(
+                    text = "Listo / Plegar",
+                    selected = false,
+                    accent = accent,
+                    onClick = {
+                        expandedSection = null
+                        refreshKeepingScroll()
+                    },
+                ).apply {
+                    textSize = 14f
+                    minHeight = dpi(44)
+                },
+                topDp = 8,
+                bottomDp = 2,
+            )
             secCard.addFull(content)
         }
 

@@ -49,13 +49,13 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Paleta de alto contraste entre FP y PPP, sin rojizos (rojo reservado a alertas)
-    val phase = if (night) Color.rgb(0, 229, 255) else Color.rgb(0, 121, 107)
-    val peak = if (night) Color.rgb(186, 104, 200) else Color.rgb(74, 20, 140)
-    val avgPhase = if (night) Color.rgb(38, 198, 218) else Color.rgb(0, 105, 92)
-    val avgPeak = if (night) Color.rgb(149, 117, 205) else Color.rgb(94, 53, 177)
+    // Paleta cálida sin rojizos/granates: naranja/ámbar y amarillo/dorado (rojo solo para alertas)
+    val phase = if (night) Color.rgb(255, 145, 0) else Color.rgb(224, 108, 0)
+    val peak = if (night) Color.rgb(255, 224, 48) else Color.rgb(154, 118, 0)
+    val avgPhase = if (night) Color.rgb(245, 130, 10) else Color.rgb(184, 86, 0)
+    val avgPeak = if (night) Color.rgb(224, 196, 36) else Color.rgb(122, 92, 0)
 
-    val pcoNeg = if (night) Color.rgb(20, 210, 160) else Color.rgb(0, 121, 107)
+    val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
     val seated = phase
     val warning = if (night) Color.rgb(255, 45, 85) else Color.rgb(198, 40, 40)
@@ -645,9 +645,9 @@ object DynamicsPainter {
             PhasePageKind.SMOOTHNESS, PhasePageKind.TORQUE_EFFICIENCY -> false
         }
         val accent = when (activePage) {
-            PhasePageKind.BALANCE -> theme.phase
+            PhasePageKind.BALANCE -> theme.pcoNeg
             PhasePageKind.PCO -> theme.pcoNeg
-            PhasePageKind.SMOOTHNESS, PhasePageKind.TORQUE_EFFICIENCY -> theme.phase
+            PhasePageKind.SMOOTHNESS, PhasePageKind.TORQUE_EFFICIENCY -> theme.pcoNeg
             PhasePageKind.FP -> theme.avgPhase
             PhasePageKind.PPP -> theme.avgPeak
         }
@@ -709,7 +709,7 @@ object DynamicsPainter {
                 val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: nowSnap.smoothnessRightPct
                 val lSub = if (config.showSecSmoothness) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecSmoothness) "MED: ${formatPct(avgR)}" else ""
-                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.phase, theme)
+                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
                 val lVal = nowSnap.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: state.avg10?.torqueEfficiencyLeftPct
@@ -720,7 +720,7 @@ object DynamicsPainter {
                 val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
-                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.phase, theme)
+                drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
             }
             PhasePageKind.FP -> {
                 val lMain = anglesText(nowSnap.ppLeft)

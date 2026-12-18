@@ -45,6 +45,7 @@ class WarningsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        expandedGroup = null
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
@@ -63,11 +64,6 @@ class WarningsActivity : Activity() {
         karooService = svc
         svc.connect { connected ->
             karooConnected = connected
-            if (!connected) {
-                runOnUiThread {
-                    Toast.makeText(this, "KarooSystemService no conectado (usando ToneGenerator)", Toast.LENGTH_SHORT).show()
-                }
-            }
         }
     }
 
@@ -172,15 +168,11 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepPcoEnabled) "Pitido PCO: ON" else "Pitido PCO: OFF", t.beepPcoEnabled) {
-                val nextEnabled = !t.beepPcoEnabled
-                prefs.beepPcoEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepPcoTone)
+                prefs.beepPcoEnabled = !t.beepPcoEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepPcoTone.label}", t.beepPcoEnabled) {
-                val next = nextTone(t.beepPcoTone)
-                prefs.beepPcoTone = next
-                playTonePreview(next)
+                prefs.beepPcoTone = nextTone(t.beepPcoTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepPcoTone))
@@ -244,21 +236,15 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alertas sonoras de arcos"))
             box.addFull(alertToggleButton(if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF", t.beepArcPpEnabled) {
-                val nextEnabled = !t.beepArcPpEnabled
-                prefs.beepArcPpEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepArcTone)
+                prefs.beepArcPpEnabled = !t.beepArcPpEnabled
                 refreshKeepingScroll()
             })
             box.addFull(alertToggleButton(if (t.beepArcPppEnabled) "Pitido Pico P: ON" else "Pitido Pico P: OFF", t.beepArcPppEnabled) {
-                val nextEnabled = !t.beepArcPppEnabled
-                prefs.beepArcPppEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepArcTone)
+                prefs.beepArcPppEnabled = !t.beepArcPppEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepArcTone.label}", t.beepArcPpEnabled || t.beepArcPppEnabled) {
-                val next = nextTone(t.beepArcTone)
-                prefs.beepArcTone = next
-                playTonePreview(next)
+                prefs.beepArcTone = nextTone(t.beepArcTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepArcTone))
@@ -297,15 +283,11 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepBalanceEnabled) "Pitido Balance: ON" else "Pitido Balance: OFF", t.beepBalanceEnabled) {
-                val nextEnabled = !t.beepBalanceEnabled
-                prefs.beepBalanceEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepBalanceTone)
+                prefs.beepBalanceEnabled = !t.beepBalanceEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepBalanceTone.label}", t.beepBalanceEnabled) {
-                val next = nextTone(t.beepBalanceTone)
-                prefs.beepBalanceTone = next
-                playTonePreview(next)
+                prefs.beepBalanceTone = nextTone(t.beepBalanceTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepBalanceTone))
@@ -352,15 +334,11 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora"))
             box.addFull(alertToggleButton(if (t.beepCadenceEnabled) "Pitido Cadencia: ON" else "Pitido Cadencia: OFF", t.beepCadenceEnabled) {
-                val nextEnabled = !t.beepCadenceEnabled
-                prefs.beepCadenceEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepCadenceTone)
+                prefs.beepCadenceEnabled = !t.beepCadenceEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepCadenceTone.label}", t.beepCadenceEnabled) {
-                val next = nextTone(t.beepCadenceTone)
-                prefs.beepCadenceTone = next
-                playTonePreview(next)
+                prefs.beepCadenceTone = nextTone(t.beepCadenceTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepCadenceTone))
@@ -398,15 +376,11 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora de potencia"))
             box.addFull(alertToggleButton(if (t.beepPowerEnabled) "Pitido Potencia: ON" else "Pitido Potencia: OFF", t.beepPowerEnabled) {
-                val nextEnabled = !t.beepPowerEnabled
-                prefs.beepPowerEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepPowerTone)
+                prefs.beepPowerEnabled = !t.beepPowerEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepPowerTone.label}", t.beepPowerEnabled) {
-                val next = nextTone(t.beepPowerTone)
-                prefs.beepPowerTone = next
-                playTonePreview(next)
+                prefs.beepPowerTone = nextTone(t.beepPowerTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepPowerTone))
@@ -444,19 +418,33 @@ class WarningsActivity : Activity() {
             )
             box.addFull(thresholdTitle("Alerta sonora de FC"))
             box.addFull(alertToggleButton(if (t.beepHrEnabled) "Pitido FC: ON" else "Pitido FC: OFF", t.beepHrEnabled) {
-                val nextEnabled = !t.beepHrEnabled
-                prefs.beepHrEnabled = nextEnabled
-                if (nextEnabled) playTonePreview(t.beepHrTone)
+                prefs.beepHrEnabled = !t.beepHrEnabled
                 refreshKeepingScroll()
             })
             box.addFull(toneSelectorButton("Tono: ${t.beepHrTone.label}", t.beepHrEnabled) {
-                val next = nextTone(t.beepHrTone)
-                prefs.beepHrTone = next
-                playTonePreview(next)
+                prefs.beepHrTone = nextTone(t.beepHrTone)
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepHrTone))
         }
+
+        val acceptCard = cardContainer(accentBorder = true).apply {
+            addFull(
+                modernButton(
+                    text = "Aceptar",
+                    selected = true,
+                    accent = activeAccentColor(active = true),
+                    onClick = {
+                        setResult(RESULT_OK)
+                        finish()
+                    },
+                ).apply {
+                    textSize = 15f
+                    minHeight = dpi(48)
+                },
+            )
+        }
+        root.addCard(acceptCard)
 
         scrollView.removeAllViews()
         scrollView.setBackgroundColor(uiTheme().background)
@@ -524,6 +512,23 @@ class WarningsActivity : Activity() {
                 setPadding(dpi(2), dpi(6), dpi(2), dpi(4))
             }
             buildContent(content)
+            val foldBtn = modernButton(
+                text = "Listo / Plegar",
+                selected = false,
+                accent = accent,
+                onClick = {
+                    expandedGroup = null
+                    refreshKeepingScroll()
+                },
+            ).apply {
+                textSize = 14f
+                minHeight = dpi(44)
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dpi(10) }
+            content.addView(foldBtn, lp)
             groupCard.addFull(content)
         }
 

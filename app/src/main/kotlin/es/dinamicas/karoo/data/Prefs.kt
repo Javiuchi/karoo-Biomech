@@ -21,6 +21,7 @@ enum class AlertToneProfile(val label: String) {
     TONE_D("Tono D · Triple pulso"),
     TONE_E("Tono E · Campana corta"),
     TONE_F("Tono F · Aviso escalonado"),
+    TONE_G("Tono G · Doble alarma"),
 }
 
 enum class DynamicFieldId(val title: String, val boxHeader: String) {
