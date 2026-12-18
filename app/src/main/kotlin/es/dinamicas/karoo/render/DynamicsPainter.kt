@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import es.dinamicas.karoo.ant.AntLinkStatus
-import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.AngleDisplayMode
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.ArcSecondaryMode
@@ -22,8 +21,6 @@ import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.PhaseDisplayConfig
-import es.dinamicas.karoo.data.SegmentSummary
-import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.data.WarningThresholds
 import java.util.Locale
 import kotlin.math.abs
@@ -475,6 +472,29 @@ object DynamicsPainter {
         }
     }
 
+    fun drawCrankPair(
+        c: Canvas, rect: RectF, ppLeft: Angles?, pppLeft: Angles?, ppRight: Angles?, pppRight: Angles?,
+        theme: Theme, textPx: Float, angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
+        ppLeftWarn: Boolean = false, pppLeftWarn: Boolean = false, ppRightWarn: Boolean = false, pppRightWarn: Boolean = false,
+        style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
+    ) {
+        val halfW = rect.width() * 0.5f
+        val cy = rect.centerY()
+        val r = max(28f, min(halfW * 0.44f, rect.height() * 0.45f))
+        val inwardShift = min(max(4f, halfW * 0.5f - r - 6f), halfW * 0.08f)
+        drawSingleCrankSlot(c, rect.left, rect.top, halfW, rect.height(), rect.left + halfW * 0.5f + inwardShift, cy, r, ppLeft, pppLeft, "I", theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, "I", style)
+        drawSingleCrankSlot(c, rect.left + halfW, rect.top, halfW, rect.height(), rect.left + halfW * 1.5f - inwardShift, cy, r, ppRight, pppRight, "D", theme, textPx, angleDisplayMode, ppRightWarn, pppRightWarn, "D", style)
+    }
+
+    fun drawPedalPair(
+        c: Canvas, rect: RectF, ppLeft: Angles?, pppLeft: Angles?, ppRight: Angles?, pppRight: Angles?,
+        theme: Theme, textPx: Float, angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
+        ppLeftWarn: Boolean = false, pppLeftWarn: Boolean = false, ppRightWarn: Boolean = false, pppRightWarn: Boolean = false,
+        style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
+    ) {
+        drawCrankPair(c, rect, ppLeft, pppLeft, ppRight, pppRight, theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, style)
+    }
+
     private fun drawMetricCardsRow(
         c: Canvas, rect: RectF, metrics: List<BottomStripMetric>,
         state: LiveState, config: PhaseDisplayConfig, thresholds: WarningThresholds, theme: Theme,
@@ -556,30 +576,9 @@ object DynamicsPainter {
         val botRowTop = botRowBottom - stripRowH
         val dialsTop = topRowBottom + stripGap + 2f
         val dialsBottom = botRowTop - stripGap - 2f
-        val dialsH = max(60f, dialsBottom - dialsTop)
-
-        val halfW = totalW * 0.5f
-        val cy = dialsTop + dialsH * 0.50f
-        val r = max(32f, min(halfW * 0.44f, dialsH * 0.45f))
-        val inwardShift = min(max(4f, halfW * 0.5f - r - 8f), halfW * 0.09f)
 
         drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme)
-
-        drawSingleCrankSlot(
-            c, area.left, dialsTop, halfW, dialsH,
-            area.left + halfW * 0.5f + inwardShift, cy, r,
-            nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx,
-            config.angleDisplayMode, ppLeftWarn, pppLeftWarn,
-            innerCustomText = "I", style = config.dynamicCycleStyle,
-        )
-        drawSingleCrankSlot(
-            c, area.left + halfW, dialsTop, halfW, dialsH,
-            area.left + halfW * 1.5f - inwardShift, cy, r,
-            nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx,
-            config.angleDisplayMode, ppRightWarn, pppRightWarn,
-            innerCustomText = "D", style = config.dynamicCycleStyle,
-        )
-
+        drawCrankPair(c, RectF(area.left, dialsTop, area.right, dialsBottom), nowSnap.ppLeft, nowSnap.pppLeft, nowSnap.ppRight, nowSnap.pppRight, theme, textPx, config.angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, config.dynamicCycleStyle)
         drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme)
     }
 
@@ -669,8 +668,8 @@ object DynamicsPainter {
             PhasePageKind.PCO -> {
                 val lMain = pcoDirectionalText(pcoL)
                 val rMain = pcoDirectionalText(pcoR)
-                val lSub = ride?.pcoLeft?.let { "MED: ${pcoDirectionalText(it)}" } ?: ""
-                val rSub = ride?.pcoRight?.let { "MED: ${pcoDirectionalText(it)}" } ?: ""
+                val lSub = if (config.showSecPosition) (ride?.pcoLeft?.let { "MED: ${pcoDirectionalText(it)}" } ?: "") else ""
+                val rSub = if (config.showSecPosition) (ride?.pcoRight?.let { "MED: ${pcoDirectionalText(it)}" } ?: "") else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, pcoLeftWarn, pcoRightWarn, theme.quiet, theme, bottomReservePx = 20f)
                 drawPcoBar(c, RectF(leftCardLeft, cardsTop, leftCardRight, cardsBottom), pcoL, true, pcoLeftWarn, theme)
                 drawPcoBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), pcoR, false, pcoRightWarn, theme)

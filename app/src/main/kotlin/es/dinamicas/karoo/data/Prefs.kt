@@ -179,6 +179,7 @@ data class PhaseDisplayConfig(
     val showSecBalance: Boolean = true,
     val showSecSmoothness: Boolean = true,
     val showSecTorqueEfficiency: Boolean = true,
+    val showSecPosition: Boolean = true,
     val topStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_TOP_STRIP,
     val bottomStripMetrics: List<BottomStripMetric> = BottomStripMetric.DEFAULT_BOTTOM_STRIP,
     val hrAlertEnabled: Boolean = false,
@@ -206,6 +207,12 @@ class Prefs(context: Context) {
     var pageAutoLoopSeconds: Int
         get() = sp.getInt("page_auto_loop_seconds", 5)
         set(v) = sp.edit().putInt("page_auto_loop_seconds", v.coerceIn(2, 60)).apply()
+
+    var autoLoopSeconds: Int
+        get() = pageAutoLoopSeconds
+        set(v) {
+            pageAutoLoopSeconds = v
+        }
 
     var pageRotationMode: PageRotationMode
         get() = enumFromName(sp.getString("page_rotation_mode", null), PageRotationMode.MANUAL_TAP)
@@ -242,6 +249,10 @@ class Prefs(context: Context) {
     var showSecTorqueEfficiency: Boolean
         get() = sp.getBoolean("show_sec_torque_efficiency", true)
         set(v) = sp.edit().putBoolean("show_sec_torque_efficiency", v).apply()
+
+    var showSecPosition: Boolean
+        get() = sp.getBoolean("show_sec_position", true)
+        set(v) = sp.edit().putBoolean("show_sec_position", v).apply()
 
     var warnArcsEnabled: Boolean
         get() = sp.getBoolean("warn_arcs_enabled", true)
@@ -355,6 +366,18 @@ class Prefs(context: Context) {
         get() = metricListFromCsv(sp.getString("bottom_strip_metrics", null), BottomStripMetric.DEFAULT_BOTTOM_STRIP)
         set(v) = sp.edit().putString("bottom_strip_metrics", metricListToCsv(v)).apply()
 
+    fun setStripSlotMetric(isTopRow: Boolean, slotIndex: Int, metric: BottomStripMetric) {
+        val current = (if (isTopRow) topStripMetrics else bottomStripMetrics).toMutableList()
+        while (current.size < BottomStripMetric.MAX_STRIP_METRICS) {
+            val fallback = if (isTopRow) BottomStripMetric.DEFAULT_TOP_STRIP else BottomStripMetric.DEFAULT_BOTTOM_STRIP
+            current.add(fallback[current.size % fallback.size])
+        }
+        val idx = slotIndex.coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
+        current[idx] = metric
+        val normalized = current.distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
+        if (isTopRow) topStripMetrics = normalized else bottomStripMetrics = normalized
+    }
+
     var dynamicFieldOrder: List<DynamicFieldId>
         get() {
             val raw = sp.getString("dynamic_field_order", null) ?: return DynamicFieldId.entries.toList()
@@ -420,6 +443,7 @@ class Prefs(context: Context) {
         showSecBalance = showSecBalance,
         showSecSmoothness = showSecSmoothness,
         showSecTorqueEfficiency = showSecTorqueEfficiency,
+        showSecPosition = showSecPosition,
         topStripMetrics = topStripMetrics,
         bottomStripMetrics = bottomStripMetrics,
         hrAlertEnabled = hrAlertEnabled,
