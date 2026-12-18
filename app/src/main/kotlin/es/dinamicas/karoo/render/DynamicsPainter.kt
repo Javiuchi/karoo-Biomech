@@ -176,12 +176,17 @@ object DynamicsPainter {
         BottomStripMetric.POWER -> state.now.powerW?.toString() ?: "—"
         BottomStripMetric.POWER_3S -> (DynamicsHub.power3s(state.now.timeMs) ?: state.avg3?.powerW)?.toString() ?: "—"
         BottomStripMetric.AVG_POWER -> state.nativeMetrics.avgPowerW?.toString() ?: "—"
+        BottomStripMetric.MAX_POWER -> state.nativeMetrics.maxPowerW?.toString() ?: "—"
         BottomStripMetric.NORM_POWER -> state.nativeMetrics.normalizedPowerW?.toString() ?: "—"
         BottomStripMetric.FTP_PCT -> {
             val pw = state.now.powerW
             if (pw == null || config.ftpWatts <= 0) "—"
             else "${((pw * 100.0) / config.ftpWatts).roundToInt()}"
         }
+        BottomStripMetric.CADENCE -> state.now.cadenceRpm?.toString() ?: "—"
+        BottomStripMetric.AVG_CADENCE -> (state.nativeMetrics.avgCadenceRpm ?: state.avg3?.cadenceRpm ?: state.avg10?.cadenceRpm)?.toString() ?: "—"
+        BottomStripMetric.MAX_CADENCE -> state.nativeMetrics.maxCadenceRpm?.toString() ?: "—"
+        BottomStripMetric.MIN_CADENCE -> state.nativeMetrics.minCadenceRpm?.toString() ?: "—"
         BottomStripMetric.POSITION_PCT -> {
             val (seatedS, standingS, totalS) = positionTotals(state)
             if (totalS <= 0) "—"
@@ -197,6 +202,12 @@ object DynamicsPainter {
             else "${duration(standingS)}/${duration(seatedS)}"
         }
         BottomStripMetric.STAND_COUNT -> (state.ride?.standCount ?: 0).toString()
+        BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm
+            ?.takeIf { it > 0 }
+            ?.toString() ?: "—"
+        BottomStripMetric.MAX_HR -> state.nativeMetrics.maxHeartRateBpm
+            ?.takeIf { it > 0 }
+            ?.toString() ?: "—"
         BottomStripMetric.SPEED -> state.nativeMetrics.speedKmh
             ?.takeIf { it.isFinite() && it >= 0.0 }
             ?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
@@ -215,10 +226,6 @@ object DynamicsPainter {
         BottomStripMetric.TEMPERATURE -> state.nativeMetrics.temperatureC
             ?.takeIf { it.isFinite() }
             ?.let { "${it.roundToInt()}" } ?: "—"
-        BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm
-            ?.takeIf { it > 0 }
-            ?.toString() ?: "—"
-        BottomStripMetric.CADENCE -> state.now.cadenceRpm?.toString() ?: "—"
         BottomStripMetric.TIME -> state.ride?.recordedS?.let { duration(it) } ?: "—"
     }
 
@@ -226,24 +233,40 @@ object DynamicsPainter {
         metric: BottomStripMetric,
         state: LiveState,
         config: PhaseDisplayConfig,
+        thresholds: WarningThresholds,
     ): Boolean {
-        if (metric == BottomStripMetric.HEART_RATE && config.hrAlertEnabled) {
-            val hr = state.nativeMetrics.heartRateBpm
-            if (hr != null && hr > config.hrMaxBpm) return true
+        val hrEnabled = config.hrAlertEnabled || thresholds.hrAlertEnabled
+        val hrMax = if (config.hrAlertEnabled) config.hrMaxBpm else thresholds.hrMaxBpm
+        if ((metric == BottomStripMetric.HEART_RATE || metric == BottomStripMetric.MAX_HR) && hrEnabled) {
+            val hr = if (metric == BottomStripMetric.MAX_HR) state.nativeMetrics.maxHeartRateBpm else state.nativeMetrics.heartRateBpm
+            if (hr != null && hr > hrMax) return true
         }
+
+        val pwrEnabled = config.powerAlertEnabled || thresholds.powerAlertEnabled
+        val pwrMax = if (config.powerAlertEnabled) config.powerMaxWatts else thresholds.powerMaxWatts
         val isPowerMetric = metric == BottomStripMetric.POWER ||
             metric == BottomStripMetric.POWER_3S ||
             metric == BottomStripMetric.AVG_POWER ||
+            metric == BottomStripMetric.MAX_POWER ||
             metric == BottomStripMetric.NORM_POWER
-        if (isPowerMetric && config.powerAlertEnabled) {
+        if (isPowerMetric && pwrEnabled) {
             val pw = when (metric) {
                 BottomStripMetric.POWER -> state.now.powerW
                 BottomStripMetric.POWER_3S -> DynamicsHub.power3s(state.now.timeMs) ?: state.avg3?.powerW
                 BottomStripMetric.AVG_POWER -> state.nativeMetrics.avgPowerW
+                BottomStripMetric.MAX_POWER -> state.nativeMetrics.maxPowerW
                 BottomStripMetric.NORM_POWER -> state.nativeMetrics.normalizedPowerW
                 else -> null
             }
-            if (pw != null && pw > config.powerMaxWatts) return true
+            if (pw != null && pw > pwrMax) return true
+        }
+
+        if (thresholds.cadenceEnabled && metric == BottomStripMetric.CADENCE) {
+            val cad = state.now.cadenceRpm
+            if (cad != null && cad > 0) {
+                if (thresholds.cadenceMinRpm > 0 && cad < thresholds.cadenceMinRpm) return true
+                if (thresholds.cadenceMaxRpm > 0 && cad > thresholds.cadenceMaxRpm) return true
+            }
         }
         return false
     }
@@ -454,7 +477,7 @@ object DynamicsPainter {
 
     private fun drawMetricCardsRow(
         c: Canvas, rect: RectF, metrics: List<BottomStripMetric>,
-        state: LiveState, config: PhaseDisplayConfig, theme: Theme,
+        state: LiveState, config: PhaseDisplayConfig, thresholds: WarningThresholds, theme: Theme,
     ) {
         if (rect.width() < 40f || rect.height() < 28f || metrics.isEmpty()) return
         val count = metrics.size
@@ -473,7 +496,7 @@ object DynamicsPainter {
             val cardRight = cardLeft + cardW
             val cardCx = (cardLeft + cardRight) * 0.5f
 
-            val outOfRange = isMetricOutOfRange(m, state, config)
+            val outOfRange = isMetricOutOfRange(m, state, config, thresholds)
             drawCardSurface(
                 c = c, left = cardLeft, top = rect.top, right = cardRight, bottom = rect.bottom,
                 radiusPx = radius,
@@ -491,7 +514,7 @@ object DynamicsPainter {
             val headerTitle = metricHeaderLabel(m)
             val tagColor = when {
                 outOfRange -> theme.warning
-                m == BottomStripMetric.HEART_RATE -> theme.warning
+                m == BottomStripMetric.HEART_RATE || m == BottomStripMetric.MAX_HR -> theme.warning
                 else -> theme.quiet
             }
             val valColor = if (outOfRange) theme.warning else theme.text
@@ -540,7 +563,7 @@ object DynamicsPainter {
         val r = max(32f, min(halfW * 0.44f, dialsH * 0.45f))
         val inwardShift = min(max(4f, halfW * 0.5f - r - 8f), halfW * 0.09f)
 
-        drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, theme)
+        drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme)
 
         drawSingleCrankSlot(
             c, area.left, dialsTop, halfW, dialsH,
@@ -557,7 +580,7 @@ object DynamicsPainter {
             innerCustomText = "D", style = config.dynamicCycleStyle,
         )
 
-        drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, theme)
+        drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme)
     }
 
     fun drawRotaryBlock(
