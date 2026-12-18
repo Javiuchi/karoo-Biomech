@@ -21,6 +21,7 @@ import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.PhaseDisplayConfig
+import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.data.WarningThresholds
 import java.util.Locale
 import kotlin.math.abs
@@ -486,6 +487,25 @@ object DynamicsPainter {
         drawSingleCrankSlot(c, rect.left + halfW, rect.top, halfW, rect.height(), rect.left + halfW * 1.5f - inwardShift, cy, r, ppRight, pppRight, "D", theme, textPx, angleDisplayMode, ppRightWarn, pppRightWarn, "D", style)
     }
 
+    fun drawCrankPair(
+        c: Canvas, rect: RectF, snapshot: Snapshot, theme: Theme, textPx: Float,
+        angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
+        style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
+    ) {
+        drawCrankPair(
+            c = c,
+            rect = rect,
+            ppLeft = snapshot.ppLeft,
+            pppLeft = snapshot.pppLeft,
+            ppRight = snapshot.ppRight,
+            pppRight = snapshot.pppRight,
+            theme = theme,
+            textPx = textPx,
+            angleDisplayMode = angleDisplayMode,
+            style = style,
+        )
+    }
+
     fun drawPedalPair(
         c: Canvas, rect: RectF, ppLeft: Angles?, pppLeft: Angles?, ppRight: Angles?, pppRight: Angles?,
         theme: Theme, textPx: Float, angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
@@ -493,6 +513,28 @@ object DynamicsPainter {
         style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     ) {
         drawCrankPair(c, rect, ppLeft, pppLeft, ppRight, pppRight, theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, style)
+    }
+
+    fun drawPedalPair(
+        c: Canvas, rect: RectF, leftMm: Double?, rightMm: Double?, theme: Theme, textPx: Float,
+    ) {
+        val halfW = rect.width() * 0.5f
+        val gap = max(8f, rect.width() * 0.03f)
+        val colW = max(32f, (rect.width() - gap) * 0.5f)
+        val leftRect = RectF(rect.left, rect.top, rect.left + colW, rect.bottom)
+        val rightRect = RectF(rect.left + colW + gap, rect.top, rect.right, rect.bottom)
+
+        drawCardSurface(c, leftRect.left, leftRect.top, leftRect.right, leftRect.bottom, 8f, theme.leftBoxFill, theme.leftBoxBorder, 1.6f, 250, 220)
+        drawCardSurface(c, rightRect.left, rightRect.top, rightRect.right, rightRect.bottom, 8f, theme.rightBoxFill, theme.rightBoxBorder, 1.6f, 250, 220)
+
+        val lText = pcoDirectionalText(leftMm)
+        val rText = pcoDirectionalText(rightMm)
+        val valSz = fitTextSize(min(rect.height() * 0.48f, textPx * 1.3f), 16f, maxOf(lText, rText), colW * 0.88f, bold = true, condensed = true)
+        c.drawText(lText, leftRect.centerX(), leftRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
+        c.drawText(rText, rightRect.centerX(), rightRect.centerY() + valSz * 0.35f, makeTextPaint(theme.text, valSz, bold = true, condensed = true))
+        drawPcoBar(c, leftRect, leftMm, isLeft = true, warn = false, theme = theme)
+        drawPcoBar(c, rightRect, rightMm, isLeft = false, warn = false, theme = theme)
+        val _ = halfW
     }
 
     private fun drawMetricCardsRow(
