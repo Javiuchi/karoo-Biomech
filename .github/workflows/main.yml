@@ -25,6 +25,7 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPR_USER: ${{ github.actor }}
+          GPR_KEY: ${{ secrets.GPR_TOKEN }}
           GPR_TOKEN: ${{ secrets.GPR_TOKEN }}
         run: ./gradlew assembleDebug
 
