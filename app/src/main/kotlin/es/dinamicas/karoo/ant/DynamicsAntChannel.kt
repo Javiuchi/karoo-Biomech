@@ -45,17 +45,6 @@ enum class AntLinkStatus {
     STOPPED,
 }
 
-/**
- * Canal ANT+ de potencia (perfil Bicycle Power, tipo 11) con activación autónoma de Cycling Dynamics.
- *
- * Novedad respecto a la versión anterior:
- *  - El canal se abre como esclavo BIDIRECCIONAL (antes era solo-recepción). Solo así se pueden enviar
- *    mensajes al pedal, que es lo que hace el Garmin cuando "despierta" las dinámicas.
- *  - Si el pedal no está enviando las páginas E0/E1/E2, la app se las pide siguiendo el procedimiento
- *    del perfil ANT+ (apartado 4.5.2): lee las capacidades del pedal (subpágina 0xFE de la página 0x02)
- *    y le manda activar potencia por fases, posición del ciclista y PCO (+ 8 Hz si lo admite).
- *  - Si una variante no funciona, prueba la siguiente; si funciona, deja de enviar nada.
- */
 class DynamicsAntChannel(
     private val context: Context,
     private val deviceNumber: Int,
@@ -79,17 +68,19 @@ class DynamicsAntChannel(
     private var enabler: Job? = null
     private var receiverRegistered = false
 
-    // --- Estado de la activación de dinámicas ---------------------------------------------------
-    @Volatile private var capsMask = -1          // capacidades del pedal: bit a 0 = soportado (-1 = sin leer)
-    @Volatile private var capsValue = -1         // capacidades del pedal: bit a 0 = activado
-    @Volatile private var lastDynamicsMs = 0L    // última página E0/E1/E2 recibida
-    @Volatile private var lastPedalingMs = 0L    // última vez que se vio pedaleo
-    @Volatile private var pedalingSinceMs = 0L   // inicio del pedaleo actual
-    @Volatile private var nextEnableMs = 0L      // no enviar nada antes de este instante
-    @Volatile private var enableSteps = 0        // pasos dados desde que engancha el canal
-    @Volatile private var askTries = 0           // peticiones de capacidades sin respuesta
-    @Volatile private var attempt = 0            // variante de activación en curso (rota 0,1,2)
-    @Volatile private var periodFast = false     // true = canal a 8 Hz (4091), false = 4 Hz (8182)
+    // --- Estado de la activación y diagnóstico -------------------------------------------------
+    @Volatile private var capsMask = -1
+    @Volatile private var capsValue = -1
+    @Volatile private var lastRx02Hex = ""
+    @Volatile private var lastTxHex = ""
+    @Volatile private var lastDynamicsMs = 0L
+    @Volatile private var lastPedalingMs = 0L
+    @Volatile private var pedalingSinceMs = 0L
+    @Volatile private var nextEnableMs = 0L
+    @Volatile private var enableSteps = 0
+    @Volatile private var askTries = 0
+    @Volatile private var attempt = 0
+    @Volatile private var periodFast = false
     @Volatile private var txOk = 0
     @Volatile private var txFail = 0
 
@@ -212,7 +203,6 @@ class DynamicsAntChannel(
             lastPageMs = 0L
             resetEnableState()
             ch.setChannelEventHandler(handlerFor(ch))
-            // Bidireccional: imprescindible para poder enviar mensajes al pedal (activar dinámicas).
             ch.assign(ChannelType.BIDIRECTIONAL_SLAVE)
             delay(CONFIG_STEP_MS)
             ch.setChannelId(ChannelId(deviceNumber, BIKE_POWER_DEVICE_TYPE, 0))
@@ -310,14 +300,14 @@ class DynamicsAntChannel(
                         }
                         EventCode.TRANSFER_TX_COMPLETED -> {
                             txOk++
-                            Timber.i("ANT: el pedal confirmó el mensaje enviado")
-                            refreshNote("mensaje entregado")
+                            Timber.i("ANT: TX OK (%s)", lastTxHex)
+                            refreshNote("tx ok")
                         }
                         EventCode.TRANSFER_TX_FAILED -> {
                             txFail++
-                            Timber.w("ANT: el pedal NO confirmó el mensaje enviado")
+                            Timber.w("ANT: TX FAIL (%s)", lastTxHex)
                             nextEnableMs = minOf(nextEnableMs, System.currentTimeMillis() + RETRY_AFTER_FAIL_MS)
-                            refreshNote("mensaje sin confirmar")
+                            refreshNote("tx fail")
                         }
                         else -> Unit
                     }
@@ -352,10 +342,6 @@ class DynamicsAntChannel(
         runCatching { ch.release() }
     }
 
-    // ================================================================================================
-    //  Activación autónoma de Cycling Dynamics (perfil ANT+ Bicycle Power, apartado 4.5.2)
-    // ================================================================================================
-
     private fun resetEnableState() {
         capsMask = -1
         capsValue = -1
@@ -370,7 +356,6 @@ class DynamicsAntChannel(
         lastPedalingMs = now
     }
 
-    /** Mira cada página recibida: pedaleo, páginas de dinámicas y respuesta de capacidades del pedal. */
     private fun inspectPayload(p: ByteArray) {
         if (p.size < 8) return
         val now = System.currentTimeMillis()
@@ -385,11 +370,15 @@ class DynamicsAntChannel(
                 if (cadence in 1..254) markPedaling(now)
             }
             0xE0, 0xE1, 0xE2 -> lastDynamicsMs = now
-            0x02 -> if ((p[1].toInt() and 0xFF) == 0xFE) {
-                capsMask = p[4].toInt() and 0xFF
-                capsValue = p[6].toInt() and 0xFF
-                Timber.i("ANT: capacidades del pedal mask=%02X value=%02X", capsMask, capsValue)
-                refreshNote("capacidades recibidas")
+            0x02 -> {
+                val hx = hex(p)
+                lastRx02Hex = hx
+                Timber.i("ANT RX 0x02: %s", hx)
+                if ((p[1].toInt() and 0xFF) == 0xFE) {
+                    capsMask = p[4].toInt() and 0xFF
+                    capsValue = p[6].toInt() and 0xFF
+                    refreshNote("rx02:$hx")
+                }
             }
             else -> Unit
         }
@@ -397,7 +386,6 @@ class DynamicsAntChannel(
 
     private fun bit(v: Int, n: Int): Boolean = ((v shr n) and 1) == 1
 
-    /** El pedal ya declara activadas todas las dinámicas que soporta. */
     private fun capsAlreadyOn(mask: Int, value: Int): Boolean {
         val supported = CD_BITS.filter { !bit(mask, it) }
         return supported.isNotEmpty() && supported.all { !bit(value, it) }
@@ -405,40 +393,35 @@ class DynamicsAntChannel(
 
     private fun refreshNote(extra: String) {
         val caps = if (capsMask >= 0) String.format("m=%02X v=%02X", capsMask, capsValue) else "caps ?"
-        enableNote = "$extra · $caps · tx $txOk ok/$txFail fallo · ${if (periodFast) "8" else "4"} Hz · intento $attempt"
+        val rx = if (lastRx02Hex.isNotEmpty()) " rx02=[$lastRx02Hex]" else ""
+        val tx = if (lastTxHex.isNotEmpty()) " tx=[$lastTxHex]" else ""
+        enableNote = "$extra · $caps · $txOk/$txFail · ${if (periodFast) "8" else "4"}Hz · v${attempt % 3}$rx$tx"
     }
 
     private fun hex(b: ByteArray): String = b.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
 
     private fun sendAcknowledged(ch: AntChannel, data: ByteArray, what: String) {
+        val hx = hex(data)
+        lastTxHex = hx
         runCatching { ch.startSendAcknowledgedData(data) }
             .onSuccess {
-                Timber.i("ANT TX %s: %s", what, hex(data))
+                Timber.i("ANT TX %s: %s", what, hx)
                 refreshNote(what)
             }
             .onFailure {
                 Timber.w(it, "ANT TX fallo (%s)", what)
                 nextEnableMs = minOf(nextEnableMs, System.currentTimeMillis() + RETRY_AFTER_FAIL_MS)
-                refreshNote("no se pudo enviar: $what")
+                refreshNote("err:$what")
             }
     }
 
-    /**
-     * Se ejecuta cada segundo. Si el canal está enganchado y no llegan páginas E0/E1/E2:
-     *  1) pide al pedal sus capacidades;
-     *  2) le manda activar las dinámicas (variante 0: estándar con 8 Hz si lo admite; variante 1: solo
-     *     dinámicas sin tocar los 8 Hz; variante 2: cambia el periodo del canal 4 Hz <-> 8 Hz);
-     *  3) vuelve a leer las capacidades para comprobar si las aceptó.
-     * En cuanto llegan páginas de dinámicas deja de enviar nada.
-     */
     private fun enableTick() {
         val ch = channel ?: return
         if (stopped || status != AntLinkStatus.TRACKING) return
         val now = System.currentTimeMillis()
 
-        // Éxito: las dinámicas están llegando.
         if (lastDynamicsMs > 0 && now - lastDynamicsMs < FLOW_FRESH_MS) {
-            if (attempt != 0 || enableSteps != 0) refreshNote("dinámicas activas")
+            if (attempt != 0 || enableSteps != 0) refreshNote("din ok")
             attempt = 0
             enableSteps = 0
             askTries = 0
@@ -448,33 +431,31 @@ class DynamicsAntChannel(
         nextEnableMs = now + if (enableSteps < QUICK_STEPS) STEP_MS else SLOW_STEP_MS
         enableSteps++
 
-        // Paso 1: leer capacidades del pedal.
         val known = capsMask >= 0
         if (!known && askTries < MAX_ASK_TRIES) {
             askTries++
-            sendAcknowledged(ch, REQUEST_CAPS, "petición de capacidades")
+            sendAcknowledged(ch, REQUEST_CAPS, "req02FE")
             return
         }
 
-        // Si el pedal dice que ya las tiene activadas, solo escalamos cuando se pedalea y siguen sin llegar.
         val pedaling = now - lastPedalingMs < PEDALING_FRESH_MS
-        if (known && capsAlreadyOn(capsMask, capsValue)) {
+        val noDynamicsAtAll = lastDynamicsMs == 0L
+        if (known && capsAlreadyOn(capsMask, capsValue) && !noDynamicsAtAll) {
             val stuck = pedaling && pedalingSinceMs > 0 && now - pedalingSinceMs > NO_FLOW_ESCALATE_MS
             if (!stuck) {
-                refreshNote("pedal con dinámicas activadas, esperando pedaleo")
+                refreshNote("caps ok, esp")
                 return
             }
         }
 
-        // Paso 2: enviar la orden de activación.
         val can8Hz = known && !bit(capsMask, CAP_8HZ)
         val supported = if (known) CD_BITS.filter { !bit(capsMask, it) } else emptyList()
         val variant = attempt % 3
         attempt++
 
-        if (variant == 2 && can8Hz) {
+        if (variant == 2 && can8Hz && enableSteps < 8) {
             periodFast = !periodFast
-            refreshNote("probando canal a ${if (periodFast) "8" else "4"} Hz")
+            refreshNote("hz:${if (periodFast) "8" else "4"}")
             recycle(RECYCLE_REST_MS)
             return
         }
@@ -485,9 +466,8 @@ class DynamicsAntChannel(
             else -> CD_BITS
         }
         val with8Hz = if (known) can8Hz && variant != 1 else variant != 1
-        sendAcknowledged(ch, buildSetCommand(with8Hz, bits), "orden de activación v$variant")
+        sendAcknowledged(ch, buildSetCommand(with8Hz, bits), "set$variant")
 
-        // Paso 3: olvidar lo leído para volver a preguntar y comprobar el resultado.
         capsMask = -1
         capsValue = -1
         askTries = 0
@@ -500,7 +480,6 @@ class DynamicsAntChannel(
         const val BIKE_POWER_PERIOD = 8182
         const val BIKE_POWER_PERIOD_8HZ = 4091
 
-        /** Último estado de la activación de dinámicas, por si se quiere mostrar en pantalla o en el log. */
         @Volatile var enableNote: String = ""
 
         private const val CONFIG_STEP_MS = 50L
@@ -513,7 +492,6 @@ class DynamicsAntChannel(
         private const val WATCHDOG_PERIOD_MS = 3_000L
         private const val SILENCE_TIMEOUT_MS = 25_000L
 
-        // Activación de dinámicas
         private const val ENABLE_TICK_MS = 1_000L
         private const val STEP_MS = 2_500L
         private const val SLOW_STEP_MS = 20_000L
@@ -527,7 +505,6 @@ class DynamicsAntChannel(
         private const val PEDALING_GAP_MS = 3_000L
         private const val NO_FLOW_ESCALATE_MS = 10_000L
 
-        // Bits de "Advanced Capabilities 2" (perfil Bicycle Power 5.1, tablas 15-14 y 15-15)
         private const val CAP_8HZ = 1
         private const val CAP_POWER_PHASE = 3
         private const val CAP_PCO = 4
@@ -536,13 +513,8 @@ class DynamicsAntChannel(
 
         private fun bytes(vararg v: Int): ByteArray = ByteArray(v.size) { v[it].toByte() }
 
-        /** Petición (página común 0x46) de la página 0x02, subpágina 0xFE: capacidades avanzadas 2. */
         private val REQUEST_CAPS = bytes(0x46, 0xFF, 0xFF, 0xFE, 0xFF, 0x02, 0x02, 0x01)
 
-        /**
-         * Orden "Set Advanced Capabilities 2". Desde el receptor, un bit a 0 en la máscara significa
-         * "aplica este bit del valor" y un bit a 0 en el valor significa "activado".
-         */
         private fun buildSetCommand(with8Hz: Boolean, bits: List<Int>): ByteArray {
             var m = 0xFF
             if (with8Hz) m = m and (1 shl CAP_8HZ).inv()
