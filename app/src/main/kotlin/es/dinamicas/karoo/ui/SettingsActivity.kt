@@ -179,6 +179,9 @@ class SettingsActivity : Activity() {
 
     private fun selectMeter(deviceNumber: Int) {
         prefs.deviceNumber = deviceNumber
+        if (deviceNumber == 0) {
+            AntController.clearDetectedDevice()
+        }
         stopDeviceDiscovery(updateUi = false)
         AntController.restart(this)
         refreshKeepingScroll()
@@ -195,9 +198,9 @@ class SettingsActivity : Activity() {
                 val n = st.now
                 val dn = prefs.deviceNumber
                 val modeTxt = when {
-                    dn > 0 -> "ID #$dn"
-                    st.status == AntLinkStatus.TRACKING -> "Auto (enlace activo)"
-                    else -> "Sin sensor fijado"
+                    dn > 0 -> "ID fijado #$dn"
+                    st.status == AntLinkStatus.TRACKING -> "Auto (sin ID fijado · señal activa)"
+                    else -> "Auto (sin ID fijado)"
                 }
                 val stTxt = when (st.status) {
                     AntLinkStatus.STARTING -> "Iniciando ANT+"
@@ -270,9 +273,9 @@ class SettingsActivity : Activity() {
         root.addCard(topCard)
 
         val linkSummary = when {
-            prefs.deviceNumber > 0 -> "Vinculado · ID #${prefs.deviceNumber}"
-            autoTracking -> "Auto activo (${if (liveNow.now.hasDynamics) "dinámicas OK" else "potencia"})"
-            else -> "Auto / Sin ID fijado"
+            prefs.deviceNumber > 0 -> "ID fijado #${prefs.deviceNumber}"
+            autoTracking -> "Auto (sin ID fijado · señal activa)"
+            else -> "Auto (sin ID fijado)"
         }
 
         addSectionBlock(
@@ -281,11 +284,11 @@ class SettingsActivity : Activity() {
             title = "Selección manual de pedales ANT+",
             summary = linkSummary,
             accent = cyan,
-            hasActiveOption = prefs.deviceNumber > 0 || autoTracking,
+            hasActiveOption = prefs.deviceNumber > 0,
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Si ya estás recibiendo datos por autodetección no es obligatorio fijar ID. Busca sensores cercanos solo si quieres forzar un medidor concreto.",
+                    "Desvincular quita el ID fijado y deja el canal en modo automático (la prueba sigue pudiendo enganchar por autodetección).",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
@@ -359,7 +362,7 @@ class SettingsActivity : Activity() {
             )
         }
 
-        val testSummary = if (scanActive) "Prueba activa" else if (autoTracking) "Enlace activo" else "En espera"
+        val testSummary = if (scanActive) "Prueba activa" else if (autoTracking) "Señal auto" else "En espera"
 
         addSectionBlock(
             root = root,
@@ -367,7 +370,7 @@ class SettingsActivity : Activity() {
             title = "Prueba y diagnóstico en vivo",
             summary = testSummary,
             accent = green,
-            hasActiveOption = scanActive || autoTracking,
+            hasActiveOption = scanActive,
         ) { box ->
             box.addFull(
                 bodyText(
@@ -659,8 +662,8 @@ class SettingsActivity : Activity() {
 
             val idLabel = when {
                 deviceNumber > 0 -> "ID #$deviceNumber"
-                status == AntLinkStatus.TRACKING -> "AUTO"
-                else -> "SIN ID"
+                status == AntLinkStatus.TRACKING -> "AUTO · SEÑAL"
+                else -> "AUTO"
             }
             val stateLabel = when (status) {
                 AntLinkStatus.TRACKING -> "ENLACE ACTIVO"

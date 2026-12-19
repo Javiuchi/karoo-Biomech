@@ -116,6 +116,11 @@ object AntController {
         }
     }
 
+    /** Borra el último ID recordado de la sesión sin tocar el canal ANT+ activo. */
+    fun clearDetectedDevice() {
+        lastDetectedDeviceNumber = 0
+    }
+
     /** Reinicia el canal (por ejemplo, tras elegir otro medidor en los ajustes). */
     @Synchronized
     fun restart(context: Context) {
