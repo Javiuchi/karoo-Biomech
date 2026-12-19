@@ -22,7 +22,6 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import es.dinamicas.karoo.ant.AntLinkStatus
-import es.dinamicas.karoo.ant.DynamicsAntChannel
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
@@ -385,7 +384,7 @@ class LiveFieldView(context: Context) : View(context) {
         val h = height.toFloat()
         canvas.drawColor(t.background)
 
-        val headerH = context.dp(50f)
+        val headerH = context.dp(36f)
         if (h > headerH + context.dp(40f)) {
             bgPaint.color = t.surface
             canvas.drawRect(0f, 0f, w, headerH, bgPaint)
@@ -403,12 +402,10 @@ class LiveFieldView(context: Context) : View(context) {
             val n = state.now
             val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
             val info2 = DynamicsHub.pageCountsSummary()
-            val info3 = DynamicsAntChannel.enableNote.ifBlank { "tx: sin datos aún" }
-            diagPaint.textSize = context.dp(10.5f)
+            diagPaint.textSize = context.dp(11f)
             diagPaint.color = t.quiet
-            canvas.drawText(info1, context.dp(8f), context.dp(13f), diagPaint)
-            canvas.drawText(info2, context.dp(8f), context.dp(27f), diagPaint)
-            canvas.drawText(info3, context.dp(8f), context.dp(41f), diagPaint)
+            canvas.drawText(info1, context.dp(8f), context.dp(14f), diagPaint)
+            canvas.drawText(info2, context.dp(8f), context.dp(28f), diagPaint)
 
             canvas.save()
             canvas.translate(0f, headerH)
