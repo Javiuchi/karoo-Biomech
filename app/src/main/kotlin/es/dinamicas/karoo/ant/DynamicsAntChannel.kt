@@ -20,7 +20,6 @@ import com.dsi.ant.message.EventCode
 import com.dsi.ant.message.HighPrioritySearchTimeout
 import com.dsi.ant.message.LibConfig
 import com.dsi.ant.message.LowPrioritySearchTimeout
-import com.dsi.ant.message.fromant.AcknowledgedDataMessage
 import com.dsi.ant.message.fromant.BroadcastDataMessage
 import com.dsi.ant.message.fromant.ChannelEventMessage
 import com.dsi.ant.message.fromant.MessageFromAntType
@@ -65,24 +64,7 @@ class DynamicsAntChannel(
     @Volatile private var status = AntLinkStatus.STARTING
     private val opening = AtomicBoolean(false)
     private var watchdog: Job? = null
-    private var enabler: Job? = null
     private var receiverRegistered = false
-
-    // --- Estado de la activación y diagnóstico -------------------------------------------------
-    @Volatile private var capsMask = -1
-    @Volatile private var capsValue = -1
-    @Volatile private var lastRx02Hex = ""
-    @Volatile private var lastTxHex = ""
-    @Volatile private var lastDynamicsMs = 0L
-    @Volatile private var lastPedalingMs = 0L
-    @Volatile private var pedalingSinceMs = 0L
-    @Volatile private var nextEnableMs = 0L
-    @Volatile private var enableSteps = 0
-    @Volatile private var askTries = 0
-    @Volatile private var attempt = 0
-    @Volatile private var periodFast = false
-    @Volatile private var txOk = 0
-    @Volatile private var txFail = 0
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -133,25 +115,11 @@ class DynamicsAntChannel(
                 if (channel == null && !opening.get() && antService != null) open()
             }
         }
-        enabler = scope.launch {
-            while (isActive) {
-                delay(ENABLE_TICK_MS)
-                if (stopped) break
-                try {
-                    enableTick()
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    Timber.w(e, "ANT: error en la activación de dinámicas")
-                }
-            }
-        }
     }
 
     fun stop() {
         stopped = true
         watchdog?.cancel()
-        enabler?.cancel()
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(providerReceiver) }
             receiverRegistered = false
@@ -201,15 +169,14 @@ class DynamicsAntChannel(
             }
             channel = ch
             lastPageMs = 0L
-            resetEnableState()
             ch.setChannelEventHandler(handlerFor(ch))
-            ch.assign(ChannelType.BIDIRECTIONAL_SLAVE)
+            ch.assign(ChannelType.SLAVE_RECEIVE_ONLY)
             delay(CONFIG_STEP_MS)
             ch.setChannelId(ChannelId(deviceNumber, BIKE_POWER_DEVICE_TYPE, 0))
             delay(CONFIG_STEP_MS)
             ch.setRfFrequency(ANT_PLUS_RF)
             delay(CONFIG_STEP_MS)
-            ch.setPeriod(if (periodFast) BIKE_POWER_PERIOD_8HZ else BIKE_POWER_PERIOD)
+            ch.setPeriod(BIKE_POWER_PERIOD)
             delay(CONFIG_STEP_MS)
             runCatching { ch.setAdapterWideLibConfig(LibConfig(true, false, false)) }
             runCatching {
@@ -269,14 +236,7 @@ class DynamicsAntChannel(
                     lastPageMs = System.currentTimeMillis()
                     setStatus(AntLinkStatus.TRACKING)
 
-                    val payload = runCatching {
-                        if (type == MessageFromAntType.ACKNOWLEDGED_DATA) {
-                            AcknowledgedDataMessage(msg).payload
-                        } else {
-                            BroadcastDataMessage(msg).payload
-                        }
-                    }.getOrNull() ?: return
-                    runCatching { inspectPayload(payload) }
+                    val payload = runCatching { BroadcastDataMessage(msg).payload }.getOrNull() ?: return
                     runCatching { onPayload(payload) }
 
                     if (deviceNumber == 0 && !deviceReported) {
@@ -290,26 +250,12 @@ class DynamicsAntChannel(
                 }
                 MessageFromAntType.CHANNEL_EVENT -> {
                     val code = runCatching { ChannelEventMessage(msg).eventCode }.getOrNull()
-                    when (code) {
-                        EventCode.RX_SEARCH_TIMEOUT -> {
-                            setStatus(AntLinkStatus.SEARCHING)
-                            val rest = if (everTracked) TRACKED_SEARCH_REST_MS
-                            else (SEARCH_REST_MS + (searchRests * 500L)).coerceAtMost(MAX_SEARCH_REST_MS)
-                            searchRests++
-                            recycle(rest)
-                        }
-                        EventCode.TRANSFER_TX_COMPLETED -> {
-                            txOk++
-                            Timber.i("ANT: TX OK (%s)", lastTxHex)
-                            refreshNote("tx ok")
-                        }
-                        EventCode.TRANSFER_TX_FAILED -> {
-                            txFail++
-                            Timber.w("ANT: TX FAIL (%s)", lastTxHex)
-                            nextEnableMs = minOf(nextEnableMs, System.currentTimeMillis() + RETRY_AFTER_FAIL_MS)
-                            refreshNote("tx fail")
-                        }
-                        else -> Unit
+                    if (code == EventCode.RX_SEARCH_TIMEOUT) {
+                        setStatus(AntLinkStatus.SEARCHING)
+                        val rest = if (everTracked) TRACKED_SEARCH_REST_MS
+                        else (SEARCH_REST_MS + (searchRests * 500L)).coerceAtMost(MAX_SEARCH_REST_MS)
+                        searchRests++
+                        recycle(rest)
                     }
                 }
                 else -> Unit
@@ -342,146 +288,10 @@ class DynamicsAntChannel(
         runCatching { ch.release() }
     }
 
-    private fun resetEnableState() {
-        capsMask = -1
-        capsValue = -1
-        lastDynamicsMs = 0L
-        nextEnableMs = 0L
-        enableSteps = 0
-        askTries = 0
-    }
-
-    private fun markPedaling(now: Long) {
-        if (pedalingSinceMs == 0L || now - lastPedalingMs > PEDALING_GAP_MS) pedalingSinceMs = now
-        lastPedalingMs = now
-    }
-
-    private fun inspectPayload(p: ByteArray) {
-        if (p.size < 8) return
-        val now = System.currentTimeMillis()
-        when (p[0].toInt() and 0xFF) {
-            0x10 -> {
-                val cadence = p[3].toInt() and 0xFF
-                val power = (p[6].toInt() and 0xFF) or ((p[7].toInt() and 0xFF) shl 8)
-                if (cadence in 1..254 || power > 0) markPedaling(now)
-            }
-            0x12 -> {
-                val cadence = p[3].toInt() and 0xFF
-                if (cadence in 1..254) markPedaling(now)
-            }
-            0xE0, 0xE1, 0xE2 -> lastDynamicsMs = now
-            0x02 -> {
-                val hx = hex(p)
-                lastRx02Hex = hx
-                Timber.i("ANT RX 0x02: %s", hx)
-                if ((p[1].toInt() and 0xFF) == 0xFE) {
-                    capsMask = p[4].toInt() and 0xFF
-                    capsValue = p[6].toInt() and 0xFF
-                    refreshNote("rx02:$hx")
-                }
-            }
-            else -> Unit
-        }
-    }
-
-    private fun bit(v: Int, n: Int): Boolean = ((v shr n) and 1) == 1
-
-    private fun capsAlreadyOn(mask: Int, value: Int): Boolean {
-        val supported = CD_BITS.filter { !bit(mask, it) }
-        return supported.isNotEmpty() && supported.all { !bit(value, it) }
-    }
-
-    private fun refreshNote(extra: String) {
-        val caps = if (capsMask >= 0) String.format("m=%02X v=%02X", capsMask, capsValue) else "caps ?"
-        val rx = if (lastRx02Hex.isNotEmpty()) " rx02=[$lastRx02Hex]" else ""
-        val tx = if (lastTxHex.isNotEmpty()) " tx=[$lastTxHex]" else ""
-        enableNote = "$extra · $caps · $txOk/$txFail · ${if (periodFast) "8" else "4"}Hz · v${attempt % 3}$rx$tx"
-    }
-
-    private fun hex(b: ByteArray): String = b.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
-
-    private fun sendAcknowledged(ch: AntChannel, data: ByteArray, what: String) {
-        val hx = hex(data)
-        lastTxHex = hx
-        runCatching { ch.startSendAcknowledgedData(data) }
-            .onSuccess {
-                Timber.i("ANT TX %s: %s", what, hx)
-                refreshNote(what)
-            }
-            .onFailure {
-                Timber.w(it, "ANT TX fallo (%s)", what)
-                nextEnableMs = minOf(nextEnableMs, System.currentTimeMillis() + RETRY_AFTER_FAIL_MS)
-                refreshNote("err:$what")
-            }
-    }
-
-    private fun enableTick() {
-        val ch = channel ?: return
-        if (stopped || status != AntLinkStatus.TRACKING) return
-        val now = System.currentTimeMillis()
-
-        if (lastDynamicsMs > 0 && now - lastDynamicsMs < FLOW_FRESH_MS) {
-            if (attempt != 0 || enableSteps != 0) refreshNote("din ok")
-            attempt = 0
-            enableSteps = 0
-            askTries = 0
-            return
-        }
-        if (now < nextEnableMs) return
-        nextEnableMs = now + if (enableSteps < QUICK_STEPS) STEP_MS else SLOW_STEP_MS
-        enableSteps++
-
-        val known = capsMask >= 0
-        if (!known && askTries < MAX_ASK_TRIES) {
-            askTries++
-            sendAcknowledged(ch, REQUEST_CAPS, "req02FE")
-            return
-        }
-
-        val pedaling = now - lastPedalingMs < PEDALING_FRESH_MS
-        val noDynamicsAtAll = lastDynamicsMs == 0L
-        if (known && capsAlreadyOn(capsMask, capsValue) && !noDynamicsAtAll) {
-            val stuck = pedaling && pedalingSinceMs > 0 && now - pedalingSinceMs > NO_FLOW_ESCALATE_MS
-            if (!stuck) {
-                refreshNote("caps ok, esp")
-                return
-            }
-        }
-
-        val can8Hz = known && !bit(capsMask, CAP_8HZ)
-        val supported = if (known) CD_BITS.filter { !bit(capsMask, it) } else emptyList()
-        val variant = attempt % 3
-        attempt++
-
-        if (variant == 2 && can8Hz && enableSteps < 8) {
-            periodFast = !periodFast
-            refreshNote("hz:${if (periodFast) "8" else "4"}")
-            recycle(RECYCLE_REST_MS)
-            return
-        }
-
-        val bits = when {
-            supported.isNotEmpty() -> supported
-            variant == 1 -> listOf(CAP_POWER_PHASE, CAP_RIDER_POSITION)
-            else -> CD_BITS
-        }
-        val with8Hz = if (known) can8Hz && variant != 1 else variant != 1
-        sendAcknowledged(ch, buildSetCommand(with8Hz, bits), "set$variant")
-
-        capsMask = -1
-        capsValue = -1
-        askTries = 0
-        nextEnableMs = now + VERIFY_DELAY_MS
-    }
-
     companion object {
         const val BIKE_POWER_DEVICE_TYPE = 11
         const val ANT_PLUS_RF = 57
         const val BIKE_POWER_PERIOD = 8182
-        const val BIKE_POWER_PERIOD_8HZ = 4091
-
-        @Volatile var enableNote: String = ""
-
         private const val CONFIG_STEP_MS = 50L
         private const val REBIND_DELAY_MS = 2_000L
         private const val NO_CHANNEL_RETRY_MS = 8_000L
@@ -491,36 +301,5 @@ class DynamicsAntChannel(
         private const val MAX_SEARCH_REST_MS = 4_000L
         private const val WATCHDOG_PERIOD_MS = 3_000L
         private const val SILENCE_TIMEOUT_MS = 25_000L
-
-        private const val ENABLE_TICK_MS = 1_000L
-        private const val STEP_MS = 2_500L
-        private const val SLOW_STEP_MS = 20_000L
-        private const val QUICK_STEPS = 12
-        private const val MAX_ASK_TRIES = 3
-        private const val VERIFY_DELAY_MS = 1_500L
-        private const val RETRY_AFTER_FAIL_MS = 700L
-        private const val RECYCLE_REST_MS = 500L
-        private const val FLOW_FRESH_MS = 5_000L
-        private const val PEDALING_FRESH_MS = 3_000L
-        private const val PEDALING_GAP_MS = 3_000L
-        private const val NO_FLOW_ESCALATE_MS = 10_000L
-
-        private const val CAP_8HZ = 1
-        private const val CAP_POWER_PHASE = 3
-        private const val CAP_PCO = 4
-        private const val CAP_RIDER_POSITION = 5
-        private val CD_BITS = listOf(CAP_POWER_PHASE, CAP_PCO, CAP_RIDER_POSITION)
-
-        private fun bytes(vararg v: Int): ByteArray = ByteArray(v.size) { v[it].toByte() }
-
-        private val REQUEST_CAPS = bytes(0x46, 0xFF, 0xFF, 0xFE, 0xFF, 0x02, 0x02, 0x01)
-
-        private fun buildSetCommand(with8Hz: Boolean, bits: List<Int>): ByteArray {
-            var m = 0xFF
-            if (with8Hz) m = m and (1 shl CAP_8HZ).inv()
-            for (b in bits) m = m and (1 shl b).inv()
-            m = m and 0xFF
-            return bytes(0x02, 0xFE, 0xFF, 0xFF, m, 0xFF, m, 0xFF)
-        }
     }
 }
