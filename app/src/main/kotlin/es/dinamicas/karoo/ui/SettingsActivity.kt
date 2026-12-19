@@ -49,6 +49,7 @@ class SettingsActivity : Activity() {
     private var foundMeters: List<FoundMeter> = emptyList()
     private var scanErrorMsg: String? = null
 
+    private var scanListContainer: LinearLayout? = null
     private var liveStatusView: TextView? = null
     private var diagView: TextView? = null
     private var previewView: PedalLinkPreviewView? = null
@@ -82,8 +83,59 @@ class SettingsActivity : Activity() {
         rebuildUi(savedScrollY = currentY)
     }
 
+    private fun renderScanList(container: LinearLayout) {
+        val cyan = Color.rgb(21, 78, 138)
+        val green = Color.rgb(15, 118, 110)
+        container.removeAllViews()
+
+        if (!scanErrorMsg.isNullOrBlank()) {
+            container.addFull(
+                bodyText(scanErrorMsg ?: "", quiet = false).apply {
+                    setTextColor(Color.rgb(198, 40, 40))
+                    setPadding(0, dpi(6), 0, dpi(2))
+                },
+            )
+        }
+
+        if (scanningDevices && foundMeters.isEmpty()) {
+            container.addFull(
+                bodyText("Buscando emisores ANT+ de potencia… pedalea un momento si no aparece.", quiet = true)
+                    .apply { setPadding(0, dpi(6), 0, dpi(4)) },
+            )
+        }
+
+        if (foundMeters.isNotEmpty()) {
+            container.addFull(
+                bodyText("Sensores detectados (pulsa para asociar):", quiet = false).apply {
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, dpi(8), 0, dpi(4))
+                },
+            )
+            foundMeters.forEach { meter ->
+                val isLinked = prefs.deviceNumber == meter.deviceNumber
+                val dynTag = if (meter.sendsDynamics) " · Dinámicas OK" else " · Solo potencia"
+                container.addFull(
+                    modernButton(
+                        text = if (isLinked) "✓ ${meter.label}$dynTag (Asociado)" else "${meter.label}$dynTag",
+                        selected = isLinked,
+                        accent = if (isLinked) green else cyan,
+                    ) {
+                        selectMeter(meter.deviceNumber)
+                    }.apply {
+                        minHeight = dpi(48)
+                        maxLines = 2
+                        ellipsize = null
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
+                    },
+                )
+            }
+        }
+    }
+
     private fun startDeviceDiscovery() {
         if (scanningDevices) return
+        stopLiveScan(updateUi = false)
         scanningDevices = true
         scanErrorMsg = null
         foundMeters = emptyList()
@@ -93,8 +145,14 @@ class SettingsActivity : Activity() {
             context = applicationContext,
             onUpdate = { map ->
                 runOnUiThread {
+                    if (!scanningDevices) return@runOnUiThread
                     foundMeters = map.values.sortedBy { it.deviceNumber }
-                    refreshKeepingScroll()
+                    val listBox = scanListContainer
+                    if (listBox != null) {
+                        renderScanList(listBox)
+                    } else {
+                        refreshKeepingScroll()
+                    }
                 }
             },
             onError = { msg ->
@@ -203,6 +261,7 @@ class SettingsActivity : Activity() {
         val amber = Color.rgb(166, 86, 12)
         val green = Color.rgb(15, 118, 110)
         val liveNow = AntController.live.value
+        val detectedId = AntController.lastDetectedDeviceNumber
         val autoTracking = prefs.deviceNumber == 0 && liveNow.status == AntLinkStatus.TRACKING
 
         val topCard = cardContainer(accentBorder = true).apply {
@@ -231,6 +290,24 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
 
+            if (prefs.deviceNumber == 0 && detectedId > 0) {
+                box.addFull(
+                    modernButton(
+                        text = "Vincular pedal activo ahora (ID #$detectedId)",
+                        selected = false,
+                        accent = green,
+                    ) {
+                        selectMeter(detectedId)
+                    }.apply {
+                        minHeight = dpi(48)
+                        maxLines = 2
+                        ellipsize = null
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
+                    },
+                )
+            }
+
             box.addFull(
                 modernButton(
                     text = if (scanningDevices) "Detener búsqueda de sensores" else "Buscar sensores ANT+ cercanos",
@@ -242,49 +319,12 @@ class SettingsActivity : Activity() {
                 },
             )
 
-            if (!scanErrorMsg.isNullOrBlank()) {
-                box.addFull(
-                    bodyText(scanErrorMsg ?: "", quiet = false).apply {
-                        setTextColor(Color.rgb(198, 40, 40))
-                        setPadding(0, dpi(6), 0, dpi(2))
-                    },
-                )
+            val listContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
             }
-
-            if (scanningDevices && foundMeters.isEmpty()) {
-                box.addFull(
-                    bodyText("Buscando emisores ANT+ de potencia… pedalea un momento si no aparece.", quiet = true)
-                        .apply { setPadding(0, dpi(6), 0, dpi(4)) },
-                )
-            }
-
-            if (foundMeters.isNotEmpty()) {
-                box.addFull(
-                    bodyText("Sensores detectados (pulsa para asociar):", quiet = false).apply {
-                        typeface = Typeface.DEFAULT_BOLD
-                        setPadding(0, dpi(8), 0, dpi(4))
-                    },
-                )
-                foundMeters.forEach { meter ->
-                    val isLinked = prefs.deviceNumber == meter.deviceNumber
-                    val dynTag = if (meter.sendsDynamics) " · Dinámicas OK" else " · Solo potencia"
-                    box.addFull(
-                        modernButton(
-                            text = if (isLinked) "✓ ${meter.label}$dynTag (Asociado)" else "${meter.label}$dynTag",
-                            selected = isLinked,
-                            accent = if (isLinked) green else cyan,
-                        ) {
-                            selectMeter(meter.deviceNumber)
-                        }.apply {
-                            minHeight = dpi(48)
-                            maxLines = 2
-                            ellipsize = null
-                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                            setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
-                        },
-                    )
-                }
-            }
+            scanListContainer = listContainer
+            renderScanList(listContainer)
+            box.addFull(listContainer)
 
             if (prefs.deviceNumber > 0) {
                 box.addFull(
@@ -421,6 +461,7 @@ class SettingsActivity : Activity() {
             }
         }
 
+        scanListContainer = null
         scrollView.removeAllViews()
         scrollView.setBackgroundColor(uiTheme().background)
         scrollView.addView(root)

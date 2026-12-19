@@ -64,6 +64,10 @@ object AntController {
     private lateinit var appContext: Context
 
     @Volatile
+    var lastDetectedDeviceNumber: Int = 0
+        private set
+
+    @Volatile
     private var latestNative = NativeRideMetrics()
 
     private val _live = MutableStateFlow(LiveState())
@@ -116,8 +120,12 @@ object AntController {
     @Synchronized
     fun restart(context: Context) {
         appContext = context.applicationContext
+        pendingStop?.cancel()
+        pendingStop = null
         if (channel != null) {
             stopChannel()
+            startChannel()
+        } else if (holders.isNotEmpty()) {
             startChannel()
         }
     }
@@ -192,6 +200,7 @@ object AntController {
                 _live.value = _live.value.copy(status = s)
             },
             onDeviceFound = { dn ->
+                if (dn != 0) lastDetectedDeviceNumber = dn
                 Timber.i("ANT: medidor detectado nº %d (selección manual)", dn)
             },
         )

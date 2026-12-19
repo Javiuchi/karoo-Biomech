@@ -19,6 +19,7 @@ import com.dsi.ant.message.fromant.MessageFromAntType
 import com.dsi.ant.message.ipc.AntMessageParcel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -45,9 +46,8 @@ data class FoundMeter(
 }
 
 /**
- * Búsqueda de medidores de potencia ANT+ con un único canal comodín en modo de búsqueda en segundo plano
- * (como hace el propio Karoo). Cada difusión trae el identificador de canal extendido, del que se saca el
- * número de dispositivo. Adaptado de RawAntScanChannel de KPower (licencia MIT).
+ * Búsqueda de medidores de potencia ANT+: primero intenta escaneo en segundo plano y, si el stack
+ * del dispositivo no entrega tramas extendidas, hace fallback a un canal esclavo comodín.
  */
 class AntScanner(
     private val context: Context,
@@ -55,29 +55,37 @@ class AntScanner(
     private val onError: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    @Volatile private var antService: AntService? = null
     @Volatile private var channel: AntChannel? = null
     @Volatile private var stopped = false
+    @Volatile private var sawAnyBroadcast = false
+    @Volatile private var fallbackStarted = false
+    private var fallbackJob: Job? = null
     private val found = LinkedHashMap<Int, FoundMeter>()
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null || stopped) return
             val service = AntService(binder)
-            scope.launch { open(service) }
+            antService = service
+            scope.launch { openBackgroundScan(service) }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            antService = null
             channel = null
         }
     }
 
     fun start() {
         stopped = false
+        sawAnyBroadcast = false
+        fallbackStarted = false
         val ok = runCatching { AntService.bindService(context, conn) }.getOrDefault(false)
         if (!ok) onError("No se encuentra el servicio ANT del Karoo")
     }
 
-    private suspend fun open(service: AntService) {
+    private suspend fun openBackgroundScan(service: AntService) {
         val ch = try {
             service.channelProvider.acquireChannel(
                 context,
@@ -85,12 +93,12 @@ class AntScanner(
                 Capabilities().apply { supportBackgroundScanning(true) },
             )
         } catch (e: Throwable) {
-            Timber.w(e, "ANT scan: sin canal")
-            onError("No hay canales ANT+ libres; inténtalo de nuevo en unos segundos")
+            Timber.w(e, "ANT scan: sin canal background, probando esclavo comodín")
+            openFallbackSlave(service)
             return
         }
         try {
-            ch.setChannelEventHandler(handlerFor(ch))
+            ch.setChannelEventHandler(handlerFor(ch, isFallback = false))
             ch.assign(ChannelType.SLAVE_RECEIVE_ONLY, ExtendedAssignment().apply { enableBackgroundScanning() })
             ch.setRfFrequency(DynamicsAntChannel.ANT_PLUS_RF)
             runCatching { ch.setAdapterWideLibConfig(LibConfig(true, false, false)) }
@@ -101,30 +109,94 @@ class AntScanner(
             }
             ch.open()
             channel = ch
+            scheduleFallbackIfEmpty()
         } catch (e: Throwable) {
             release(ch)
-            Timber.w(e, "ANT scan: fallo al abrir")
-            onError("No se pudo iniciar la búsqueda ANT+")
+            Timber.w(e, "ANT scan: fallo al abrir background, probando esclavo comodín")
+            openFallbackSlave(service)
         }
     }
 
-    private fun handlerFor(ch: AntChannel) = object : IAntChannelEventHandler {
+    private fun scheduleFallbackIfEmpty() {
+        fallbackJob?.cancel()
+        fallbackJob = scope.launch {
+            delay(4_500L)
+            if (stopped || sawAnyBroadcast || fallbackStarted) return@launch
+            val svc = antService ?: return@launch
+            openFallbackSlave(svc)
+        }
+    }
+
+    private suspend fun openFallbackSlave(service: AntService) {
+        if (stopped || fallbackStarted) return
+        fallbackStarted = true
+        val prev = channel
+        channel = null
+        release(prev)
+
+        val ch = try {
+            service.channelProvider.acquireChannel(context, PredefinedNetwork.ANT_PLUS)
+        } catch (e: Throwable) {
+            Timber.w(e, "ANT scan fallback: sin canal")
+            if (found.isEmpty()) {
+                onError("No hay canales ANT+ libres; inténtalo de nuevo en unos segundos")
+            }
+            return
+        }
+        try {
+            ch.setChannelEventHandler(handlerFor(ch, isFallback = true))
+            ch.assign(ChannelType.SLAVE_RECEIVE_ONLY)
+            ch.setRfFrequency(DynamicsAntChannel.ANT_PLUS_RF)
+            ch.setPeriod(DynamicsAntChannel.BIKE_POWER_PERIOD)
+            runCatching { ch.setAdapterWideLibConfig(LibConfig(true, false, false)) }
+            ch.setChannelId(ChannelId(0, DynamicsAntChannel.BIKE_POWER_DEVICE_TYPE, 0))
+            if (stopped) {
+                release(ch)
+                return
+            }
+            ch.open()
+            channel = ch
+        } catch (e: Throwable) {
+            release(ch)
+            Timber.w(e, "ANT scan fallback: fallo al abrir")
+            if (found.isEmpty()) {
+                onError("No se pudo iniciar la búsqueda ANT+")
+            }
+        }
+    }
+
+    private fun handlerFor(ch: AntChannel, isFallback: Boolean) = object : IAntChannelEventHandler {
         override fun onReceiveMessage(type: MessageFromAntType?, msg: AntMessageParcel?) {
-            if (msg == null || type != MessageFromAntType.BROADCAST_DATA) return
+            if (msg == null || type != MessageFromAntType.BROADCAST_DATA || stopped) return
             runCatching {
                 val bdm = BroadcastDataMessage(msg)
-                val ed = ExtendedData(bdm)
-                if (!ed.hasChannelId()) return@runCatching
-                val cid = ed.channelId
+                val payload = bdm.payload
+                val ed = runCatching { ExtendedData(bdm) }.getOrNull()
+
+                val cid = when {
+                    ed != null && ed.hasChannelId() -> ed.channelId
+                    isFallback -> runCatching { ch.requestChannelId().channelId }.getOrNull()
+                    else -> null
+                } ?: return@runCatching
+
                 if ((cid.deviceType and 0x7F) != DynamicsAntChannel.BIKE_POWER_DEVICE_TYPE) return@runCatching
                 val dn = cid.deviceNumber
-                val payload = bdm.payload
+                if (dn == 0) return@runCatching
+
+                sawAnyBroadcast = true
+                fallbackJob?.cancel()
+
                 synchronized(found) {
                     var m = found[dn] ?: FoundMeter(dn)
                     AntPages.parseManufacturer(payload)?.let { m = m.copy(manufacturerId = it.manufacturerId) }
-                    AntPages.parseBatteryStatus(payload)?.let { m = m.copy(batteryStatus = it) }
+                    AntPages.parseBatteryStatus(payload)?.let { m = m.copy(batteryStatus = it.batteryStatus) }
                     val page = AntPages.pageNumber(payload)
-                    if (page == AntPages.LEFT_FORCE_ANGLE || page == AntPages.RIGHT_FORCE_ANGLE || page == AntPages.PEDAL_POSITION) {
+                    if (
+                        page == AntPages.LEFT_FORCE_ANGLE ||
+                        page == AntPages.RIGHT_FORCE_ANGLE ||
+                        page == AntPages.PEDAL_POSITION ||
+                        page == 0xE0 || page == 0xE1 || page == 0xE2
+                    ) {
                         m = m.copy(sendsDynamics = true)
                     }
                     if (found[dn] != m) {
@@ -136,12 +208,14 @@ class AntScanner(
         }
 
         override fun onChannelDeath() {
-            channel = null
+            if (ch === channel) channel = null
         }
     }
 
     fun stop() {
         stopped = true
+        fallbackJob?.cancel()
+        fallbackJob = null
         val ch = channel
         channel = null
         scope.launch {
