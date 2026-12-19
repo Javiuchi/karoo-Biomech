@@ -189,7 +189,13 @@ class AntScanner(
                 synchronized(found) {
                     var m = found[dn] ?: FoundMeter(dn)
                     AntPages.parseManufacturer(payload)?.let { m = m.copy(manufacturerId = it.manufacturerId) }
-                    AntPages.parseBatteryStatus(payload)?.let { m = m.copy(batteryStatus = it.batteryStatus) }
+                    val bat = AntPages.parseBatteryStatus(payload)
+                    if (bat != null) {
+                        val statusCode = (bat as? Int) ?: runCatching {
+                            bat.javaClass.getMethod("getStatus").invoke(bat) as? Int
+                        }.getOrNull()
+                        if (statusCode != null) m = m.copy(batteryStatus = statusCode)
+                    }
                     val page = AntPages.pageNumber(payload)
                     if (
                         page == AntPages.LEFT_FORCE_ANGLE ||
