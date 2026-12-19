@@ -25,7 +25,6 @@ import es.dinamicas.karoo.render.FieldKind
 import es.dinamicas.karoo.v2.R
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.ViewEmitter
-import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.UpdateGraphicConfig
 import io.hammerhead.karooext.models.ViewConfig
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +61,7 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
     }
 }
 
-private data class MetricText(
+data class MetricText(
     val header: String,
     val value: String,
     val unit: String = "",
