@@ -42,23 +42,20 @@ import kotlin.math.roundToInt
 const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
 const val EXTRA_ROTATE_DIR = "rotate_dir"
 
-/** Receptor para procesar el toque en el Karoo y avanzar la página. */
+/** Receptor para avanzar o retroceder página al tocar el campo en el Karoo. */
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_CYCLE_ROTARY_PAGE) {
-            val dir = intent.getIntExtra(EXTRA_ROTATE_DIR, 1)
-            val prefs = Prefs(context)
-            val cfg = prefs.phaseDisplayConfig()
-            val totalPages = DynamicsPainter.pageCount(cfg)
-            if (totalPages > 1) {
-                if (dir < 0) {
-                    prefs.retreatManualPage(totalPages)
-                } else {
-                    prefs.advanceManualPage(totalPages)
-                }
-                Timber.d("Página avanzada por toque: nueva página = %d de %d", prefs.manualPageIndex + 1, totalPages)
-            }
+        if (intent.action != ACTION_CYCLE_ROTARY_PAGE) return
+        val dir = intent.getIntExtra(EXTRA_ROTATE_DIR, 1)
+        val prefs = Prefs(context)
+        val totalPages = prefs.enabledDynamicFields.size.coerceAtLeast(1)
+        if (totalPages <= 1) return
+        if (dir < 0) {
+            prefs.retreatManualPage(totalPages)
+        } else {
+            prefs.advanceManualPage(totalPages)
         }
+        Timber.d("Página por toque: %d/%d", prefs.manualPageIndex + 1, totalPages)
     }
 }
 
@@ -92,7 +89,7 @@ class NumericDynamicsType(
     }
 }
 
-/** Campo gráfico: el gráfico se dibuja en un mapa de bits y se envía al Karoo con soporte táctil. */
+/** Campo gráfico: el gráfico se dibuja en un mapa de bits y se envía al Karoo. */
 class GraphicDynamicsType(
     extension: String,
     typeId: String,
@@ -208,7 +205,6 @@ class GraphicDynamicsType(
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
         var lastRenderedSig: String? = null
 
-        // Habilitamos la interacción táctil tanto para ROTARY como para PHASE (dyn_cycle_main)
         val isRotaryInteractive = (kind == FieldKind.ROTARY || kind == FieldKind.PHASE)
         val nextIntent = if (isRotaryInteractive) buildRotateIntent(context, 1) else null
 
@@ -286,7 +282,7 @@ class GraphicDynamicsType(
                     var lastPageIdx = -1
                     var lastLoopBucket = -1L
                     while (true) {
-                        delay(250L) // Comprobación fluida
+                        delay(250L)
                         val cfg = Prefs(context).phaseDisplayConfig()
                         val nowMs = System.currentTimeMillis()
                         val autoPageBucket = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
@@ -294,7 +290,6 @@ class GraphicDynamicsType(
                         } else {
                             -1L
                         }
-                        // Forzamos render si cambia la página por toque o por temporizador automático
                         if (autoPageBucket != lastLoopBucket || cfg.manualPageIndex != lastPageIdx) {
                             lastLoopBucket = autoPageBucket
                             lastPageIdx = cfg.manualPageIndex
