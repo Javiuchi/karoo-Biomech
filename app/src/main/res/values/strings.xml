@@ -89,8 +89,8 @@
     <string name="field_dyn_ppp_arc_right_desc">Amplitud angular del pico de potencia en grados (°, pierna derecha).</string>
 
     <!-- 13. Tiempo de pie -->
-    <string name="field_dyn_standing_time_name">T. de pie (mm:ss)</string>
-    <string name="field_dyn_standing_time_desc">Tiempo acumulado pedaleando de pie (mm:ss).</string>
+    <string name="field_dyn_standing_time_name">T. de pie (h:mm)</string>
+    <string name="field_dyn_standing_time_desc">Tiempo acumulado pedaleando de pie (horas:minutos).</string>
 
     <!-- 14. Porcentaje de tiempo de pie -->
     <string name="field_dyn_standing_time_pct_name" formatted="false">% de pie (%)</string>

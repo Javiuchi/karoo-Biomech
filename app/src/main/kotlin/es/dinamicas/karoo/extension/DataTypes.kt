@@ -72,6 +72,7 @@ data class MetricText(
 class SingleMetricDynamicsType(
     extension: String,
     typeId: String,
+    private val headerHint: String,
     private val formatter: (LiveState) -> MetricText?,
 ) : DataTypeImpl(extension, typeId) {
 
@@ -159,18 +160,32 @@ class SingleMetricDynamicsType(
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.LEFT
         }
-        val headerText = metric?.header.orEmpty()
+        val headerText = metric?.header ?: headerHint
         val headerSize = fitTextSize(headerPaint, headerText, widthPx - padX * 2f, heightPx * 0.20f, heightPx * 0.11f)
         headerPaint.textSize = headerSize
         canvas.drawText(headerText, padX, padY + headerSize * 0.85f, headerPaint)
 
-        val fallback = when (status) {
-            AntLinkStatus.TRACKING -> "—"
-            AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> "BUSC."
-            else -> "OFF"
+        if (metric == null) {
+            val statusText = when (status) {
+                AntLinkStatus.TRACKING -> "—"
+                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> "Buscando"
+                else -> "Inactivo"
+            }
+            val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = muted
+                typeface = Typeface.DEFAULT
+                textAlign = Paint.Align.CENTER
+            }
+            val maxStatusW = max(12f, widthPx - padX * 2f)
+            val statusSize = fitTextSize(statusPaint, statusText, maxStatusW, heightPx * 0.24f, heightPx * 0.14f)
+            statusPaint.textSize = statusSize
+            val centerY = heightPx * 0.64f + statusSize * 0.35f
+            canvas.drawText(statusText, widthPx * 0.5f, centerY, statusPaint)
+            return bmp
         }
-        val valueStr = metric?.value ?: fallback
-        val unitStr = if (metric != null) metric.unit else ""
+
+        val valueStr = metric.value
+        val unitStr = metric.unit
 
         val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fg
@@ -189,7 +204,7 @@ class SingleMetricDynamicsType(
         val unitWidth = if (unitStr.isNotEmpty()) unitPaint.measureText(unitStr) + unitGap else 0f
 
         val maxValueWidth = max(12f, widthPx - padX * 2f - unitWidth)
-        val preferredValue = if (metric?.compactRange == true) heightPx * 0.36f else heightPx * 0.48f
+        val preferredValue = if (metric.compactRange) heightPx * 0.36f else heightPx * 0.48f
         val minValue = heightPx * 0.18f
         val valueSize = fitTextSize(valuePaint, valueStr, maxValueWidth, preferredValue, minValue)
         valuePaint.textSize = valueSize
@@ -456,34 +471,265 @@ private fun formatArc(header: String, deg: Double?): MetricText? {
     return MetricText(header = header, value = "${deg.roundToInt()}°")
 }
 
-private fun formatDurationMmSs(seconds: Int?): String {
+private fun formatDurationHm(seconds: Int?): String {
     val s = (seconds ?: 0).coerceAtLeast(0)
-    return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
+    val hours = s / 3600
+    val minutes = (s % 3600) / 60
+    return String.format(Locale.US, "%d:%02d", hours, minutes)
 }
 
 /** Todos los campos que ofrece KAROO BIOMECH (deben coincidir con res/xml/extension_info.xml). */
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
-    fun metric(id: String, f: (LiveState) -> MetricText?) = SingleMetricDynamicsType(extension, id, f)
+    fun metric(id: String, header: String, f: (LiveState) -> MetricText?) =
+        SingleMetricDynamicsType(extension, id, header, f)
     return listOf(
         GraphicDynamicsType(extension, "dyn_bilateral_carousel", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "dyn_cycle_main", FieldKind.PHASE),
-        metric("dyn_pco_left") { formatPco("PCO I (mm)", it.avg3?.pcoLeftMm) },
-        metric("dyn_pco_right") { formatPco("PCO D (mm)", it.avg3?.pcoRightMm) },
-        metric("dyn_power_phase_left") { formatRange("FP I (ini/fin)", it.avg3?.ppLeft) },
-        metric("dyn_power_phase_right") { formatRange("FP D (ini/fin)", it.avg3?.ppRight) },
-        metric("dyn_power_phase_arc_left") { formatArc("ARCO FP I (°)", it.avg3?.ppLeft?.arc) },
-        metric("dyn_power_phase_arc_right") { formatArc("ARCO FP D (°)", it.avg3?.ppRight?.arc) },
-        metric("dyn_ppp_left") { formatRange("PPP I (ini/fin)", it.avg3?.pppLeft) },
-        metric("dyn_ppp_right") { formatRange("PPP D (ini/fin)", it.avg3?.pppRight) },
-        metric("dyn_ppp_arc_left") { formatArc("ARCO PPP I (°)", it.avg3?.pppLeft?.arc) },
-        metric("dyn_ppp_arc_right") { formatArc("ARCO PPP D (°)", it.avg3?.pppRight?.arc) },
-        metric("dyn_standing_time") {
+        metric("dyn_pco_left", "PCO I (mm)") { formatPco("PCO I (mm)", it.avg3?.pcoLeftMm) },
+        metric("dyn_pco_right", "PCO D (mm)") { formatPco("PCO D (mm)", it.avg3?.pcoRightMm) },
+        metric("dyn_power_phase_left", "FP I (ini/fin)") { formatRange("FP I (ini/fin)", it.avg3?.ppLeft) },
+        metric("dyn_power_phase_right", "FP D (ini/fin)") { formatRange("FP D (ini/fin)", it.avg3?.ppRight) },
+        metric("dyn_power_phase_arc_left", "ARCO FP I (°)") { formatArc("ARCO FP I (°)", it.avg3?.ppLeft?.arc) },
+        metric("dyn_power_phase_arc_right", "ARCO FP D (°)") { formatArc("ARCO FP D (°)", it.avg3?.ppRight?.arc) },
+        metric("dyn_ppp_left", "PPP I (ini/fin)") { formatRange("PPP I (ini/fin)", it.avg3?.pppLeft) },
+        metric("dyn_ppp_right", "PPP D (ini/fin)") { formatRange("PPP D (ini/fin)", it.avg3?.pppRight) },
+        metric("dyn_ppp_arc_left", "ARCO PPP I (°)") { formatArc("ARCO PPP I (°)", it.avg3?.pppLeft?.arc) },
+        metric("dyn_ppp_arc_right", "ARCO PPP D (°)") { formatArc("ARCO PPP D (°)", it.avg3?.pppRight?.arc) },
+        metric("dyn_standing_time", "TIEMPO DE PIE") {
             val s = it.ride?.standingS ?: return@metric null
-            MetricText(header = "TIEMPO DE PIE", value = formatDurationMmSs(s), unit = "min")
+            MetricText(header = "TIEMPO DE PIE", value = formatDurationHm(s), unit = "h")
         },
-        metric("dyn_standing_time_pct") {
+        metric("dyn_standing_time_pct", "% DE PIE") {
             val pct = it.ride?.standingPct ?: return@metric null
             MetricText(header = "% DE PIE", value = String.format(Locale.US, "%.1f", pct), unit = "%")
         },
     )
 }
+```[cite: 5, 7, 13]
+
+### 2. `extension_info.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<ExtensionInfo
+    id="dinamicas_v2"
+    displayName="@string/extension_name"
+    icon="@drawable/ic_dinamicas"
+    scansDevices="false"
+    fitFile="true">
+
+    <!-- 1. Dinámica bilateral (carrusel rotatorio) -->
+    <DataType
+        typeId="dyn_bilateral_carousel"
+        displayName="@string/field_dyn_bilateral_carousel_name"
+        description="@string/field_dyn_bilateral_carousel_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <!-- 2. Ciclo dinámico -->
+    <DataType
+        typeId="dyn_cycle_main"
+        displayName="@string/field_dyn_cycle_main_name"
+        description="@string/field_dyn_cycle_main_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <!-- 3. PCO izquierda -->
+    <DataType
+        typeId="dyn_pco_left"
+        displayName="@string/field_dyn_pco_left_name"
+        description="@string/field_dyn_pco_left_desc"
+        graphical="true"
+        icon="@drawable/ic_pco" />
+
+    <!-- 4. PCO derecha -->
+    <DataType
+        typeId="dyn_pco_right"
+        displayName="@string/field_dyn_pco_right_name"
+        description="@string/field_dyn_pco_right_desc"
+        graphical="true"
+        icon="@drawable/ic_pco" />
+
+    <!-- 5. Fase de potencia izquierda (inicio/fin) -->
+    <DataType
+        typeId="dyn_power_phase_left"
+        displayName="@string/field_dyn_power_phase_left_name"
+        description="@string/field_dyn_power_phase_left_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 6. Fase de potencia derecha (inicio/fin) -->
+    <DataType
+        typeId="dyn_power_phase_right"
+        displayName="@string/field_dyn_power_phase_right_name"
+        description="@string/field_dyn_power_phase_right_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 7. Arco de fase izquierda -->
+    <DataType
+        typeId="dyn_power_phase_arc_left"
+        displayName="@string/field_dyn_power_phase_arc_left_name"
+        description="@string/field_dyn_power_phase_arc_left_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 8. Arco de fase derecha -->
+    <DataType
+        typeId="dyn_power_phase_arc_right"
+        displayName="@string/field_dyn_power_phase_arc_right_name"
+        description="@string/field_dyn_power_phase_arc_right_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 9. Pico de potencia izquierda (inicio/fin) -->
+    <DataType
+        typeId="dyn_ppp_left"
+        displayName="@string/field_dyn_ppp_left_name"
+        description="@string/field_dyn_ppp_left_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 10. Pico de potencia derecha (inicio/fin) -->
+    <DataType
+        typeId="dyn_ppp_right"
+        displayName="@string/field_dyn_ppp_right_name"
+        description="@string/field_dyn_ppp_right_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 11. Arco de pico de potencia izquierdo -->
+    <DataType
+        typeId="dyn_ppp_arc_left"
+        displayName="@string/field_dyn_ppp_arc_left_name"
+        description="@string/field_dyn_ppp_arc_left_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 12. Arco de pico de potencia derecho -->
+    <DataType
+        typeId="dyn_ppp_arc_right"
+        displayName="@string/field_dyn_ppp_arc_right_name"
+        description="@string/field_dyn_ppp_arc_right_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <!-- 13. Tiempo de pie -->
+    <DataType
+        typeId="dyn_standing_time"
+        displayName="@string/field_dyn_standing_time_name"
+        description="@string/field_dyn_standing_time_desc"
+        graphical="true"
+        icon="@drawable/ic_posicion" />
+
+    <!-- 14. Porcentaje de tiempo de pie -->
+    <DataType
+        typeId="dyn_standing_time_pct"
+        displayName="@string/field_dyn_standing_time_pct_name"
+        description="@string/field_dyn_standing_time_pct_desc"
+        graphical="true"
+        icon="@drawable/ic_posicion" />
+</ExtensionInfo>
+```[cite: 8]
+
+### 3. `strings.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Karoo Biomech</string>
+    <string name="app_name_v2">Karoo Biomech</string>
+    <string name="extension_name">KAROO BIOMECH</string>
+
+    <!-- Cadenas existentes del gráfico / compatibilidad temporal -->
+    <string name="dt_ciclo">Ciclo dinámico</string>
+    <string name="dt_ciclo_desc">Gráfico de bielas y dinámicas de pedaleo (rec.: caja grande, 4-6 filas)</string>
+    <string name="dt_fase">Fase de potencia</string>
+    <string name="dt_fase_desc">Arcos de fase de potencia y pico, izq. y der. (rec.: caja grande, 4-6 filas)</string>
+    <string name="dt_rotacion">Rotación dinámica</string>
+    <string name="dt_rotacion_desc">Campo independiente rotatorio de métricas configurables (rec.: 2-3 filas)</string>
+    <string name="dt_pco">PCO</string>
+    <string name="dt_pco_desc">Desplazamiento del centro de cada pedal (rec.: ancho completo, 2-3 filas)</string>
+    <string name="dt_posicion">Sentado / de pie</string>
+    <string name="dt_posicion_desc">Postura actual, barra y tiempos acumulados (rec.: ancho completo, 3-4 filas)</string>
+
+    <string name="dt_fp_izq">FP izq. (°)</string>
+    <string name="dt_fp_izq_desc">Amplitud de fase de potencia izquierda, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_fp_der">FP der. (°)</string>
+    <string name="dt_fp_der_desc">Amplitud de fase de potencia derecha, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_fpp_izq">FP pico izq. (°)</string>
+    <string name="dt_fpp_izq_desc">Amplitud de fase de potencia máxima izquierda, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_fpp_der">FP pico der. (°)</string>
+    <string name="dt_fpp_der_desc">Amplitud de fase de potencia máxima derecha, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_pco_izq">PCO izq. (mm)</string>
+    <string name="dt_pco_izq_desc">Desplazamiento del centro del pedal izquierdo, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_pco_der">PCO der. (mm)</string>
+    <string name="dt_pco_der_desc">Desplazamiento del centro del pedal derecho, media 3 s (rec.: cualquier caja)</string>
+    <string name="dt_pct_pie" formatted="false">% de pie</string>
+    <string name="dt_pct_pie_desc" formatted="false">Porcentaje del tiempo de pedaleo de pie en la actividad (rec.: cualquier caja)</string>
+    <string name="dt_veces_pie">Veces de pie</string>
+    <string name="dt_veces_pie_desc">Número de veces que te has puesto de pie en la actividad (rec.: cualquier caja)</string>
+
+    <string name="phase_crank_inner_title">Centro del círculo de biela</string>
+    <string name="phase_crank_inner_label">Letra I / D (clásico)</string>
+    <string name="phase_crank_inner_watts">Potencia en vatios (W)</string>
+    <string name="phase_crank_inner_ftp_pct" formatted="false">% de FTP (ref. 50 % FTP/pierna)</string>
+    <string name="phase_crank_inner_zone" formatted="false">Zona Z1–Z7 (ref. 50 % FTP/pierna)</string>
+
+    <!-- Catálogo final (14 campos en orden, nombres cortos para 1x1) -->
+    <!-- 1. Dinámica bilateral -->
+    <string name="field_dyn_bilateral_carousel_name">Dinámica bilateral</string>
+    <string name="field_dyn_bilateral_carousel_desc">Carrusel rotatorio de dinámicas entre ambas piernas. Conviene combinarlo con Ciclo dinámico arriba o abajo.</string>
+
+    <!-- 2. Ciclo dinámico -->
+    <string name="field_dyn_cycle_main_name">Ciclo dinámico</string>
+    <string name="field_dyn_cycle_main_desc">Ángulos y arcos de potencia por pierna en gráfico circular (° y mm).</string>
+
+    <!-- 3. PCO izquierda -->
+    <string name="field_dyn_pco_left_name">PCO I (mm)</string>
+    <string name="field_dyn_pco_left_desc">Desplazamiento lateral del centro de presión en milímetros (mm, pierna izquierda).</string>
+
+    <!-- 4. PCO derecha -->
+    <string name="field_dyn_pco_right_name">PCO D (mm)</string>
+    <string name="field_dyn_pco_right_desc">Desplazamiento lateral del centro de presión en milímetros (mm, pierna derecha).</string>
+
+    <!-- 5. Fase de potencia izquierda -->
+    <string name="field_dyn_power_phase_left_name">FP I (ini/fin °)</string>
+    <string name="field_dyn_power_phase_left_desc">Rango completo de inicio y fin de entrega de potencia en grados (°, pierna izquierda).</string>
+
+    <!-- 6. Fase de potencia derecha -->
+    <string name="field_dyn_power_phase_right_name">FP D (ini/fin °)</string>
+    <string name="field_dyn_power_phase_right_desc">Rango completo de inicio y fin de entrega de potencia en grados (°, pierna derecha).</string>
+
+    <!-- 7. Arco de fase izquierda -->
+    <string name="field_dyn_power_phase_arc_left_name">Arco FP I (°)</string>
+    <string name="field_dyn_power_phase_arc_left_desc">Amplitud angular total de la fase de potencia en grados (°, pierna izquierda).</string>
+
+    <!-- 8. Arco de fase derecha -->
+    <string name="field_dyn_power_phase_arc_right_name">Arco FP D (°)</string>
+    <string name="field_dyn_power_phase_arc_right_desc">Amplitud angular total de la fase de potencia en grados (°, pierna derecha).</string>
+
+    <!-- 9. Pico de potencia izquierda -->
+    <string name="field_dyn_ppp_left_name">PPP I (ini/fin °)</string>
+    <string name="field_dyn_ppp_left_desc">Rango completo de inicio y fin del pico de potencia en grados (°, pierna izquierda).</string>
+
+    <!-- 10. Pico de potencia derecha -->
+    <string name="field_dyn_ppp_right_name">PPP D (ini/fin °)</string>
+    <string name="field_dyn_ppp_right_desc">Rango completo de inicio y fin del pico de potencia en grados (°, pierna derecha).</string>
+
+    <!-- 11. Arco de pico de potencia izquierdo -->
+    <string name="field_dyn_ppp_arc_left_name">Arco PPP I (°)</string>
+    <string name="field_dyn_ppp_arc_left_desc">Amplitud angular del pico de potencia en grados (°, pierna izquierda).</string>
+
+    <!-- 12. Arco de pico de potencia derecho -->
+    <string name="field_dyn_ppp_arc_right_name">Arco PPP D (°)</string>
+    <string name="field_dyn_ppp_arc_right_desc">Amplitud angular del pico de potencia en grados (°, pierna derecha).</string>
+
+    <!-- 13. Tiempo de pie -->
+    <string name="field_dyn_standing_time_name">T. de pie (h:mm)</string>
+    <string name="field_dyn_standing_time_desc">Tiempo acumulado pedaleando de pie (horas:minutos).</string>
+
+    <!-- 14. Porcentaje de tiempo de pie -->
+    <string name="field_dyn_standing_time_pct_name" formatted="false">% de pie (%)</string>
+    <string name="field_dyn_standing_time_pct_desc" formatted="false">Porcentaje del tiempo pedaleando de pie respecto al total (%).</string>
+</resources>
