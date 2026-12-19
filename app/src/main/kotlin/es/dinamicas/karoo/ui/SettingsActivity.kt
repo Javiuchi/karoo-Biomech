@@ -35,7 +35,7 @@ private enum class PedalSettingsSection {
     LIVE_TEST,
 }
 
-/** Vinculación manual de dispositivo ANT+ y prueba/diagnóstico en vivo. */
+/** Filtro de ID ANT+ (Auto / Fijado) y prueba/diagnóstico en vivo. */
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
@@ -83,6 +83,18 @@ class SettingsActivity : Activity() {
         rebuildUi(savedScrollY = currentY)
     }
 
+    private fun channelStatusLabel(status: AntLinkStatus): String = when (status) {
+        AntLinkStatus.STARTING -> "Iniciando ANT+"
+        AntLinkStatus.SEARCHING -> "Buscando medidor"
+        AntLinkStatus.TRACKING -> "Conectado"
+        AntLinkStatus.NO_CHANNEL -> "Sin canales ANT+ libres"
+        AntLinkStatus.NO_ANT_SERVICE -> "Sin servicio ANT+"
+        AntLinkStatus.STOPPED -> "Canal cerrado"
+    }
+
+    private fun filterLabel(deviceNumber: Int): String =
+        if (deviceNumber > 0) "Filtro #$deviceNumber" else "Auto (ID 0)"
+
     private fun renderScanList(container: LinearLayout) {
         val cyan = Color.rgb(21, 78, 138)
         val green = Color.rgb(15, 118, 110)
@@ -106,19 +118,19 @@ class SettingsActivity : Activity() {
 
         if (foundMeters.isNotEmpty()) {
             container.addFull(
-                bodyText("Sensores detectados (pulsa para asociar):", quiet = false).apply {
+                bodyText("Emisores detectados (pulsa para fijar filtro):", quiet = false).apply {
                     typeface = Typeface.DEFAULT_BOLD
                     setPadding(0, dpi(8), 0, dpi(4))
                 },
             )
             foundMeters.forEach { meter ->
-                val isLinked = prefs.deviceNumber == meter.deviceNumber
+                val isFiltered = prefs.deviceNumber == meter.deviceNumber
                 val dynTag = if (meter.sendsDynamics) " · Dinámicas OK" else " · Solo potencia"
                 container.addFull(
                     modernButton(
-                        text = if (isLinked) "✓ ${meter.label}$dynTag (Asociado)" else "${meter.label}$dynTag",
-                        selected = isLinked,
-                        accent = if (isLinked) green else cyan,
+                        text = if (isFiltered) "✓ ${meter.label}$dynTag (Filtro activo)" else "Fijar ${meter.label}$dynTag",
+                        selected = isFiltered,
+                        accent = if (isFiltered) green else cyan,
                     ) {
                         selectMeter(meter.deviceNumber)
                     }.apply {
@@ -197,21 +209,9 @@ class SettingsActivity : Activity() {
                 currentState = st
                 val n = st.now
                 val dn = prefs.deviceNumber
-                val modeTxt = when {
-                    dn > 0 -> "ID fijado #$dn"
-                    st.status == AntLinkStatus.TRACKING -> "Auto (sin ID fijado · señal activa)"
-                    else -> "Auto (sin ID fijado)"
-                }
-                val stTxt = when (st.status) {
-                    AntLinkStatus.STARTING -> "Iniciando ANT+"
-                    AntLinkStatus.SEARCHING -> "Buscando medidor"
-                    AntLinkStatus.TRACKING -> "Conectado"
-                    AntLinkStatus.NO_CHANNEL -> "Sin canales ANT+ libres"
-                    AntLinkStatus.NO_ANT_SERVICE -> "Sin servicio ANT+"
-                    AntLinkStatus.STOPPED -> "Detenido"
-                }
+                val stTxt = channelStatusLabel(st.status)
                 liveStatusView?.text =
-                    "$modeTxt · $stTxt\n" +
+                    "Filtro: ${filterLabel(dn)} · Canal: $stTxt\n" +
                         "Potencia: ${n.powerW ?: "—"} W\n" +
                         "Cadencia: ${n.cadenceRpm ?: "—"} rpm\n" +
                         "Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
@@ -265,30 +265,30 @@ class SettingsActivity : Activity() {
         val green = Color.rgb(15, 118, 110)
         val liveNow = AntController.live.value
         val detectedId = AntController.lastDetectedDeviceNumber
-        val autoTracking = prefs.deviceNumber == 0 && liveNow.status == AntLinkStatus.TRACKING
+        val tracking = liveNow.status == AntLinkStatus.TRACKING
 
         val topCard = cardContainer(accentBorder = true).apply {
-            addFull(titleText("VINCULACIÓN DISPOSITIVO"))
+            addFull(titleText("FILTRO DE POTENCIÓMETRO ANT+"))
         }
         root.addCard(topCard)
 
-        val linkSummary = when {
-            prefs.deviceNumber > 0 -> "ID fijado #${prefs.deviceNumber}"
-            autoTracking -> "Auto (sin ID fijado · señal activa)"
-            else -> "Auto (sin ID fijado)"
+        val linkSummary = if (prefs.deviceNumber > 0) {
+            "Filtro #${prefs.deviceNumber} · ${if (tracking) "Conectado" else "Buscando"}"
+        } else {
+            "Auto (ID 0) · ${if (tracking) "Enganchado" else "Sin señal"}"
         }
 
         addSectionBlock(
             root = root,
             section = PedalSettingsSection.LINK_AND_ID,
-            title = "Selección manual de pedales ANT+",
+            title = "Modo de detección y filtro por ID",
             summary = linkSummary,
             accent = cyan,
             hasActiveOption = prefs.deviceNumber > 0,
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Desvincular quita el ID fijado y deja el canal en modo automático (la prueba sigue pudiendo enganchar por autodetección).",
+                    "En ANT+ no hay sesión bloqueada: Auto (0) engancha cualquier medidor cercano y Fijar ID filtra solo ese número. Volver a Auto no corta el ANT+ (para cerrar el canal usa Detener prueba).",
                     quiet = true,
                 ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
             )
@@ -296,7 +296,7 @@ class SettingsActivity : Activity() {
             if (prefs.deviceNumber == 0 && detectedId > 0) {
                 box.addFull(
                     modernButton(
-                        text = "Vincular pedal activo ahora (ID #$detectedId)",
+                        text = "Fijar filtro al medidor detectado (#$detectedId)",
                         selected = false,
                         accent = green,
                     ) {
@@ -332,7 +332,7 @@ class SettingsActivity : Activity() {
             if (prefs.deviceNumber > 0) {
                 box.addFull(
                     modernButton(
-                        text = "Desvincular sensor actual\n(ID #${prefs.deviceNumber})",
+                        text = "Volver a Automático\n(quitar filtro #${prefs.deviceNumber})",
                         selected = false,
                         accent = amber,
                     ) {
@@ -350,8 +350,8 @@ class SettingsActivity : Activity() {
 
             box.addFull(
                 stepperCard(
-                    title = if (prefs.deviceNumber == 0) "ID manual: auto (0)" else "ID manual: #${prefs.deviceNumber}",
-                    subtitle = "Ajuste directo del ID ANT+ (0–65535)",
+                    title = if (prefs.deviceNumber == 0) "Filtro: Auto (0)" else "Filtro: #${prefs.deviceNumber}",
+                    subtitle = "0 = automático · 1–65535 = filtrar ID concreto",
                     onMinus = {
                         selectMeter((prefs.deviceNumber - 1).coerceAtLeast(0))
                     },
@@ -362,7 +362,12 @@ class SettingsActivity : Activity() {
             )
         }
 
-        val testSummary = if (scanActive) "Prueba activa" else if (autoTracking) "Señal auto" else "En espera"
+        val testSummary = when {
+            scanActive && tracking -> "Prueba activa · Conectado"
+            scanActive -> "Prueba activa · Buscando"
+            tracking -> "Enlace activo (Auto)"
+            else -> "En espera"
+        }
 
         addSectionBlock(
             root = root,
@@ -374,13 +379,13 @@ class SettingsActivity : Activity() {
         ) { box ->
             box.addFull(
                 bodyText(
-                    "Comprueba el enlace ANT+, las dinámicas, la vista en vivo y los contadores de tramas.",
+                    "Abre el canal de prueba para verificar señal, dinámicas y contadores. Al detenerla se libera este bloque de prueba.",
                     quiet = true,
                 ).apply { setPadding(0, 0, 0, dpi(6)) },
             )
             box.addFull(
                 modernButton(
-                    text = if (scanActive) "Detener prueba" else "Iniciar prueba",
+                    text = if (scanActive) "Detener prueba (cerrar canal)" else "Iniciar prueba",
                     selected = scanActive,
                     accent = if (scanActive) amber else green,
                 ) {
@@ -660,20 +665,16 @@ class SettingsActivity : Activity() {
             val rightMargin = dp(12f)
             val availW = max(20f, rectF.right - leftX - rightMargin)
 
-            val idLabel = when {
-                deviceNumber > 0 -> "ID #$deviceNumber"
-                status == AntLinkStatus.TRACKING -> "AUTO · SEÑAL"
-                else -> "AUTO"
-            }
+            val filterTxt = if (deviceNumber > 0) "FILTRO #$deviceNumber" else "AUTO (0)"
             val stateLabel = when (status) {
-                AntLinkStatus.TRACKING -> "ENLACE ACTIVO"
+                AntLinkStatus.TRACKING -> "CANAL CONECTADO"
                 AntLinkStatus.SEARCHING -> "BUSCANDO"
                 AntLinkStatus.STARTING -> "INICIANDO"
                 AntLinkStatus.NO_CHANNEL -> "SIN CANAL"
                 AntLinkStatus.NO_ANT_SERVICE -> "SIN ANT+"
-                AntLinkStatus.STOPPED -> "EN ESPERA"
+                AntLinkStatus.STOPPED -> "CANAL CERRADO"
             }
-            val titleLine = "$idLabel · $stateLabel"
+            val titleLine = "$filterTxt · $stateLabel"
             val dynTxt = if (hasDynamics) "FP/PICO/PCO OK" else "SIN DINÁMICAS"
             val subLine = "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt"
 
