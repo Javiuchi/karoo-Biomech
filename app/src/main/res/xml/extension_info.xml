@@ -27,8 +27,7 @@
         typeId="dyn_pco_left"
         displayName="@string/field_dyn_pco_left_name"
         description="@string/field_dyn_pco_left_desc"
-        graphical="false"
-        previewValue="3"
+        graphical="true"
         icon="@drawable/ic_pco" />
 
     <!-- 4. PCO derecha -->
@@ -36,26 +35,23 @@
         typeId="dyn_pco_right"
         displayName="@string/field_dyn_pco_right_name"
         description="@string/field_dyn_pco_right_desc"
-        graphical="false"
-        previewValue="-2"
+        graphical="true"
         icon="@drawable/ic_pco" />
 
-    <!-- 5. Fase de potencia izquierda -->
+    <!-- 5. Fase de potencia izquierda (inicio/fin) -->
     <DataType
         typeId="dyn_power_phase_left"
         displayName="@string/field_dyn_power_phase_left_name"
         description="@string/field_dyn_power_phase_left_desc"
-        graphical="false"
-        previewValue="355"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 6. Fase de potencia derecha -->
+    <!-- 6. Fase de potencia derecha (inicio/fin) -->
     <DataType
         typeId="dyn_power_phase_right"
         displayName="@string/field_dyn_power_phase_right_name"
         description="@string/field_dyn_power_phase_right_desc"
-        graphical="false"
-        previewValue="352"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
     <!-- 7. Arco de fase izquierda -->
@@ -63,8 +59,7 @@
         typeId="dyn_power_phase_arc_left"
         displayName="@string/field_dyn_power_phase_arc_left_name"
         description="@string/field_dyn_power_phase_arc_left_desc"
-        graphical="false"
-        previewValue="185"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
     <!-- 8. Arco de fase derecha -->
@@ -72,26 +67,23 @@
         typeId="dyn_power_phase_arc_right"
         displayName="@string/field_dyn_power_phase_arc_right_name"
         description="@string/field_dyn_power_phase_arc_right_desc"
-        graphical="false"
-        previewValue="190"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 9. Pico de potencia izquierda -->
+    <!-- 9. Pico de potencia izquierda (inicio/fin) -->
     <DataType
         typeId="dyn_ppp_left"
         displayName="@string/field_dyn_ppp_left_name"
         description="@string/field_dyn_ppp_left_desc"
-        graphical="false"
-        previewValue="52"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 10. Pico de potencia derecha -->
+    <!-- 10. Pico de potencia derecha (inicio/fin) -->
     <DataType
         typeId="dyn_ppp_right"
         displayName="@string/field_dyn_ppp_right_name"
         description="@string/field_dyn_ppp_right_desc"
-        graphical="false"
-        previewValue="55"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
     <!-- 11. Arco de pico de potencia izquierdo -->
@@ -99,8 +91,7 @@
         typeId="dyn_ppp_arc_left"
         displayName="@string/field_dyn_ppp_arc_left_name"
         description="@string/field_dyn_ppp_arc_left_desc"
-        graphical="false"
-        previewValue="75"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
     <!-- 12. Arco de pico de potencia derecho -->
@@ -108,8 +99,7 @@
         typeId="dyn_ppp_arc_right"
         displayName="@string/field_dyn_ppp_arc_right_name"
         description="@string/field_dyn_ppp_arc_right_desc"
-        graphical="false"
-        previewValue="80"
+        graphical="true"
         icon="@drawable/ic_fase" />
 
     <!-- 13. Tiempo de pie -->
@@ -117,8 +107,7 @@
         typeId="dyn_standing_time"
         displayName="@string/field_dyn_standing_time_name"
         description="@string/field_dyn_standing_time_desc"
-        graphical="false"
-        previewValue="300"
+        graphical="true"
         icon="@drawable/ic_posicion" />
 
     <!-- 14. Porcentaje de tiempo de pie -->
@@ -126,7 +115,6 @@
         typeId="dyn_standing_time_pct"
         displayName="@string/field_dyn_standing_time_pct_name"
         description="@string/field_dyn_standing_time_pct_desc"
-        graphical="false"
-        previewValue="12"
+        graphical="true"
         icon="@drawable/ic_posicion" />
 </ExtensionInfo>

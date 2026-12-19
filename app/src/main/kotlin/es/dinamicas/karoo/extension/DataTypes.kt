@@ -5,6 +5,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
@@ -19,11 +24,8 @@ import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
 import es.dinamicas.karoo.v2.R
 import io.hammerhead.karooext.extension.DataTypeImpl
-import io.hammerhead.karooext.internal.Emitter
 import io.hammerhead.karooext.internal.ViewEmitter
-import io.hammerhead.karooext.models.DataPoint
 import io.hammerhead.karooext.models.DataType
-import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.UpdateGraphicConfig
 import io.hammerhead.karooext.models.ViewConfig
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -59,33 +62,145 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
     }
 }
 
-/** Campo numérico: un único valor que el Karoo pinta con su estilo. */
-class NumericDynamicsType(
-    private val context: Context,
+private data class MetricText(
+    val header: String,
+    val value: String,
+    val unit: String = "",
+    val compactRange: Boolean = false,
+)
+
+/** Campo individual 1x1 dibujado con unidad explícita y auto-ajuste para rangos sin espacios. */
+class SingleMetricDynamicsType(
     extension: String,
     typeId: String,
-    private val value: (LiveState) -> Double?,
+    private val formatter: (LiveState) -> MetricText?,
 ) : DataTypeImpl(extension, typeId) {
 
-    override fun startStream(emitter: Emitter<StreamState>) {
-        val holder = "stream-$typeId-${UUID.randomUUID()}"
-        AntController.acquire(context, holder)
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+        emitter.onNext(UpdateGraphicConfig(showHeader = false))
+        val holder = "metric-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        scope.launch {
-            AntController.live.collect { st ->
-                val v = value(st)
-                val out = when {
-                    v != null && !v.isNaN() -> StreamState.Streaming(DataPoint(dataTypeId, mapOf(DataType.Field.SINGLE to v)))
-                    st.status == AntLinkStatus.TRACKING -> StreamState.NotAvailable
-                    else -> StreamState.Searching
-                }
-                emitter.onNext(out)
+        val mutex = Mutex()
+        var lastSig: String? = null
+
+        suspend fun render(state: LiveState, force: Boolean = false) {
+            mutex.withLock {
+                val (w, h) = config.viewSize
+                if (w <= 8 || h <= 8) return
+                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val metric = formatter(state)
+                val sig = "$w|$h|$night|${state.status}|${metric?.header}|${metric?.value}|${metric?.unit}"
+                if (!force && sig == lastSig) return
+
+                val bmp = drawMetricBitmap(
+                    widthPx = w,
+                    heightPx = h,
+                    night = night,
+                    status = state.status,
+                    metric = metric,
+                )
+                val rv = RemoteViews(context.packageName, R.layout.field_image)
+                rv.setImageViewBitmap(R.id.field_image, bmp)
+                emitter.updateView(rv)
+                lastSig = sig
             }
         }
+
+        if (config.preview) {
+            scope.launch {
+                render(GraphicDynamicsType.PREVIEW, force = true)
+                while (true) {
+                    delay(1_000L)
+                    render(GraphicDynamicsType.PREVIEW, force = false)
+                }
+            }
+        } else {
+            AntController.acquire(context, holder)
+            scope.launch {
+                AntController.live.collect { render(it, force = false) }
+            }
+        }
+
         emitter.setCancellable {
             scope.cancel()
-            AntController.release(holder)
+            if (!config.preview) AntController.release(holder)
         }
+    }
+
+    private fun fitTextSize(paint: Paint, text: String, maxWidth: Float, preferred: Float, minSize: Float): Float {
+        if (maxWidth <= 4f) return minSize
+        var size = preferred
+        paint.textSize = size
+        while (size > minSize && paint.measureText(text) > maxWidth) {
+            size -= 0.5f
+            paint.textSize = size
+        }
+        return size
+    }
+
+    private fun drawMetricBitmap(
+        widthPx: Int,
+        heightPx: Int,
+        night: Boolean,
+        status: AntLinkStatus,
+        metric: MetricText?,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = if (night) Color.rgb(14, 18, 24) else Color.rgb(240, 244, 248)
+        val fg = if (night) Color.rgb(242, 246, 250) else Color.rgb(18, 24, 32)
+        val muted = if (night) Color.rgb(154, 168, 186) else Color.rgb(92, 106, 124)
+        canvas.drawColor(bg)
+
+        val padX = widthPx * 0.06f
+        val padY = heightPx * 0.08f
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = muted
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.LEFT
+        }
+        val headerText = metric?.header.orEmpty()
+        val headerSize = fitTextSize(headerPaint, headerText, widthPx - padX * 2f, heightPx * 0.20f, heightPx * 0.11f)
+        headerPaint.textSize = headerSize
+        canvas.drawText(headerText, padX, padY + headerSize * 0.85f, headerPaint)
+
+        val fallback = when (status) {
+            AntLinkStatus.TRACKING -> "—"
+            AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> "BUSC."
+            else -> "OFF"
+        }
+        val valueStr = metric?.value ?: fallback
+        val unitStr = if (metric != null) metric.unit else ""
+
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fg
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+        }
+        val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = muted
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+
+        val unitSize = if (unitStr.isNotEmpty()) heightPx * 0.24f else 0f
+        unitPaint.textSize = unitSize
+        val unitGap = if (unitStr.isNotEmpty()) widthPx * 0.03f else 0f
+        val unitWidth = if (unitStr.isNotEmpty()) unitPaint.measureText(unitStr) + unitGap else 0f
+
+        val maxValueWidth = max(12f, widthPx - padX * 2f - unitWidth)
+        val preferredValue = if (metric?.compactRange == true) heightPx * 0.36f else heightPx * 0.48f
+        val minValue = heightPx * 0.18f
+        val valueSize = fitTextSize(valuePaint, valueStr, maxValueWidth, preferredValue, minValue)
+        valuePaint.textSize = valueSize
+
+        val baselineY = heightPx - padY - (heightPx * 0.04f)
+        if (unitStr.isNotEmpty()) {
+            canvas.drawText(unitStr, widthPx - padX, baselineY, unitPaint)
+        }
+        canvas.drawText(valueStr, widthPx - padX - unitWidth, baselineY, valuePaint)
+        return bmp
     }
 }
 
@@ -312,35 +427,64 @@ class GraphicDynamicsType(
         val PREVIEW: LiveState by lazy {
             val s = Snapshot(
                 timeMs = 0L, powerW = 235, cadenceRpm = 88, balanceRightPct = 51, position = RiderPosition.SEATED,
-                pcoLeftMm = -2, pcoRightMm = 9,
-                ppLeft = Angles(354.0, 205.0), pppLeft = Angles(52.0, 78.0),
-                ppRight = Angles(352.0, 208.0), pppRight = Angles(55.0, 80.0),
+                pcoLeftMm = -3, pcoRightMm = 2,
+                ppLeft = Angles(338.0, 205.0), pppLeft = Angles(55.0, 152.0),
+                ppRight = Angles(342.0, 202.0), pppRight = Angles(60.0, 148.0),
             )
             LiveState(
                 status = AntLinkStatus.TRACKING, now = s, avg3 = s, avg10 = s,
-                ride = SegmentSummary(recordedS = 3600, pedalingS = 3400, seatedS = 3100, standingS = 300, standCount = 9),
+                ride = SegmentSummary(recordedS = 3600, pedalingS = 3400, seatedS = 3100, standingS = 252, standCount = 14),
             )
         }
     }
 }
 
+private fun formatPco(header: String, mm: Int?): MetricText? {
+    mm ?: return null
+    val sign = if (mm > 0) "+" else ""
+    return MetricText(header = header, value = "$sign$mm", unit = "mm")
+}
+
+private fun formatRange(header: String, angles: Angles?): MetricText? {
+    angles ?: return null
+    val start = angles.start.roundToInt()
+    val end = angles.end.roundToInt()
+    return MetricText(header = header, value = "${start}°/${end}°", compactRange = true)
+}
+
+private fun formatArc(header: String, deg: Double?): MetricText? {
+    deg ?: return null
+    return MetricText(header = header, value = "${deg.roundToInt()}°")
+}
+
+private fun formatDurationMmSs(seconds: Int?): String {
+    val s = (seconds ?: 0).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
+}
+
 /** Todos los campos que ofrece KAROO BIOMECH (deben coincidir con res/xml/extension_info.xml). */
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
-    fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
+    fun metric(id: String, f: (LiveState) -> MetricText?) = SingleMetricDynamicsType(extension, id, f)
     return listOf(
         GraphicDynamicsType(extension, "dyn_bilateral_carousel", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "dyn_cycle_main", FieldKind.PHASE),
-        num("dyn_pco_left") { it.avg3?.pcoLeftMm?.toDouble() },
-        num("dyn_pco_right") { it.avg3?.pcoRightMm?.toDouble() },
-        num("dyn_power_phase_left") { it.avg3?.ppLeft?.start },
-        num("dyn_power_phase_right") { it.avg3?.ppRight?.start },
-        num("dyn_power_phase_arc_left") { it.avg3?.ppLeft?.arc },
-        num("dyn_power_phase_arc_right") { it.avg3?.ppRight?.arc },
-        num("dyn_ppp_left") { it.avg3?.pppLeft?.start },
-        num("dyn_ppp_right") { it.avg3?.pppRight?.start },
-        num("dyn_ppp_arc_left") { it.avg3?.pppLeft?.arc },
-        num("dyn_ppp_arc_right") { it.avg3?.pppRight?.arc },
-        num("dyn_standing_time") { it.ride?.standingS?.toDouble() },
-        num("dyn_standing_time_pct") { it.ride?.standingPct },
+        metric("dyn_pco_left") { formatPco("PCO I (mm)", it.avg3?.pcoLeftMm) },
+        metric("dyn_pco_right") { formatPco("PCO D (mm)", it.avg3?.pcoRightMm) },
+        metric("dyn_power_phase_left") { formatRange("FP I (ini/fin)", it.avg3?.ppLeft) },
+        metric("dyn_power_phase_right") { formatRange("FP D (ini/fin)", it.avg3?.ppRight) },
+        metric("dyn_power_phase_arc_left") { formatArc("ARCO FP I (°)", it.avg3?.ppLeft?.arc) },
+        metric("dyn_power_phase_arc_right") { formatArc("ARCO FP D (°)", it.avg3?.ppRight?.arc) },
+        metric("dyn_ppp_left") { formatRange("PPP I (ini/fin)", it.avg3?.pppLeft) },
+        metric("dyn_ppp_right") { formatRange("PPP D (ini/fin)", it.avg3?.pppRight) },
+        metric("dyn_ppp_arc_left") { formatArc("ARCO PPP I (°)", it.avg3?.pppLeft?.arc) },
+        metric("dyn_ppp_arc_right") { formatArc("ARCO PPP D (°)", it.avg3?.pppRight?.arc) },
+        metric("dyn_standing_time") {
+            val s = it.ride?.standingS ?: return@metric null
+            MetricText(header = "TIEMPO DE PIE", value = formatDurationMmSs(s), unit = "min")
+        },
+        metric("dyn_standing_time_pct") {
+            val pct = it.ride?.standingPct ?: return@metric null
+            MetricText(header = "% DE PIE", value = String.format(Locale.US, "%.1f", pct), unit = "%")
+        },
     )
 }
