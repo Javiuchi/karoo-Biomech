@@ -131,10 +131,10 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun slotShortLabel(index: Int): String = when (index) {
-        0 -> "IZQ"
-        1 -> "C-I"
-        2 -> "C-D"
-        else -> "DER"
+        0 -> "Izquierda"
+        1 -> "Centro izquierda"
+        2 -> "Centro derecha"
+        else -> "Derecha"
     }
 
     private fun shortFieldTitle(id: DynamicFieldId): String = when (id) {
@@ -636,7 +636,7 @@ class PhaseFieldsActivity : Activity() {
                 val slotBox = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+                    setPadding(dpi(5), dpi(4), dpi(5), dpi(4))
                     val selected = safeSlot == i
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
@@ -648,7 +648,7 @@ class PhaseFieldsActivity : Activity() {
                     addView(
                         TextView(this@PhaseFieldsActivity).apply {
                             text = slotShortLabel(i)
-                            textSize = 11f
+                            textSize = 10.5f
                             typeface = Typeface.DEFAULT_BOLD
                             setTextColor(fg)
                             maxLines = 1
@@ -658,7 +658,7 @@ class PhaseFieldsActivity : Activity() {
                     addView(
                         TextView(this@PhaseFieldsActivity).apply {
                             text = metric?.label ?: "Sin asignar"
-                            textSize = 12f
+                            textSize = 11.5f
                             setTextColor(fg)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
@@ -861,7 +861,6 @@ class PhaseFieldsActivity : Activity() {
             val r = min(w * 0.34f, h * 0.33f)
             val ringStroke = max(4f, r * 0.14f)
 
-            // 1) Círculo completo 360° de referencia + marcas cardinales
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.BUTT
             paint.strokeWidth = ringStroke
@@ -883,17 +882,14 @@ class PhaseFieldsActivity : Activity() {
                 )
             }
 
-            // 2) Determinar qué tramos se muestran (en Gráfico se ven ambos; en Grados manda angleMode)
             val drawPp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PP_ONLY
             val drawPpp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PPP_ONLY
 
-            // Ángulos en coordenadas Canvas (0° = derecha, -90° = arriba / 12h)
             val ppStart = -135f
             val ppSweep = 120f
             val pppStart = -108f
             val pppSweep = 56f
 
-            // 3) Renderizado según estilo elegido, manteniendo separación clara
             when (style) {
                 DynamicCycleStyle.MINIMAL_ARC -> {
                     if (drawPp) {
@@ -956,7 +952,6 @@ class PhaseFieldsActivity : Activity() {
                 }
             }
 
-            // 4) Etiquetas de grados limpias y sin solaparse con los arcos
             if (showAngles && angleMode != AngleDisplayMode.NONE) {
                 textPaint.textSize = dp(10.5f)
                 if (drawPp) {
