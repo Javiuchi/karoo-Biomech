@@ -137,6 +137,22 @@ class PhaseFieldsActivity : Activity() {
         else -> "Derecha"
     }
 
+    private fun slotLabelColor(index: Int, night: Boolean): Int = if (night) {
+        when (index) {
+            0 -> Color.rgb(79, 195, 247)    // Azul celeste
+            1 -> Color.rgb(105, 240, 174)   // Verde menta
+            2 -> Color.rgb(255, 213, 79)    // Ámbar / dorado
+            else -> Color.rgb(206, 147, 216) // Lavanda
+        }
+    } else {
+        when (index) {
+            0 -> Color.rgb(2, 119, 189)
+            1 -> Color.rgb(0, 121, 107)
+            2 -> Color.rgb(178, 106, 0)
+            else -> Color.rgb(106, 27, 154)
+        }
+    }
+
     private fun shortFieldTitle(id: DynamicFieldId): String = when (id) {
         DynamicFieldId.BALANCE -> "Balance I/D"
         DynamicFieldId.PCO -> "PCO"
@@ -633,24 +649,24 @@ class PhaseFieldsActivity : Activity() {
                 val i = rowStart + offset
                 if (i >= BottomStripMetric.MAX_STRIP_METRICS) break
                 val metric = activeRow.getOrNull(i)
+                val slotAccent = slotLabelColor(i, night)
+                val selected = safeSlot == i
                 val slotBox = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dpi(5), dpi(4), dpi(5), dpi(4))
-                    val selected = safeSlot == i
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dp(8f)
-                        setColor(if (selected) accent else if (night) Color.rgb(22, 29, 40) else Color.rgb(225, 232, 240))
-                        setStroke(max(1, dpi(2)), accent)
+                        setColor(if (night) Color.rgb(22, 29, 40) else Color.rgb(225, 232, 240))
+                        setStroke(if (selected) max(2, dpi(3)) else max(1, dpi(2)), if (selected) slotAccent else accent)
                     }
-                    val fg = if (selected) Color.BLACK else labelColor
                     addView(
                         TextView(this@PhaseFieldsActivity).apply {
                             text = slotShortLabel(i)
-                            textSize = 10.5f
+                            textSize = 12.5f
                             typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(fg)
+                            setTextColor(slotAccent)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                         },
@@ -659,7 +675,7 @@ class PhaseFieldsActivity : Activity() {
                         TextView(this@PhaseFieldsActivity).apply {
                             text = metric?.label ?: "Sin asignar"
                             textSize = 11.5f
-                            setTextColor(fg)
+                            setTextColor(labelColor)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                         },
