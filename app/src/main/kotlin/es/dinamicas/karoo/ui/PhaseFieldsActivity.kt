@@ -1,6 +1,7 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import es.dinamicas.karoo.data.AngleDisplayMode
 import es.dinamicas.karoo.data.ArcSecondaryMode
@@ -25,12 +27,6 @@ private enum class PhaseScreen {
     FIELD_SELECTION,
     FIELD_CONFIGS_HUB,
     FIELD_ROTATION,
-    CFG_BALANCE,
-    CFG_PCO,
-    CFG_SMOOTH,
-    CFG_TE,
-    CFG_FP,
-    CFG_PPP,
     CYCLE_STYLE,
     CYCLE_ANGLES,
     CYCLE_STRIPS,
@@ -64,13 +60,6 @@ class PhaseFieldsActivity : Activity() {
                 if (focusMode == SECTION_DYNAMIC_FIELD) null else PhaseScreen.ROOT
             PhaseScreen.FIELD_SELECTION, PhaseScreen.FIELD_ROTATION ->
                 if (focusMode == SECTION_DYNAMIC_FIELD) PhaseScreen.FIELD_CONFIGS_HUB else PhaseScreen.ROOT
-            PhaseScreen.CFG_BALANCE,
-            PhaseScreen.CFG_PCO,
-            PhaseScreen.CFG_SMOOTH,
-            PhaseScreen.CFG_TE,
-            PhaseScreen.CFG_FP,
-            PhaseScreen.CFG_PPP,
-            -> PhaseScreen.FIELD_CONFIGS_HUB
             PhaseScreen.CYCLE_STYLE ->
                 if (focusMode == SECTION_DYNAMIC_CYCLE) null else PhaseScreen.ROOT
             PhaseScreen.CYCLE_ANGLES, PhaseScreen.CYCLE_STRIPS ->
@@ -129,9 +118,6 @@ class PhaseFieldsActivity : Activity() {
         else -> "DER"
     }
 
-    private fun stripSummary(metrics: List<BottomStripMetric>): String =
-        if (metrics.isEmpty()) "Sin asignar" else metrics.joinToString(" · ") { it.tag }
-
     private fun shortFieldTitle(id: DynamicFieldId): String = when (id) {
         DynamicFieldId.BALANCE -> "Balance I/D"
         DynamicFieldId.PCO -> "PCO"
@@ -178,12 +164,7 @@ class PhaseFieldsActivity : Activity() {
 
         when (currentScreen) {
             PhaseScreen.ROOT -> {
-                addHeader(
-                    root = root,
-                    title = "DINÁMICAS",
-                    subtitle = "Guardado al instante",
-                    showBack = false,
-                )
+                addHeader(root, "DINÁMICAS", "Guardado al instante")
                 addNavCard(
                     root = root,
                     title = "Campos dinámicos",
@@ -199,12 +180,7 @@ class PhaseFieldsActivity : Activity() {
             }
 
             PhaseScreen.FIELD_SELECTION -> {
-                addHeader(
-                    root = root,
-                    title = "Selección",
-                    subtitle = "Activa y ordena páginas",
-                    showBack = focusMode != SECTION_DYNAMIC_FIELD,
-                )
+                addHeader(root, "Selección", "Activa y ordena páginas")
                 addFieldTabs(root, active = PhaseScreen.FIELD_SELECTION, cyan = cyan, green = green, amber = amber)
                 val order = cfg.dynamicFieldOrder
                 order.forEachIndexed { index, fieldId ->
@@ -241,28 +217,52 @@ class PhaseFieldsActivity : Activity() {
             }
 
             PhaseScreen.FIELD_CONFIGS_HUB -> {
-                addHeader(
-                    root = root,
-                    title = "Campos",
-                    subtitle = "Métricas y opciones",
-                    showBack = focusMode != SECTION_DYNAMIC_FIELD,
-                )
+                addHeader(root, "Campos", "Métricas y opciones")
                 addFieldTabs(root, active = PhaseScreen.FIELD_CONFIGS_HUB, cyan = cyan, green = green, amber = amber)
-                addNavCard(root, "Balance", "Reparto I/D (50/50 = simétrico)", cyan) { navigate(PhaseScreen.CFG_BALANCE) }
-                addNavCard(root, "PCO", "Apoyo lateral (mm)", cyan) { navigate(PhaseScreen.CFG_PCO) }
-                addNavCard(root, "Suavidad de pedaleo", "Uniformidad 360°", cyan) { navigate(PhaseScreen.CFG_SMOOTH) }
-                addNavCard(root, "Eficiencia del par", "Fuerza útil en biela", cyan) { navigate(PhaseScreen.CFG_TE) }
-                addNavCard(root, "Fase de potencia (FP)", "Tramo de empuje", amber) { navigate(PhaseScreen.CFG_FP) }
-                addNavCard(root, "Pico de potencia (PPP)", "Núcleo de fuerza", amber) { navigate(PhaseScreen.CFG_PPP) }
+
+                addInlineMetricCard(root, "Balance", "Reparto I/D (50/50 = simétrico)", cyan) {
+                    addFull(compactOptionRow("Mostrar % medio debajo", prefs.showSecBalance, cyan, labelColor) {
+                        prefs.showSecBalance = !prefs.showSecBalance
+                        renderScreen()
+                    })
+                }
+                addInlineMetricCard(root, "PCO", "Apoyo lateral (mm)", cyan) {
+                    addFull(bodyText("Sin dato secundario.", quiet = true).apply {
+                        textSize = 11.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                }
+                addInlineMetricCard(root, "Suavidad de pedaleo", "Uniformidad 360°", cyan) {
+                    addFull(compactOptionRow("Mostrar media debajo", prefs.showSecSmoothness, cyan, labelColor) {
+                        prefs.showSecSmoothness = !prefs.showSecSmoothness
+                        renderScreen()
+                    })
+                }
+                addInlineMetricCard(root, "Eficiencia del par", "Fuerza útil en biela", cyan) {
+                    addFull(compactOptionRow("Mostrar media debajo", prefs.showSecTorqueEfficiency, cyan, labelColor) {
+                        prefs.showSecTorqueEfficiency = !prefs.showSecTorqueEfficiency
+                        renderScreen()
+                    })
+                }
+                addInlineMetricCard(root, "Fase de potencia (FP)", "Tramo de empuje", amber) {
+                    addArcModeChips("Longitud", prefs.fpSecondaryMode, amber) {
+                        prefs.fpSecondaryMode = it
+                        prefs.showSecFp = it != ArcSecondaryMode.NONE
+                        renderScreen()
+                    }
+                }
+                addInlineMetricCard(root, "Pico de potencia (PPP)", "Núcleo de fuerza", amber) {
+                    addArcModeChips("Longitud", prefs.pppSecondaryMode, amber) {
+                        prefs.pppSecondaryMode = it
+                        prefs.showSecPpp = it != ArcSecondaryMode.NONE
+                        renderScreen()
+                    }
+                }
             }
 
             PhaseScreen.FIELD_ROTATION -> {
-                addHeader(
-                    root = root,
-                    title = "Avance",
-                    subtitle = "Cambio en ruta",
-                    showBack = focusMode != SECTION_DYNAMIC_FIELD,
-                )
+                addHeader(root, "Avance", "Cambio en ruta")
                 addFieldTabs(root, active = PhaseScreen.FIELD_ROTATION, cyan = cyan, green = green, amber = amber)
                 root.addCard(compactOptionCard {
                     addFull(
@@ -291,20 +291,53 @@ class PhaseFieldsActivity : Activity() {
                         },
                     )
                     if (prefs.pageAutoLoop) {
+                        val currentSec = prefs.autoLoopSeconds.coerceIn(1, 15)
+                        val valueLabel = TextView(this@PhaseFieldsActivity).apply {
+                            text = "Intervalo: $currentSec s (1–15 s)"
+                            textSize = 12.5f
+                            typeface = Typeface.DEFAULT_BOLD
+                            setTextColor(labelColor)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            setPadding(dpi(2), dpi(8), dpi(2), dpi(4))
+                        }
+                        addFull(valueLabel)
+
+                        val seek = SeekBar(this@PhaseFieldsActivity).apply {
+                            max = 14
+                            progress = currentSec - 1
+                            progressTintList = ColorStateList.valueOf(cyan)
+                            thumbTintList = ColorStateList.valueOf(cyan)
+                            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                                    if (!fromUser) return
+                                    val sec = (progress + 1).coerceIn(1, 15)
+                                    valueLabel.text = "Intervalo: $sec s (1–15 s)"
+                                    prefs.autoLoopSeconds = sec
+                                }
+
+                                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                                override fun onStopTrackingTouch(bar: SeekBar?) {
+                                    renderScreen()
+                                }
+                            })
+                        }
+                        addFull(seek)
+
                         val row = LinearLayout(this@PhaseFieldsActivity).apply {
                             orientation = LinearLayout.HORIZONTAL
                             setPadding(0, dpi(6), 0, 0)
                         }
                         row.addView(
-                            miniBtn("−", cyan) {
-                                prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceAtLeast(2)
+                            miniBtn("− 1s", cyan) {
+                                prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceIn(1, 15)
                                 renderScreen()
                             },
                             LinearLayout.LayoutParams(0, dpi(34), 1f).apply { rightMargin = dpi(4) },
                         )
                         row.addView(
-                            miniBtn("+", cyan) {
-                                prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceAtMost(60)
+                            miniBtn("+ 1s", cyan) {
+                                prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceIn(1, 15)
                                 renderScreen()
                             },
                             LinearLayout.LayoutParams(0, dpi(34), 1f).apply { leftMargin = dpi(4) },
@@ -314,81 +347,8 @@ class PhaseFieldsActivity : Activity() {
                 })
             }
 
-            PhaseScreen.CFG_BALANCE -> {
-                addHeader(root, "Balance", "Opciones secundarias", showBack = true)
-                root.addCard(compactOptionCard {
-                    addFull(compactOptionRow("Mostrar % medio debajo", prefs.showSecBalance, cyan, labelColor) {
-                        prefs.showSecBalance = !prefs.showSecBalance
-                        renderScreen()
-                    })
-                })
-            }
-
-            PhaseScreen.CFG_PCO -> {
-                addHeader(root, "PCO", "Opciones secundarias", showBack = true)
-                root.addCard(compactOptionCard {
-                    addFull(bodyText("Sin opciones secundarias.", quiet = true).apply {
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    })
-                })
-            }
-
-            PhaseScreen.CFG_SMOOTH -> {
-                addHeader(root, "Suavidad de pedaleo", "Opciones secundarias", showBack = true)
-                root.addCard(compactOptionCard {
-                    addFull(compactOptionRow("Mostrar media debajo", prefs.showSecSmoothness, cyan, labelColor) {
-                        prefs.showSecSmoothness = !prefs.showSecSmoothness
-                        renderScreen()
-                    })
-                })
-            }
-
-            PhaseScreen.CFG_TE -> {
-                addHeader(root, "Eficiencia del par", "Opciones secundarias", showBack = true)
-                root.addCard(compactOptionCard {
-                    addFull(compactOptionRow("Mostrar media debajo", prefs.showSecTorqueEfficiency, cyan, labelColor) {
-                        prefs.showSecTorqueEfficiency = !prefs.showSecTorqueEfficiency
-                        renderScreen()
-                    })
-                })
-            }
-
-            PhaseScreen.CFG_FP -> buildArcScreen(
-                root = root,
-                title = "Fase de potencia (FP)",
-                subtitle = "Datos secundarios",
-                secondaryLabel = "Longitud arco",
-                mode = prefs.fpSecondaryMode,
-                accent = amber,
-                labelColor = labelColor,
-            ) {
-                prefs.fpSecondaryMode = it
-                prefs.showSecFp = it != ArcSecondaryMode.NONE
-                renderScreen()
-            }
-
-            PhaseScreen.CFG_PPP -> buildArcScreen(
-                root = root,
-                title = "Pico de potencia (PPP)",
-                subtitle = "Datos secundarios",
-                secondaryLabel = "Longitud pico",
-                mode = prefs.pppSecondaryMode,
-                accent = amber,
-                labelColor = labelColor,
-            ) {
-                prefs.pppSecondaryMode = it
-                prefs.showSecPpp = it != ArcSecondaryMode.NONE
-                renderScreen()
-            }
-
             PhaseScreen.CYCLE_STYLE -> {
-                addHeader(
-                    root = root,
-                    title = "Gráfico",
-                    subtitle = "Estilo del círculo 360°",
-                    showBack = focusMode != SECTION_DYNAMIC_CYCLE,
-                )
+                addHeader(root, "Gráfico", "Estilo del círculo 360°")
                 addCycleTabs(root, active = PhaseScreen.CYCLE_STYLE, cyan = cyan, amber = amber, green = green)
                 root.addCard(compactOptionCard {
                     DynamicCycleStyle.entries.forEach { st ->
@@ -401,12 +361,7 @@ class PhaseFieldsActivity : Activity() {
             }
 
             PhaseScreen.CYCLE_ANGLES -> {
-                addHeader(
-                    root = root,
-                    title = "Grados",
-                    subtitle = "FP y PPP en pantalla",
-                    showBack = focusMode != SECTION_DYNAMIC_CYCLE,
-                )
+                addHeader(root, "Grados", "FP y PPP en pantalla")
                 addCycleTabs(root, active = PhaseScreen.CYCLE_ANGLES, cyan = cyan, amber = amber, green = green)
                 root.addCard(compactOptionCard {
                     AngleDisplayMode.entries.forEach { mode ->
@@ -419,12 +374,7 @@ class PhaseFieldsActivity : Activity() {
             }
 
             PhaseScreen.CYCLE_STRIPS -> {
-                addHeader(
-                    root = root,
-                    title = "Filas",
-                    subtitle = "Arriba y abajo (sin repetir)",
-                    showBack = focusMode != SECTION_DYNAMIC_CYCLE,
-                )
+                addHeader(root, "Filas", "Arriba y abajo")
                 addCycleTabs(root, active = PhaseScreen.CYCLE_STRIPS, cyan = cyan, amber = amber, green = green)
                 buildStripSwitcherAndList(
                     root = root,
@@ -439,6 +389,68 @@ class PhaseFieldsActivity : Activity() {
         }
         return root
     }
+
+    private fun addInlineMetricCard(
+        root: LinearLayout,
+        title: String,
+        subtitle: String,
+        accent: Int,
+        content: LinearLayout.() -> Unit,
+    ) {
+        root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (isNight()) Color.rgb(18, 24, 34) else Color.rgb(232, 237, 244))
+                setStroke(max(1, dpi(2)), accent)
+            }
+            addFull(bodyText(title).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                textSize = 14f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            addFull(bodyText(subtitle, quiet = true).apply {
+                textSize = 11.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, 0, 0, dpi(4))
+            })
+            content()
+        }, bottomMarginDp = 4)
+    }
+
+    private fun LinearLayout.addArcModeChips(
+        secondaryLabel: String,
+        current: ArcSecondaryMode,
+        accent: Int,
+        onSelect: (ArcSecondaryMode) -> Unit,
+    ) {
+        val row1 = LinearLayout(this@PhaseFieldsActivity).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(chipBtn("Solo", current == ArcSecondaryMode.NONE, accent) { onSelect(ArcSecondaryMode.NONE) }, LinearLayout.LayoutParams(0, dpi(32), 1f).apply { rightMargin = dpi(3) })
+        row1.addView(chipBtn("+ Media", current == ArcSecondaryMode.ONE_AVG, accent) { onSelect(ArcSecondaryMode.ONE_AVG) }, LinearLayout.LayoutParams(0, dpi(32), 1f).apply { leftMargin = dpi(3) })
+        addFull(row1)
+
+        val row2 = LinearLayout(this@PhaseFieldsActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dpi(4), 0, 0)
+        }
+        row2.addView(chipBtn("+ $secondaryLabel", current == ArcSecondaryMode.ONE_LENGTH, accent) { onSelect(ArcSecondaryMode.ONE_LENGTH) }, LinearLayout.LayoutParams(0, dpi(32), 1f).apply { rightMargin = dpi(3) })
+        row2.addView(chipBtn("+ Ambos", current == ArcSecondaryMode.TWO_BOTH, accent) { onSelect(ArcSecondaryMode.TWO_BOTH) }, LinearLayout.LayoutParams(0, dpi(32), 1f).apply { leftMargin = dpi(3) })
+        addFull(row2)
+    }
+
+    private fun chipBtn(label: String, selected: Boolean, accent: Int, onClick: () -> Unit) =
+        modernButton(label, selected = selected, accent = accent, onClick = onClick).apply {
+            textSize = 11.5f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            minWidth = 0
+            minimumWidth = 0
+            minimumHeight = 0
+            setPadding(dpi(4), dpi(2), dpi(4), dpi(2))
+        }
 
     private fun addFieldTabs(
         root: LinearLayout,
@@ -515,11 +527,11 @@ class PhaseFieldsActivity : Activity() {
     ) {
         val switcher = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         switcher.addView(
-            modernButton("Arriba (${stripSummary(cfgTop)})", selected = editingTopStrip, accent = cyan) {
+            modernButton("Arriba", selected = editingTopStrip, accent = cyan) {
                 editingTopStrip = true
                 renderScreen()
             }.apply {
-                textSize = 11.5f
+                textSize = 12f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 minWidth = 0
@@ -530,11 +542,11 @@ class PhaseFieldsActivity : Activity() {
             LinearLayout.LayoutParams(0, dpi(34), 1f).apply { rightMargin = dpi(3) },
         )
         switcher.addView(
-            modernButton("Abajo (${stripSummary(cfgBottom)})", selected = !editingTopStrip, accent = amber) {
+            modernButton("Abajo", selected = !editingTopStrip, accent = amber) {
                 editingTopStrip = false
                 renderScreen()
             }.apply {
-                textSize = 11.5f
+                textSize = 12f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 minWidth = 0
@@ -612,33 +624,6 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
-    private fun buildArcScreen(
-        root: LinearLayout,
-        title: String,
-        subtitle: String,
-        secondaryLabel: String,
-        mode: ArcSecondaryMode,
-        accent: Int,
-        labelColor: Int,
-        onModeChanged: (ArcSecondaryMode) -> Unit,
-    ) {
-        addHeader(root, title, subtitle, showBack = true)
-        root.addCard(compactOptionCard {
-            addFull(compactOptionRow("Solo principal", mode == ArcSecondaryMode.NONE, accent, labelColor) {
-                onModeChanged(ArcSecondaryMode.NONE)
-            })
-            addFull(compactOptionRow("Principal + Media", mode == ArcSecondaryMode.ONE_AVG, accent, labelColor) {
-                onModeChanged(ArcSecondaryMode.ONE_AVG)
-            })
-            addFull(compactOptionRow("Principal + $secondaryLabel", mode == ArcSecondaryMode.ONE_LENGTH, accent, labelColor) {
-                onModeChanged(ArcSecondaryMode.ONE_LENGTH)
-            })
-            addFull(compactOptionRow("Principal + 2 secundarios", mode == ArcSecondaryMode.TWO_BOTH, accent, labelColor) {
-                onModeChanged(ArcSecondaryMode.TWO_BOTH)
-            })
-        })
-    }
-
     private fun compactOptionCard(buildInner: LinearLayout.() -> Unit): LinearLayout =
         cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
@@ -694,7 +679,7 @@ class PhaseFieldsActivity : Activity() {
         modernButton(text, selected = false, accent = accent, onClick = onClick).apply {
             isEnabled = enabled
             alpha = if (enabled) 1f else 0.35f
-            textSize = 13f
+            textSize = 12.5f
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
@@ -702,26 +687,14 @@ class PhaseFieldsActivity : Activity() {
             setPadding(0, 0, 0, 0)
         }
 
-    private fun addHeader(root: LinearLayout, title: String, subtitle: String, showBack: Boolean) {
+    private fun addHeader(root: LinearLayout, title: String, subtitle: String) {
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
-            if (showBack) {
-                addFull(
-                    modernButton("← Volver", false, accentCyan(isNight())) { onBackPressed() }.apply {
-                        textSize = 12.5f
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        minimumHeight = 0
-                        setPadding(dpi(6), dpi(2), dpi(6), dpi(2))
-                    },
-                    heightPx = dpi(32),
-                )
-            }
             addFull(titleText(title).apply {
                 textSize = 18f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dpi(3), 0, dpi(1))
+                setPadding(0, dpi(1), 0, dpi(1))
             })
             addFull(bodyText(subtitle, quiet = true).apply {
                 textSize = 11.5f
