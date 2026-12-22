@@ -44,7 +44,7 @@ private enum class AlertScreen {
 
 private enum class PhaseRuleMode {
     ARC,
-    EDGES,
+    LIMITS,
     DIFF,
 }
 
@@ -172,12 +172,11 @@ class WarningsActivity : Activity() {
         return root
     }
 
-    private fun addHeader(root: LinearLayout, title: String, line1: String, line2: String? = null) {
+    private fun addHeader(root: LinearLayout, title: String, triggerLine: String) {
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
             addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-            addFull(hintText(line1))
-            if (line2 != null) addFull(hintText(line2))
+            addFull(hintText(triggerLine))
         }, bottomMarginDp = 4)
     }
 
@@ -211,12 +210,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildRootMenu(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(
-            root = root,
-            title = "ALERTAS",
-            line1 = "Avisos al salir de rango o desfase",
-            line2 = "Guardado al instante",
-        )
+        addHeader(root, "ALERTAS", "Aviso visual y sonoro al superar umbral")
         addAlertTabs(root)
 
         when (activeTab) {
@@ -226,7 +220,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Potencia (W)",
-                    desc = "Tope de vatios en ruta",
+                    trigger = if (t.powerMaxWatts > 0) "Salta si > ${t.powerMaxWatts} W" else "Salta al superar el tope",
                     selection = if (pwrHasCfg) "Máx. ${t.powerMaxWatts} W · ${if (t.beepPowerEnabled) t.beepPowerTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(t.powerAlertEnabled, pwrSd),
                     canToggle = pwrHasCfg,
@@ -248,7 +242,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "FC (ppm)",
-                    desc = "Tope de pulsaciones",
+                    trigger = if (t.hrMaxBpm > 0) "Salta si > ${t.hrMaxBpm} ppm" else "Salta al superar el tope",
                     selection = if (hrHasCfg) "Máx. ${t.hrMaxBpm} ppm · ${if (t.beepHrEnabled) t.beepHrTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(t.hrAlertEnabled, hrSd),
                     canToggle = hrHasCfg,
@@ -273,7 +267,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "PCO (mm)",
-                    desc = "Apoyo lateral en el pedal",
+                    trigger = "Salta si > ±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm",
                     selection = if (pcoHasCfg) "±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm · ${if (t.beepPcoEnabled) t.beepPcoTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(pcoTh, pcoSd),
                     canToggle = pcoHasCfg,
@@ -296,7 +290,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Balance I/D",
-                    desc = "Reparto de fuerza entre piernas",
+                    trigger = "Salta si desvío > ${t.balanceMaxImbalancePct}%",
                     selection = if (balHasCfg) "> ${t.balanceMaxImbalancePct}% · ${if (t.beepBalanceEnabled) t.beepBalanceTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(balTh, balSd),
                     canToggle = balHasCfg,
@@ -319,7 +313,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Cadencia (rpm)",
-                    desc = "Mínima y máxima de giro",
+                    trigger = "Salta fuera de ${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm",
                     selection = if (cadHasCfg) "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${if (t.beepCadenceEnabled) t.beepCadenceTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(cadTh, cadSd),
                     canToggle = cadHasCfg,
@@ -349,7 +343,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Fase de potencia (FP)",
-                    desc = "Arco, bordes y desfase I/D",
+                    trigger = "Salta por arco, límites o desfase I/D",
                     selection = if (fpHasCfg) "${if (fpHasTh) "Ajustada" else "Solo sonido"} · ${if (fpHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(fpTh, fpSd),
                     canToggle = fpHasCfg,
@@ -378,7 +372,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Pico de potencia (PPP)",
-                    desc = "Núcleo, bordes y desfase I/D",
+                    trigger = "Salta por arco, límites o desfase I/D",
                     selection = if (pppHasCfg) "${if (pppHasTh) "Ajustado" else "Solo sonido"} · ${if (pppHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(pppTh, pppSd),
                     canToggle = pppHasCfg,
@@ -404,9 +398,8 @@ class WarningsActivity : Activity() {
 
         addHeader(
             root = root,
-            title = if (isFp) "Fase (FP)" else "Pico (PPP)",
-            line1 = if (isFp) "Tramo de empuje y desfase" else "Núcleo de fuerza y desfase",
-            line2 = "Guardado al instante",
+            title = if (isFp) "Alerta FP" else "Alerta PPP",
+            triggerLine = "Disparo visual y sonoro por regla activa",
         )
 
         root.addCard(cardContainer(accentBorder = true).apply {
@@ -414,7 +407,7 @@ class WarningsActivity : Activity() {
             val ruleBar = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
             val rules = listOf(
                 Triple("Arco", PhaseRuleMode.ARC, accent),
-                Triple("Bordes", PhaseRuleMode.EDGES, accent),
+                Triple("Límites", PhaseRuleMode.LIMITS, accent),
                 Triple("Desfase I/D", PhaseRuleMode.DIFF, accent),
             )
             rules.forEachIndexed { idx, (label, mode, color) ->
@@ -441,14 +434,12 @@ class WarningsActivity : Activity() {
                 PhaseRuleMode.ARC -> {
                     val leftPct = if (isFp) t.ppLeftTolerancePct else t.pppLeftTolerancePct
                     val rightPct = if (isFp) t.ppRightTolerancePct else t.pppRightTolerancePct
-                    val minDeg = if (isFp) WarningThresholds.STANDARD_PP_MIN_DEG else WarningThresholds.STANDARD_PPP_MIN_DEG
-                    val maxDeg = if (isFp) WarningThresholds.STANDARD_PP_MAX_DEG else WarningThresholds.STANDARD_PPP_MAX_DEG
 
-                    addFull(sectionLabel("Amplitud del empuje", accent))
-                    addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_FP, t), heightPx = dpi(40))
+                    addFull(sectionLabel("Salta si Izq o Der excede ±%", accent))
+                    addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_FP, t, isFp), heightPx = dpi(44))
                     addFull(compactStepperRow(
                         label = "Izq: ${if (leftPct == 0) "Off" else "±$leftPct%"}",
-                        sub = if (leftPct == 0) "Sin margen" else "${(minDeg * (1.0 - leftPct / 100.0)).toInt()}°–${(maxDeg * (1.0 + leftPct / 100.0)).toInt()}°",
+                        sub = if (leftPct == 0) "Sin disparo" else "Dispara > ±$leftPct%",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct - 5).coerceAtLeast(0)
@@ -468,7 +459,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Der: ${if (rightPct == 0) "Off" else "±$rightPct%"}",
-                        sub = if (rightPct == 0) "Sin margen" else "${(minDeg * (1.0 - rightPct / 100.0)).toInt()}°–${(maxDeg * (1.0 + rightPct / 100.0)).toInt()}°",
+                        sub = if (rightPct == 0) "Sin disparo" else "Dispara > ±$rightPct%",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct - 5).coerceAtLeast(0)
@@ -488,24 +479,24 @@ class WarningsActivity : Activity() {
                     ))
                 }
 
-                PhaseRuleMode.EDGES -> {
+                PhaseRuleMode.LIMITS -> {
                     val startDeg = if (isFp) t.ppStartMaxOffsetDeg else t.pppStartMaxOffsetDeg
                     val endDeg = if (isFp) t.ppEndMaxOffsetDeg else t.pppEndMaxOffsetDeg
 
-                    addFull(sectionLabel("Dónde empieza y acaba", accent))
+                    addFull(sectionLabel("Salta si inicio o fin excede °", accent))
                     addFull(compactStepperRow(
-                        label = "Inicio: ${if (startDeg == 0) "Off" else "≤ $startDeg°"}",
-                        sub = "Desvío de entrada",
+                        label = "Inicio: ${if (startDeg == 0) "Off" else "> $startDeg°"}",
+                        sub = if (startDeg == 0) "Sin disparo" else "Dispara > $startDeg°",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -514,18 +505,18 @@ class WarningsActivity : Activity() {
                         },
                     ))
                     addFull(compactStepperRow(
-                        label = "Fin: ${if (endDeg == 0) "Off" else "≤ $endDeg°"}",
-                        sub = "Desvío de salida",
+                        label = "Fin: ${if (endDeg == 0) "Off" else "> $endDeg°"}",
+                        sub = if (endDeg == 0) "Sin disparo" else "Dispara > $endDeg°",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPppEndMaxOffsetDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPppEndMaxOffsetDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -540,20 +531,20 @@ class WarningsActivity : Activity() {
                     val endDiff = if (isFp) t.ppEndMaxDiffDeg else t.pppEndMaxDiffDeg
                     val arcDiff = if (isFp) t.ppArcMaxDiffDeg else t.pppArcMaxDiffDeg
 
-                    addFull(sectionLabel("Diferencia entre piernas (0° = simétrico)", accent))
+                    addFull(sectionLabel("Salta si |Izq − Der| supera °", accent))
                     addFull(compactStepperRow(
                         label = "Inicio: ${if (startDiff == 0) "Off" else "> $startDiff°"}",
-                        sub = "Asimetría al entrar",
+                        sub = if (startDiff == 0) "Sin disparo" else "Dispara > $startDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -563,17 +554,17 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Fin: ${if (endDiff == 0) "Off" else "> $endDiff°"}",
-                        sub = "Asimetría al salir",
+                        sub = if (endDiff == 0) "Sin disparo" else "Dispara > $endDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -583,7 +574,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Arco: ${if (arcDiff == 0) "Off" else "> $arcDiff°"}",
-                        sub = "Asimetría de longitud",
+                        sub = if (arcDiff == 0) "Sin disparo" else "Dispara > $arcDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
@@ -672,7 +663,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildPcoScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "PCO (mm)", "Apoyo lateral en pedal")
+        addHeader(root, "Alerta PCO", "Salta si supera ±mm en Izq o Der")
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PCO, t), heightPx = dpi(44))
             addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "Izq: Off" else "Izq: > ±${t.pcoLeftMaxMm} mm"))
@@ -698,7 +689,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildBalanceScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Balance I/D", "Media corta pedaleando")
+        addHeader(root, "Alerta Balance", "Salta si el desvío supera %")
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.BALANCE, t), heightPx = dpi(44))
             addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "Desvío: Off" else "Desvío: > ${t.balanceMaxImbalancePct} %"))
@@ -718,7 +709,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildCadenceScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Cadencia (rpm)", "Rango de giro")
+        addHeader(root, "Alerta Cadencia", "Salta fuera del rango mín.–máx.")
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "Mínima: Off" else "Mínima: < ${t.cadenceMinRpm} rpm"))
             addFull(thresholdControls(
@@ -743,7 +734,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildPowerScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Potencia (W)", "Tope de vatios")
+        addHeader(root, "Alerta Potencia", "Salta al superar el tope de W")
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle("Máximo: ${t.powerMaxWatts} W"))
             addFull(thresholdControls(
@@ -762,7 +753,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildHrScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "FC (ppm)", "Tope de pulsaciones")
+        addHeader(root, "Alerta FC", "Salta al superar el tope de ppm")
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle("Máximo: ${t.hrMaxBpm} ppm"))
             addFull(thresholdControls(
@@ -789,7 +780,7 @@ class WarningsActivity : Activity() {
     private fun addMenuCard(
         root: LinearLayout,
         title: String,
-        desc: String,
+        trigger: String,
         selection: String,
         state: SectionState,
         canToggle: Boolean,
@@ -826,7 +817,7 @@ class WarningsActivity : Activity() {
                     }
                 }
                 addFull(row)
-                addFull(hintText(desc))
+                addFull(hintText(trigger))
                 addFull(
                     modernButton("$selection →", selected = state != SectionState.OFF, accent = accent, onClick = onOpen).apply {
                         textSize = 12.5f
@@ -898,6 +889,7 @@ class WarningsActivity : Activity() {
         context: Context,
         private val screen: AlertScreen,
         private val t: WarningThresholds,
+        private val isFpTarget: Boolean = true,
     ) : View(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -912,20 +904,56 @@ class WarningsActivity : Activity() {
             rect.set(0f, 0f, w, h)
             fill.color = theme.background; canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
             stroke.color = inactiveCardBorder(); stroke.strokeWidth = dp(1.5f); canvas.drawRoundRect(rect, dp(6f), dp(6f), stroke)
-            val bar = RectF(dp(12f), h * 0.56f, w - dp(12f), h * 0.78f)
-            fill.color = theme.surface; canvas.drawRoundRect(bar, dp(4f), dp(4f), fill)
-            val frac = when (screen) {
-                AlertScreen.PCO -> max(t.pcoLeftMaxMm, t.pcoRightMaxMm).coerceIn(0, 20) / 20f
-                AlertScreen.PHASE_FP, AlertScreen.PHASE_PPP -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
-                AlertScreen.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
-                else -> 0.5f
+
+            val halfW = (w - dp(18f)) * 0.5f
+            val barY = h * 0.58f
+            val barH = h * 0.22f
+            val leftBar = RectF(dp(8f), barY, dp(8f) + halfW, barY + barH)
+            val rightBar = RectF(w - dp(8f) - halfW, barY, w - dp(8f), barY + barH)
+
+            fill.color = theme.surface
+            canvas.drawRoundRect(leftBar, dp(3f), dp(3f), fill)
+            canvas.drawRoundRect(rightBar, dp(3f), dp(3f), fill)
+
+            val (leftFrac, rightFrac, summary) = when (screen) {
+                AlertScreen.PCO -> Triple(
+                    t.pcoLeftMaxMm.coerceIn(0, 20) / 20f,
+                    t.pcoRightMaxMm.coerceIn(0, 20) / 20f,
+                    "Izq ±${t.pcoLeftMaxMm} · Der ±${t.pcoRightMaxMm} mm",
+                )
+                AlertScreen.PHASE_FP, AlertScreen.PHASE_PPP -> {
+                    val l = if (isFpTarget) t.ppLeftTolerancePct else t.pppLeftTolerancePct
+                    val r = if (isFpTarget) t.ppRightTolerancePct else t.pppRightTolerancePct
+                    Triple(
+                        l.coerceIn(0, 100) / 100f,
+                        r.coerceIn(0, 100) / 100f,
+                        "Izq ±$l% · Der ±$r%",
+                    )
+                }
+                AlertScreen.BALANCE -> {
+                    val f = t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
+                    Triple(f, f, "Desvío ±${t.balanceMaxImbalancePct}%")
+                }
+                else -> Triple(0.5f, 0.5f, "Umbral activo")
             }
-            if (frac > 0f) {
-                fill.color = stateColor(SectionState.COMPLETE)
-                canvas.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * min(1f, frac), bar.bottom), dp(4f), dp(4f), fill)
+
+            val activeColor = stateColor(SectionState.COMPLETE)
+            if (leftFrac > 0f) {
+                fill.color = activeColor
+                canvas.drawRoundRect(
+                    RectF(leftBar.right - leftBar.width() * min(1f, leftFrac), leftBar.top, leftBar.right, leftBar.bottom),
+                    dp(3f), dp(3f), fill,
+                )
+            }
+            if (rightFrac > 0f) {
+                fill.color = activeColor
+                canvas.drawRoundRect(
+                    RectF(rightBar.left, rightBar.top, rightBar.left + rightBar.width() * min(1f, rightFrac), rightBar.bottom),
+                    dp(3f), dp(3f), fill,
+                )
             }
             text.typeface = Typeface.DEFAULT_BOLD; text.textSize = dp(11f); text.color = theme.text
-            canvas.drawText("Margen configurado", dp(12f), h * 0.36f, text)
+            canvas.drawText(summary, dp(10f), h * 0.36f, text)
         }
     }
 }

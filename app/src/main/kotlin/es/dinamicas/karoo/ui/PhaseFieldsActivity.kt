@@ -139,10 +139,10 @@ class PhaseFieldsActivity : Activity() {
 
     private fun slotLabelColor(index: Int, night: Boolean): Int = if (night) {
         when (index) {
-            0 -> Color.rgb(79, 195, 247)    // Azul celeste
-            1 -> Color.rgb(105, 240, 174)   // Verde menta
-            2 -> Color.rgb(255, 213, 79)    // Ámbar / dorado
-            else -> Color.rgb(206, 147, 216) // Lavanda
+            0 -> Color.rgb(79, 195, 247)
+            1 -> Color.rgb(105, 240, 174)
+            2 -> Color.rgb(255, 213, 79)
+            else -> Color.rgb(206, 147, 216)
         }
     } else {
         when (index) {
@@ -199,7 +199,7 @@ class PhaseFieldsActivity : Activity() {
 
         when (currentScreen) {
             PhaseScreen.ROOT -> {
-                addHeader(root, "DINÁMICAS", "Guardado al instante")
+                addHeader(root, "DINÁMICAS", "Definición y vista en ruta")
                 addNavCard(
                     root = root,
                     title = "Campos dinámicos",
@@ -252,7 +252,7 @@ class PhaseFieldsActivity : Activity() {
             }
 
             PhaseScreen.FIELD_CONFIGS_HUB -> {
-                addHeader(root, "Campos", "Métricas y opciones")
+                addHeader(root, "Campos", "Qué mide cada página")
                 addFieldTabs(root, active = PhaseScreen.FIELD_CONFIGS_HUB, cyan = cyan, green = green, amber = amber)
 
                 addInlineMetricCard(root, "Balance", "Reparto I/D (50/50 = simétrico)", cyan) {
@@ -261,7 +261,7 @@ class PhaseFieldsActivity : Activity() {
                         renderScreen()
                     })
                 }
-                addInlineMetricCard(root, "PCO", "Apoyo lateral (mm)", cyan) {
+                addInlineMetricCard(root, "PCO", "Apoyo lateral en el pedal (mm)", cyan) {
                     addFull(bodyText("Sin dato secundario.", quiet = true).apply {
                         textSize = 11.5f
                         maxLines = 1
@@ -280,14 +280,14 @@ class PhaseFieldsActivity : Activity() {
                         renderScreen()
                     })
                 }
-                addInlineMetricCard(root, "Fase de potencia (FP)", "Tramo de empuje", amber) {
+                addInlineMetricCard(root, "Fase de potencia (FP)", "Tramo de empuje en el giro", amber) {
                     addArcModeChips("Longitud", prefs.fpSecondaryMode, amber) {
                         prefs.fpSecondaryMode = it
                         prefs.showSecFp = it != ArcSecondaryMode.NONE
                         renderScreen()
                     }
                 }
-                addInlineMetricCard(root, "Pico de potencia (PPP)", "Núcleo de fuerza", amber) {
+                addInlineMetricCard(root, "Pico de potencia (PPP)", "Núcleo de fuerza de la fase", amber) {
                     addArcModeChips("Longitud", prefs.pppSecondaryMode, amber) {
                         prefs.pppSecondaryMode = it
                         prefs.showSecPpp = it != ArcSecondaryMode.NONE
