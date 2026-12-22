@@ -378,7 +378,7 @@ class PhaseFieldsActivity : Activity() {
                     }
                 })
                 root.addCard(compactOptionCard {
-                    addFull(bodyText("Vista previa", quiet = true).apply {
+                    addFull(bodyText("Vista previa 360°", quiet = true).apply {
                         textSize = 11.5f
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
@@ -394,7 +394,7 @@ class PhaseFieldsActivity : Activity() {
                             textColor = labelColor,
                             surfaceColor = theme.surface,
                         ),
-                        heightPx = dpi(148),
+                        heightPx = dpi(180),
                     )
                 })
             }
@@ -411,7 +411,7 @@ class PhaseFieldsActivity : Activity() {
                     }
                 })
                 root.addCard(compactOptionCard {
-                    addFull(bodyText("Vista previa de grados", quiet = true).apply {
+                    addFull(bodyText("Vista previa de grados (360°)", quiet = true).apply {
                         textSize = 11.5f
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
@@ -427,7 +427,7 @@ class PhaseFieldsActivity : Activity() {
                             textColor = labelColor,
                             surfaceColor = theme.surface,
                         ),
-                        heightPx = dpi(148),
+                        heightPx = dpi(180),
                     )
                 })
             }
@@ -857,40 +857,60 @@ class PhaseFieldsActivity : Activity() {
             if (w <= 8f || h <= 8f) return
 
             val cx = w * 0.5f
-            val cy = h * 0.52f
-            val r = min(w, h) * 0.36f
-            val strokeW = max(6f, r * 0.24f)
+            val cy = h * 0.53f
+            val r = min(w * 0.34f, h * 0.33f)
+            val ringStroke = max(4f, r * 0.14f)
 
+            // 1) Círculo completo 360° de referencia + marcas cardinales
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = strokeW
-            paint.color = surfaceColor
+            paint.strokeCap = Paint.Cap.BUTT
+            paint.strokeWidth = ringStroke
+            paint.color = Color.argb(120, Color.red(surfaceColor), Color.green(surfaceColor), Color.blue(surfaceColor))
             canvas.drawCircle(cx, cy, r, paint)
 
-            val ppStart = -135f
-            val ppSweep = 130f
-            val pppStart = -105f
-            val pppSweep = 68f
+            paint.strokeWidth = max(1.5f, dp(1.2f))
+            paint.color = Color.argb(110, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
+            for (deg in 0 until 360 step 30) {
+                val rad = Math.toRadians(deg.toDouble())
+                val inner = if (deg % 90 == 0) r - ringStroke * 0.9f else r - ringStroke * 0.45f
+                val outer = r + ringStroke * 0.55f
+                canvas.drawLine(
+                    cx + (cos(rad) * inner).toFloat(),
+                    cy + (sin(rad) * inner).toFloat(),
+                    cx + (cos(rad) * outer).toFloat(),
+                    cy + (sin(rad) * outer).toFloat(),
+                    paint,
+                )
+            }
 
+            // 2) Determinar qué tramos se muestran (en Gráfico se ven ambos; en Grados manda angleMode)
             val drawPp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PP_ONLY
             val drawPpp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PPP_ONLY
 
+            // Ángulos en coordenadas Canvas (0° = derecha, -90° = arriba / 12h)
+            val ppStart = -135f
+            val ppSweep = 120f
+            val pppStart = -108f
+            val pppSweep = 56f
+
+            // 3) Renderizado según estilo elegido, manteniendo separación clara
             when (style) {
                 DynamicCycleStyle.MINIMAL_ARC -> {
                     if (drawPp) {
                         paint.style = Paint.Style.STROKE
                         paint.strokeCap = Paint.Cap.ROUND
-                        paint.strokeWidth = strokeW
+                        paint.strokeWidth = max(6f, r * 0.18f)
                         paint.color = cyan
                         rect.set(cx - r, cy - r, cx + r, cy + r)
                         canvas.drawArc(rect, ppStart, ppSweep, false, paint)
                     }
                     if (drawPpp) {
+                        val rInner = r * 0.70f
                         paint.style = Paint.Style.STROKE
                         paint.strokeCap = Paint.Cap.ROUND
-                        paint.strokeWidth = strokeW * 0.65f
+                        paint.strokeWidth = max(5f, r * 0.14f)
                         paint.color = amber
-                        val r2 = r * 0.72f
-                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        rect.set(cx - rInner, cy - rInner, cx + rInner, cy + rInner)
                         canvas.drawArc(rect, pppStart, pppSweep, false, paint)
                     }
                 }
@@ -898,56 +918,64 @@ class PhaseFieldsActivity : Activity() {
                 DynamicCycleStyle.FILLED_SECTOR -> {
                     if (drawPp) {
                         paint.style = Paint.Style.FILL
-                        paint.color = Color.argb(120, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
+                        paint.color = Color.argb(95, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
                         rect.set(cx - r, cy - r, cx + r, cy + r)
                         canvas.drawArc(rect, ppStart, ppSweep, true, paint)
                     }
                     if (drawPpp) {
+                        val rSector = r * 0.76f
                         paint.style = Paint.Style.FILL
-                        paint.color = Color.argb(210, Color.red(amber), Color.green(amber), Color.blue(amber))
-                        val r2 = r * 0.78f
-                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        paint.color = Color.argb(215, Color.red(amber), Color.green(amber), Color.blue(amber))
+                        rect.set(cx - rSector, cy - rSector, cx + rSector, cy + rSector)
                         canvas.drawArc(rect, pppStart, pppSweep, true, paint)
                     }
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = max(2f, dp(1.5f))
+                    paint.color = cyan
+                    canvas.drawCircle(cx, cy, r, paint)
                 }
 
                 DynamicCycleStyle.CONCENTRIC_HALO -> {
                     if (drawPp) {
                         paint.style = Paint.Style.STROKE
-                        paint.strokeWidth = strokeW * 0.55f
+                        paint.strokeCap = Paint.Cap.ROUND
+                        paint.strokeWidth = max(4.5f, r * 0.12f)
                         paint.color = cyan
                         rect.set(cx - r, cy - r, cx + r, cy + r)
                         canvas.drawArc(rect, ppStart, ppSweep, false, paint)
                     }
                     if (drawPpp) {
+                        val rHalo = r * 0.62f
                         paint.style = Paint.Style.STROKE
-                        paint.strokeWidth = strokeW * 0.55f
+                        paint.strokeCap = Paint.Cap.ROUND
+                        paint.strokeWidth = max(5f, r * 0.13f)
                         paint.color = amber
-                        val r2 = r * 0.62f
-                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        rect.set(cx - rHalo, cy - rHalo, cx + rHalo, cy + rHalo)
                         canvas.drawArc(rect, pppStart, pppSweep, false, paint)
                     }
                 }
             }
 
+            // 4) Etiquetas de grados limpias y sin solaparse con los arcos
             if (showAngles && angleMode != AngleDisplayMode.NONE) {
                 textPaint.textSize = dp(10.5f)
-                textPaint.color = textColor
                 if (drawPp) {
-                    drawAngleTag(canvas, cx, cy, r + strokeW * 0.9f, ppStart, "15°")
-                    drawAngleTag(canvas, cx, cy, r + strokeW * 0.9f, ppStart + ppSweep, "145°")
+                    textPaint.color = cyan
+                    drawAngleTag(canvas, cx, cy, r + ringStroke * 1.45f, ppStart, "15°")
+                    drawAngleTag(canvas, cx, cy, r + ringStroke * 1.45f, ppStart + ppSweep, "135°")
                 }
                 if (drawPpp) {
                     textPaint.color = amber
-                    drawAngleTag(canvas, cx, cy, r * 0.52f, pppStart + pppSweep * 0.5f, "PPP")
+                    canvas.drawText("PPP", cx, h - dp(4f), textPaint)
                 }
             }
         }
 
         private fun drawAngleTag(canvas: Canvas, cx: Float, cy: Float, radius: Float, deg: Float, label: String) {
             val rad = Math.toRadians(deg.toDouble())
-            val x = cx + (cos(rad) * radius).toFloat()
-            val y = cy + (sin(rad) * radius).toFloat() + textPaint.textSize * 0.35f
+            val x = (cx + cos(rad) * radius).toFloat().coerceIn(dp(22f), width - dp(22f))
+            val y = (cy + sin(rad) * radius + textPaint.textSize * 0.35f).toFloat()
+                .coerceIn(dp(14f), height - dp(16f))
             canvas.drawText(label, x, y, textPaint)
         }
     }
