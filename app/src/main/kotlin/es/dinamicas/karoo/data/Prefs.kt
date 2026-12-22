@@ -116,6 +116,16 @@ data class WarningThresholds(
     val beepArcPpEnabled: Boolean = false,
     val beepArcPppEnabled: Boolean = false,
     val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
+    // Descompensación bilateral circular (en grados, 0 = desactivado)
+    val phaseImbalanceEnabled: Boolean = false,
+    val ppStartMaxDiffDeg: Int = 0,
+    val ppEndMaxDiffDeg: Int = 0,
+    val ppArcMaxDiffDeg: Int = 0,
+    val pppStartMaxDiffDeg: Int = 0,
+    val pppEndMaxDiffDeg: Int = 0,
+    val pppArcMaxDiffDeg: Int = 0,
+    val beepPhaseImbalanceEnabled: Boolean = false,
+    val beepPhaseImbalanceTone: AlertToneProfile = AlertToneProfile.TONE_G,
     val balanceEnabled: Boolean = false,
     val balanceMaxImbalancePct: Int = 0,
     val beepBalanceEnabled: Boolean = false,
@@ -356,6 +366,43 @@ class Prefs(context: Context) {
         get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_B)
         set(v) = sp.edit().putString("beep_arc_tone", v.name).apply()
 
+    // --- Descompensación bilateral circular (FP y PPP) ---
+    var warnPhaseImbalanceEnabled: Boolean
+        get() = sp.getBoolean("warn_phase_imb_enabled", false)
+        set(v) = sp.edit().putBoolean("warn_phase_imb_enabled", v).apply()
+
+    var warnPpStartMaxDiffDeg: Int
+        get() = sp.getInt("warn_pp_start_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_pp_start_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPpEndMaxDiffDeg: Int
+        get() = sp.getInt("warn_pp_end_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_pp_end_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPpArcMaxDiffDeg: Int
+        get() = sp.getInt("warn_pp_arc_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_pp_arc_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPppStartMaxDiffDeg: Int
+        get() = sp.getInt("warn_ppp_start_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_ppp_start_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPppEndMaxDiffDeg: Int
+        get() = sp.getInt("warn_ppp_end_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_ppp_end_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPppArcMaxDiffDeg: Int
+        get() = sp.getInt("warn_ppp_arc_diff_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_ppp_arc_diff_deg", v.coerceIn(0, 90)).apply()
+
+    var beepPhaseImbalanceEnabled: Boolean
+        get() = sp.getBoolean("beep_phase_imb_enabled", false)
+        set(v) = sp.edit().putBoolean("beep_phase_imb_enabled", v).apply()
+
+    var beepPhaseImbalanceTone: AlertToneProfile
+        get() = toneFromKey("beep_phase_imb_tone", AlertToneProfile.TONE_G)
+        set(v) = sp.edit().putString("beep_phase_imb_tone", v.name).apply()
+
     var warnBalanceEnabled: Boolean
         get() = sp.getBoolean("warn_balance_enabled", false)
         set(v) = sp.edit().putBoolean("warn_balance_enabled", v).apply()
@@ -438,6 +485,15 @@ class Prefs(context: Context) {
         beepArcPpEnabled = beepArcPpEnabled,
         beepArcPppEnabled = beepArcPppEnabled,
         beepArcTone = beepArcTone,
+        phaseImbalanceEnabled = warnPhaseImbalanceEnabled,
+        ppStartMaxDiffDeg = warnPpStartMaxDiffDeg,
+        ppEndMaxDiffDeg = warnPpEndMaxDiffDeg,
+        ppArcMaxDiffDeg = warnPpArcMaxDiffDeg,
+        pppStartMaxDiffDeg = warnPppStartMaxDiffDeg,
+        pppEndMaxDiffDeg = warnPppEndMaxDiffDeg,
+        pppArcMaxDiffDeg = warnPppArcMaxDiffDeg,
+        beepPhaseImbalanceEnabled = beepPhaseImbalanceEnabled,
+        beepPhaseImbalanceTone = beepPhaseImbalanceTone,
         balanceEnabled = warnBalanceEnabled,
         balanceMaxImbalancePct = warnBalanceMaxImbalancePct,
         beepBalanceEnabled = beepBalanceEnabled,

@@ -28,6 +28,7 @@ import kotlin.math.min
 private enum class AlertGroup {
     PCO,
     ARCS,
+    PHASE_IMBALANCE,
     BALANCE,
     CADENCE,
     POWER,
@@ -263,6 +264,91 @@ class WarningsActivity : Activity() {
                 refreshKeepingScroll()
             })
             box.addFull(testToneButton(t.beepArcTone))
+        }
+
+        // 2b. Descompensación bilateral circular (FP y PPP)
+        val imbHasValues = t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0 ||
+            t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0
+        val imbHasSelection = t.phaseImbalanceEnabled &&
+            (imbHasValues || (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF))
+        val imbSummary = if (imbHasSelection) {
+            "FP ${t.ppStartMaxDiffDeg}/${t.ppEndMaxDiffDeg}/${t.ppArcMaxDiffDeg}° · PPP ${t.pppStartMaxDiffDeg}/${t.pppEndMaxDiffDeg}/${t.pppArcMaxDiffDeg}° · ${t.beepPhaseImbalanceTone.label}"
+        } else {
+            "Sin alerta seleccionada"
+        }
+
+        addGroupBlock(
+            root = root,
+            group = AlertGroup.PHASE_IMBALANCE,
+            title = "Descompensación I/D (FP y PPP)",
+            checked = imbHasSelection,
+            textColor = labelColor,
+            onCheckedChange = { checked ->
+                prefs.warnPhaseImbalanceEnabled = checked
+                if (checked) expandedGroup = AlertGroup.PHASE_IMBALANCE
+                refreshKeepingScroll()
+            },
+            summary = imbSummary,
+        ) { box ->
+            box.addFull(AlertRangePreviewView(this, AlertGroup.PHASE_IMBALANCE, t), heightPx = dpi(54))
+            box.addFull(thresholdTitle(formatDiffLine("FP inicio", t.ppStartMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPpStartMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle(formatDiffLine("FP fin", t.ppEndMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPpEndMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle(formatDiffLine("FP arco", t.ppArcMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPpArcMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle(formatDiffLine("PPP inicio", t.pppStartMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPppStartMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle(formatDiffLine("PPP fin", t.pppEndMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPppEndMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle(formatDiffLine("PPP arco", t.pppArcMaxDiffDeg)))
+            box.addFull(
+                thresholdControls(
+                    onMinus = { prefs.warnPppArcMaxDiffDeg = (prefs.warnPppArcMaxDiffDeg - 5).coerceAtLeast(0); refreshKeepingScroll() },
+                    onPlus = { prefs.warnPppArcMaxDiffDeg = (prefs.warnPppArcMaxDiffDeg + 5).coerceAtMost(90); refreshKeepingScroll() },
+                    onResetZero = { prefs.warnPppArcMaxDiffDeg = 0; refreshKeepingScroll() },
+                ),
+            )
+            box.addFull(thresholdTitle("Alerta sonora"))
+            box.addFull(alertToggleButton(if (t.beepPhaseImbalanceEnabled) "Pitido Descomp.: ON" else "Pitido Descomp.: OFF", t.beepPhaseImbalanceEnabled) {
+                prefs.beepPhaseImbalanceEnabled = !t.beepPhaseImbalanceEnabled
+                refreshKeepingScroll()
+            })
+            box.addFull(toneSelectorButton("Tono: ${t.beepPhaseImbalanceTone.label}", t.beepPhaseImbalanceEnabled) {
+                prefs.beepPhaseImbalanceTone = nextTone(t.beepPhaseImbalanceTone)
+                refreshKeepingScroll()
+            })
+            box.addFull(testToneButton(t.beepPhaseImbalanceTone))
         }
 
         // 3. Balance
@@ -650,6 +736,9 @@ class WarningsActivity : Activity() {
         return "$title $side: ±$pct % (rango ${low}°–${high}°)"
     }
 
+    private fun formatDiffLine(label: String, deg: Int): String =
+        if (deg == 0) "$label: desactivado (0°)" else "$label: aviso si Δ > ${deg}°"
+
     private inner class AlertRangePreviewView(
         context: Context,
         private val group: AlertGroup,
@@ -681,6 +770,14 @@ class WarningsActivity : Activity() {
             val frac = when (group) {
                 AlertGroup.PCO -> max(t.pcoLeftMaxMm, t.pcoRightMaxMm).coerceIn(0, 20) / 20f
                 AlertGroup.ARCS -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
+                AlertGroup.PHASE_IMBALANCE -> maxOf(
+                    t.ppStartMaxDiffDeg,
+                    t.ppEndMaxDiffDeg,
+                    t.ppArcMaxDiffDeg,
+                    t.pppStartMaxDiffDeg,
+                    t.pppEndMaxDiffDeg,
+                    t.pppArcMaxDiffDeg,
+                ).coerceIn(0, 90) / 90f
                 AlertGroup.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
                 AlertGroup.CADENCE -> (t.cadenceMaxRpm - t.cadenceMinRpm).coerceIn(0, 120) / 120f
                 AlertGroup.POWER -> (t.powerMaxWatts.coerceIn(50, 1500) - 50) / 1450f
@@ -700,6 +797,7 @@ class WarningsActivity : Activity() {
             val summary = when (group) {
                 AlertGroup.PCO -> "Zona segura: ±${t.pcoLeftMaxMm} / ±${t.pcoRightMaxMm} mm"
                 AlertGroup.ARCS -> "Tolerancia FP: ±${t.ppLeftTolerancePct}% / ±${t.ppRightTolerancePct}%"
+                AlertGroup.PHASE_IMBALANCE -> "Δ máx. FP ${t.ppStartMaxDiffDeg}/${t.ppEndMaxDiffDeg}/${t.ppArcMaxDiffDeg}° · PPP ${t.pppStartMaxDiffDeg}/${t.pppEndMaxDiffDeg}/${t.pppArcMaxDiffDeg}°"
                 AlertGroup.BALANCE -> "Desviación máx.: ${t.balanceMaxImbalancePct}%"
                 AlertGroup.CADENCE -> "Rango objetivo: ${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm"
                 AlertGroup.POWER -> "Límite potencia: ${t.powerMaxWatts} W"

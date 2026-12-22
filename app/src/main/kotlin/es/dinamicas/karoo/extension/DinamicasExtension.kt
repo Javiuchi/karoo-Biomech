@@ -2,6 +2,7 @@ package es.dinamicas.karoo.extension
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import es.dinamicas.karoo.alerts.AlertasArcos
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.AntController
@@ -204,7 +205,12 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 delay(1_000L)
                 if (recording) {
                     val live = AntController.live.value
-                    evaluateThresholdBeep(live.now, live.nativeMetrics.heartRateBpm, prefs.warningThresholds())
+                    evaluateThresholdBeep(
+                        snap = live.now,
+                        avg3 = live.avg3,
+                        hrBpm = live.nativeMetrics.heartRateBpm,
+                        t = prefs.warningThresholds(),
+                    )
                 }
             }
         }
@@ -224,7 +230,13 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val rec = recorder ?: return
         val snap = DynamicsHub.snapshot()
         rec.onSecond(snap)
-        evaluateThresholdBeep(snap, AntController.live.value.nativeMetrics.heartRateBpm, prefs.warningThresholds())
+        val live = AntController.live.value
+        evaluateThresholdBeep(
+            snap = snap,
+            avg3 = live.avg3,
+            hrBpm = live.nativeMetrics.heartRateBpm,
+            t = prefs.warningThresholds(),
+        )
 
         val emitter = fitEmitter
         if (emitter == null) {
@@ -248,9 +260,12 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         }
     }
 
-    private fun evaluateThresholdBeep(snap: Snapshot, hrBpm: Int?, t: WarningThresholds) {
+    private fun evaluateThresholdBeep(snap: Snapshot, avg3: Snapshot?, hrBpm: Int?, t: WarningThresholds) {
         val now = System.currentTimeMillis()
         if (now - lastBeepMs < BEEP_COOLDOWN_MS) return
+
+        val ref = avg3 ?: snap
+        val pedaling = (ref.powerW ?: snap.powerW ?: 0) > 0 && (ref.cadenceRpm ?: snap.cadenceRpm ?: 0) > 0
 
         val pcoOut = t.pcoEnabled && (
             (t.pcoLeftMaxMm > 0 && snap.pcoLeftMm != null && abs(snap.pcoLeftMm.toDouble()) > t.pcoLeftMaxMm) ||
@@ -262,10 +277,24 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        val balOut = t.balanceEnabled && t.balanceMaxImbalancePct > 0 && snap.balanceRightPct != null &&
-            (abs(snap.balanceRightPct - 50) * 2) > t.balanceMaxImbalancePct
+        val balRight = ref.balanceRightPct
+        val balOut = pedaling && t.balanceEnabled && t.balanceMaxImbalancePct > 0 && balRight != null &&
+            (abs(balRight - 50) * 2) > t.balanceMaxImbalancePct
         if (balOut && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) {
             emitBeep(t.beepBalanceTone, "BALANCE")
+            lastBeepMs = now
+            return
+        }
+
+        val phaseImbOut = pedaling && AlertasArcos.isPhaseImbalanced(
+            ppLeft = ref.ppLeft ?: snap.ppLeft,
+            ppRight = ref.ppRight ?: snap.ppRight,
+            pppLeft = ref.pppLeft ?: snap.pppLeft,
+            pppRight = ref.pppRight ?: snap.pppRight,
+            thresholds = t,
+        )
+        if (phaseImbOut && t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF) {
+            emitBeep(t.beepPhaseImbalanceTone, "DESCOMP_FP")
             lastBeepMs = now
             return
         }

@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.WarningThresholds
+import kotlin.math.abs
 import kotlin.math.max
 
 enum class ArcTone(val label: String, val toneType: Int) {
@@ -36,6 +37,38 @@ object AlertasArcos {
         }
     }
 
+    /** Distancia angular mínima en [0°, 180°] (ej.: 350° y 15° -> 25°). */
+    fun circularDiffDeg(a: Double, b: Double): Double {
+        val diff = ((a - b) % 360.0 + 540.0) % 360.0 - 180.0
+        return abs(diff)
+    }
+
+    fun isPhaseImbalanced(
+        ppLeft: Angles?,
+        ppRight: Angles?,
+        pppLeft: Angles?,
+        pppRight: Angles?,
+        thresholds: WarningThresholds,
+    ): Boolean {
+        if (!thresholds.phaseImbalanceEnabled) return false
+
+        val ppStartOut = thresholds.ppStartMaxDiffDeg > 0 && ppLeft != null && ppRight != null &&
+            circularDiffDeg(ppLeft.start, ppRight.start) > thresholds.ppStartMaxDiffDeg
+        val ppEndOut = thresholds.ppEndMaxDiffDeg > 0 && ppLeft != null && ppRight != null &&
+            circularDiffDeg(ppLeft.end, ppRight.end) > thresholds.ppEndMaxDiffDeg
+        val ppArcOut = thresholds.ppArcMaxDiffDeg > 0 && ppLeft != null && ppRight != null &&
+            abs(ppLeft.arc - ppRight.arc) > thresholds.ppArcMaxDiffDeg
+
+        val pppStartOut = thresholds.pppStartMaxDiffDeg > 0 && pppLeft != null && pppRight != null &&
+            circularDiffDeg(pppLeft.start, pppRight.start) > thresholds.pppStartMaxDiffDeg
+        val pppEndOut = thresholds.pppEndMaxDiffDeg > 0 && pppLeft != null && pppRight != null &&
+            circularDiffDeg(pppLeft.end, pppRight.end) > thresholds.pppEndMaxDiffDeg
+        val pppArcOut = thresholds.pppArcMaxDiffDeg > 0 && pppLeft != null && pppRight != null &&
+            abs(pppLeft.arc - pppRight.arc) > thresholds.pppArcMaxDiffDeg
+
+        return ppStartOut || ppEndOut || ppArcOut || pppStartOut || pppEndOut || pppArcOut
+    }
+
     fun evaluateAndBeep(
         context: Context,
         ppLeft: Angles?,
@@ -53,8 +86,9 @@ object AlertasArcos {
             outOfRange(pppLeft, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppLeftTolerancePct) ||
                 outOfRange(pppRight, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, thresholds.pppRightTolerancePct)
             )
+        val imbalanceAlert = isPhaseImbalanced(ppLeft, ppRight, pppLeft, pppRight, thresholds)
 
-        val anyAlert = ppAlert || pppAlert
+        val anyAlert = ppAlert || pppAlert || imbalanceAlert
         if (!anyAlert) return false
 
         val now = SystemClock.elapsedRealtime()
