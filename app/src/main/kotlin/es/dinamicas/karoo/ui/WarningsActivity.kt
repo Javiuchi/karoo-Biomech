@@ -26,23 +26,20 @@ import kotlin.math.max
 import kotlin.math.min
 
 private enum class AlertTab {
-    PEDALEO,
     ESFUERZO,
+    SIMETRIA,
+    FASES,
 }
 
 private enum class AlertScreen {
     ROOT,
     PCO,
-    PHASE_ALL,
     BALANCE,
     CADENCE,
     POWER,
     HR,
-}
-
-private enum class PhaseTarget {
-    FP,
-    PPP,
+    PHASE_FP,
+    PHASE_PPP,
 }
 
 private enum class PhaseRuleMode {
@@ -59,9 +56,8 @@ private enum class SectionState {
 
 class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
-    private var activeTab: AlertTab = AlertTab.PEDALEO
+    private var activeTab: AlertTab = AlertTab.ESFUERZO
     private var currentScreen: AlertScreen = AlertScreen.ROOT
-    private var phaseTarget: PhaseTarget = PhaseTarget.FP
     private var phaseRuleMode: PhaseRuleMode = PhaseRuleMode.ARC
     private var karooService: KarooSystemService? = null
     private var karooConnected: Boolean = false
@@ -166,11 +162,12 @@ class WarningsActivity : Activity() {
         when (currentScreen) {
             AlertScreen.ROOT -> buildRootMenu(root, t, labelColor)
             AlertScreen.PCO -> buildPcoScreen(root, t)
-            AlertScreen.PHASE_ALL -> buildPhaseAllScreen(root, t)
             AlertScreen.BALANCE -> buildBalanceScreen(root, t)
             AlertScreen.CADENCE -> buildCadenceScreen(root, t)
             AlertScreen.POWER -> buildPowerScreen(root, t)
             AlertScreen.HR -> buildHrScreen(root, t)
+            AlertScreen.PHASE_FP -> buildPhaseScreen(root, t, isFp = true)
+            AlertScreen.PHASE_PPP -> buildPhaseScreen(root, t, isFp = false)
         }
         return root
     }
@@ -187,26 +184,26 @@ class WarningsActivity : Activity() {
     private fun addAlertTabs(root: LinearLayout) {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val accent = dayPrimaryAccent()
-        bar.addView(
-            modernButton("Pedaleo", selected = activeTab == AlertTab.PEDALEO, accent = accent) {
-                activeTab = AlertTab.PEDALEO
-                renderScreen(resetScroll = true)
-            }.apply {
-                textSize = 12.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                minimumHeight = 0; setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
-            },
-            LinearLayout.LayoutParams(0, dpi(34), 1f).apply { rightMargin = dpi(3) },
+        val tabs = listOf(
+            Triple("Esfuerzo", AlertTab.ESFUERZO, accent),
+            Triple("Simetría", AlertTab.SIMETRIA, stateColor(SectionState.COMPLETE)),
+            Triple("Fases", AlertTab.FASES, stateColor(SectionState.PARTIAL)),
         )
-        bar.addView(
-            modernButton("Esfuerzo", selected = activeTab == AlertTab.ESFUERZO, accent = accent) {
-                activeTab = AlertTab.ESFUERZO
-                renderScreen(resetScroll = true)
-            }.apply {
-                textSize = 12.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                minimumHeight = 0; setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
-            },
-            LinearLayout.LayoutParams(0, dpi(34), 1f).apply { leftMargin = dpi(3) },
-        )
+        tabs.forEachIndexed { idx, (label, tab, color) ->
+            bar.addView(
+                modernButton(label, selected = activeTab == tab, accent = color) {
+                    activeTab = tab
+                    renderScreen(resetScroll = true)
+                }.apply {
+                    textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    minWidth = 0; minimumWidth = 0; minimumHeight = 0
+                    setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
+                },
+                LinearLayout.LayoutParams(0, dpi(34), 1f).apply {
+                    if (idx > 0) leftMargin = dpi(3)
+                },
+            )
+        }
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             addFull(bar)
@@ -222,203 +219,199 @@ class WarningsActivity : Activity() {
         )
         addAlertTabs(root)
 
-        if (activeTab == AlertTab.PEDALEO) {
-            val pcoHasCfg = t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0 || (t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF)
-            val pcoTh = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
-            val pcoSd = t.pcoEnabled && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
-            addMenuCard(
-                root = root,
-                title = "PCO (mm)",
-                desc = "Apoyo lateral en el pedal",
-                selection = if (pcoHasCfg) "±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm · ${if (t.beepPcoEnabled) t.beepPcoTone.label else "Sin pitido"}" else "Sin configurar",
-                state = sectionState(pcoTh, pcoSd),
-                canToggle = pcoHasCfg,
-                checked = t.pcoEnabled && pcoHasCfg,
-                labelColor = labelColor,
-                onToggle = {
-                    if (pcoHasCfg) {
-                        prefs.warnPcoEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.PCO)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.PCO) },
-            )
+        when (activeTab) {
+            AlertTab.ESFUERZO -> {
+                val pwrHasCfg = t.powerMaxWatts > 0 || (t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF)
+                val pwrSd = t.powerAlertEnabled && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
+                addMenuCard(
+                    root = root,
+                    title = "Potencia (W)",
+                    desc = "Tope de vatios en ruta",
+                    selection = if (pwrHasCfg) "Máx. ${t.powerMaxWatts} W · ${if (t.beepPowerEnabled) t.beepPowerTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(t.powerAlertEnabled, pwrSd),
+                    canToggle = pwrHasCfg,
+                    checked = t.powerAlertEnabled,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (pwrHasCfg) {
+                            prefs.powerAlertEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.POWER)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.POWER) },
+                )
 
-            val fpHasTh = t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 ||
-                t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0 ||
-                t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0
-            val pppHasTh = t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 ||
-                t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0 ||
-                t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0
-            val phaseHasSd = ((t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF) ||
-                (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
-            val phaseHasCfg = fpHasTh || pppHasTh || phaseHasSd
-            val phaseTh = (t.arcsEnabled || t.phaseImbalanceEnabled) && (fpHasTh || pppHasTh)
-            val phaseSd = (t.arcsEnabled || t.phaseImbalanceEnabled) && phaseHasSd
-            val phaseSummary = buildPhaseSummary(fpHasTh, pppHasTh, phaseHasSd, t.beepArcTone)
-            addMenuCard(
-                root = root,
-                title = "Fase y pico (FP / PPP)",
-                desc = "Empuje, bordes y desfase I/D",
-                selection = if (phaseHasCfg) phaseSummary else "Sin configurar",
-                state = sectionState(phaseTh, phaseSd),
-                canToggle = phaseHasCfg,
-                checked = (t.arcsEnabled || t.phaseImbalanceEnabled) && phaseHasCfg,
-                labelColor = labelColor,
-                onToggle = {
-                    if (phaseHasCfg) {
-                        prefs.warnArcsEnabled = it
-                        prefs.warnPhaseImbalanceEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.PHASE_ALL)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.PHASE_ALL) },
-            )
+                val hrHasCfg = t.hrMaxBpm > 0 || (t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF)
+                val hrSd = t.hrAlertEnabled && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
+                addMenuCard(
+                    root = root,
+                    title = "FC (ppm)",
+                    desc = "Tope de pulsaciones",
+                    selection = if (hrHasCfg) "Máx. ${t.hrMaxBpm} ppm · ${if (t.beepHrEnabled) t.beepHrTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(t.hrAlertEnabled, hrSd),
+                    canToggle = hrHasCfg,
+                    checked = t.hrAlertEnabled,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (hrHasCfg) {
+                            prefs.hrAlertEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.HR)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.HR) },
+                )
+            }
 
-            val balHasCfg = t.balanceMaxImbalancePct > 0 || (t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF)
-            val balTh = t.balanceEnabled && t.balanceMaxImbalancePct > 0
-            val balSd = t.balanceEnabled && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
-            addMenuCard(
-                root = root,
-                title = "Balance I/D",
-                desc = "Reparto de fuerza entre piernas",
-                selection = if (balHasCfg) "> ${t.balanceMaxImbalancePct}% · ${if (t.beepBalanceEnabled) t.beepBalanceTone.label else "Sin pitido"}" else "Sin configurar",
-                state = sectionState(balTh, balSd),
-                canToggle = balHasCfg,
-                checked = t.balanceEnabled && balHasCfg,
-                labelColor = labelColor,
-                onToggle = {
-                    if (balHasCfg) {
-                        prefs.warnBalanceEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.BALANCE)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.BALANCE) },
-            )
-        } else {
-            val cadHasCfg = t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0 || (t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF)
-            val cadTh = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
-            val cadSd = t.cadenceEnabled && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
-            addMenuCard(
-                root = root,
-                title = "Cadencia (rpm)",
-                desc = "Mínima y máxima de giro",
-                selection = if (cadHasCfg) "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${if (t.beepCadenceEnabled) t.beepCadenceTone.label else "Sin pitido"}" else "Sin configurar",
-                state = sectionState(cadTh, cadSd),
-                canToggle = cadHasCfg,
-                checked = t.cadenceEnabled && cadHasCfg,
-                labelColor = labelColor,
-                onToggle = {
-                    if (cadHasCfg) {
-                        prefs.warnCadenceEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.CADENCE)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.CADENCE) },
-            )
+            AlertTab.SIMETRIA -> {
+                val pcoHasCfg = t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0 || (t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF)
+                val pcoTh = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
+                val pcoSd = t.pcoEnabled && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
+                addMenuCard(
+                    root = root,
+                    title = "PCO (mm)",
+                    desc = "Apoyo lateral en el pedal",
+                    selection = if (pcoHasCfg) "±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm · ${if (t.beepPcoEnabled) t.beepPcoTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(pcoTh, pcoSd),
+                    canToggle = pcoHasCfg,
+                    checked = t.pcoEnabled && pcoHasCfg,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (pcoHasCfg) {
+                            prefs.warnPcoEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.PCO)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.PCO) },
+                )
 
-            val pwrHasCfg = t.powerMaxWatts > 0 || (t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF)
-            val pwrSd = t.powerAlertEnabled && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
-            addMenuCard(
-                root = root,
-                title = "Potencia (W)",
-                desc = "Tope de vatios en ruta",
-                selection = if (pwrHasCfg) "Máx. ${t.powerMaxWatts} W · ${if (t.beepPowerEnabled) t.beepPowerTone.label else "Sin pitido"}" else "Sin configurar",
-                state = sectionState(pwrHasCfg, pwrSd),
-                canToggle = pwrHasCfg,
-                checked = t.powerAlertEnabled,
-                labelColor = labelColor,
-                onToggle = {
-                    if (pwrHasCfg) {
-                        prefs.powerAlertEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.POWER)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.POWER) },
-            )
+                val balHasCfg = t.balanceMaxImbalancePct > 0 || (t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF)
+                val balTh = t.balanceEnabled && t.balanceMaxImbalancePct > 0
+                val balSd = t.balanceEnabled && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
+                addMenuCard(
+                    root = root,
+                    title = "Balance I/D",
+                    desc = "Reparto de fuerza entre piernas",
+                    selection = if (balHasCfg) "> ${t.balanceMaxImbalancePct}% · ${if (t.beepBalanceEnabled) t.beepBalanceTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(balTh, balSd),
+                    canToggle = balHasCfg,
+                    checked = t.balanceEnabled && balHasCfg,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (balHasCfg) {
+                            prefs.warnBalanceEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.BALANCE)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.BALANCE) },
+                )
 
-            val hrHasCfg = t.hrMaxBpm > 0 || (t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF)
-            val hrSd = t.hrAlertEnabled && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
-            addMenuCard(
-                root = root,
-                title = "FC (ppm)",
-                desc = "Tope de pulsaciones",
-                selection = if (hrHasCfg) "Máx. ${t.hrMaxBpm} ppm · ${if (t.beepHrEnabled) t.beepHrTone.label else "Sin pitido"}" else "Sin configurar",
-                state = sectionState(hrHasCfg, hrSd),
-                canToggle = hrHasCfg,
-                checked = t.hrAlertEnabled,
-                labelColor = labelColor,
-                onToggle = {
-                    if (hrHasCfg) {
-                        prefs.hrAlertEnabled = it
-                        renderScreen()
-                    } else {
-                        navigate(AlertScreen.HR)
-                    }
-                },
-                onOpen = { navigate(AlertScreen.HR) },
-            )
+                val cadHasCfg = t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0 || (t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF)
+                val cadTh = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
+                val cadSd = t.cadenceEnabled && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
+                addMenuCard(
+                    root = root,
+                    title = "Cadencia (rpm)",
+                    desc = "Mínima y máxima de giro",
+                    selection = if (cadHasCfg) "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm · ${if (t.beepCadenceEnabled) t.beepCadenceTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(cadTh, cadSd),
+                    canToggle = cadHasCfg,
+                    checked = t.cadenceEnabled && cadHasCfg,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (cadHasCfg) {
+                            prefs.warnCadenceEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.CADENCE)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.CADENCE) },
+                )
+            }
+
+            AlertTab.FASES -> {
+                val fpHasTh = t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 ||
+                    t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0 ||
+                    t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0
+                val fpHasSd = (t.beepArcPpEnabled && t.beepArcTone != AlertToneProfile.OFF) ||
+                    (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
+                val fpHasCfg = fpHasTh || fpHasSd
+                val fpTh = (t.arcsEnabled || t.phaseImbalanceEnabled) && fpHasTh
+                val fpSd = (t.arcsEnabled || t.phaseImbalanceEnabled) && fpHasSd
+                addMenuCard(
+                    root = root,
+                    title = "Fase de potencia (FP)",
+                    desc = "Arco, bordes y desfase I/D",
+                    selection = if (fpHasCfg) "${if (fpHasTh) "Ajustada" else "Solo sonido"} · ${if (fpHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(fpTh, fpSd),
+                    canToggle = fpHasCfg,
+                    checked = (t.arcsEnabled || t.phaseImbalanceEnabled) && fpHasCfg,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (fpHasCfg) {
+                            prefs.warnArcsEnabled = it
+                            prefs.warnPhaseImbalanceEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.PHASE_FP)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.PHASE_FP) },
+                )
+
+                val pppHasTh = t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 ||
+                    t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0 ||
+                    t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0
+                val pppHasSd = (t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF) ||
+                    (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
+                val pppHasCfg = pppHasTh || pppHasSd
+                val pppTh = (t.arcsEnabled || t.phaseImbalanceEnabled) && pppHasTh
+                val pppSd = (t.arcsEnabled || t.phaseImbalanceEnabled) && pppHasSd
+                addMenuCard(
+                    root = root,
+                    title = "Pico de potencia (PPP)",
+                    desc = "Núcleo, bordes y desfase I/D",
+                    selection = if (pppHasCfg) "${if (pppHasTh) "Ajustado" else "Solo sonido"} · ${if (pppHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
+                    state = sectionState(pppTh, pppSd),
+                    canToggle = pppHasCfg,
+                    checked = (t.arcsEnabled || t.phaseImbalanceEnabled) && pppHasCfg,
+                    labelColor = labelColor,
+                    onToggle = {
+                        if (pppHasCfg) {
+                            prefs.warnArcsEnabled = it
+                            prefs.warnPhaseImbalanceEnabled = it
+                            renderScreen()
+                        } else {
+                            navigate(AlertScreen.PHASE_PPP)
+                        }
+                    },
+                    onOpen = { navigate(AlertScreen.PHASE_PPP) },
+                )
+            }
         }
     }
 
-    private fun buildPhaseSummary(
-        fpHasTh: Boolean,
-        pppHasTh: Boolean,
-        hasSound: Boolean,
-        tone: AlertToneProfile,
-    ): String {
-        val parts = mutableListOf<String>()
-        if (fpHasTh && pppHasTh) parts += "FP y PPP"
-        else if (fpHasTh) parts += "Solo FP"
-        else if (pppHasTh) parts += "Solo PPP"
-        if (hasSound) parts += tone.label else parts += "Sin pitido"
-        return parts.joinToString(" · ")
-    }
-
-    private fun buildPhaseAllScreen(root: LinearLayout, t: WarningThresholds) {
-        val isFp = phaseTarget == PhaseTarget.FP
+    private fun buildPhaseScreen(root: LinearLayout, t: WarningThresholds, isFp: Boolean) {
         val accent = if (isFp) dayPrimaryAccent() else stateColor(SectionState.PARTIAL)
 
         addHeader(
             root = root,
-            title = "Fase y pico",
-            line1 = if (isFp) "Fase de potencia · Regla activa" else "Pico de potencia · Regla activa",
+            title = if (isFp) "Fase (FP)" else "Pico (PPP)",
+            line1 = if (isFp) "Tramo de empuje y desfase" else "Núcleo de fuerza y desfase",
             line2 = "Guardado al instante",
         )
 
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
-            val targetBar = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            targetBar.addView(
-                modernButton("FP", selected = isFp, accent = dayPrimaryAccent()) {
-                    phaseTarget = PhaseTarget.FP
-                    renderScreen()
-                }.apply { textSize = 12.5f; minimumHeight = 0; setPadding(dpi(4), dpi(4), dpi(4), dpi(4)) },
-                LinearLayout.LayoutParams(0, dpi(34), 1f).apply { rightMargin = dpi(3) },
-            )
-            targetBar.addView(
-                modernButton("PPP", selected = !isFp, accent = stateColor(SectionState.PARTIAL)) {
-                    phaseTarget = PhaseTarget.PPP
-                    renderScreen()
-                }.apply { textSize = 12.5f; minimumHeight = 0; setPadding(dpi(4), dpi(4), dpi(4), dpi(4)) },
-                LinearLayout.LayoutParams(0, dpi(34), 1f).apply { leftMargin = dpi(3) },
-            )
-            addFull(targetBar)
-
-            val ruleBar = LinearLayout(this@WarningsActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dpi(5), 0, 0)
-            }
+            val ruleBar = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
             val rules = listOf(
                 Triple("Arco", PhaseRuleMode.ARC, accent),
                 Triple("Bordes", PhaseRuleMode.EDGES, accent),
@@ -452,7 +445,7 @@ class WarningsActivity : Activity() {
                     val maxDeg = if (isFp) WarningThresholds.STANDARD_PP_MAX_DEG else WarningThresholds.STANDARD_PPP_MAX_DEG
 
                     addFull(sectionLabel("Amplitud del empuje", accent))
-                    addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_ALL, t), heightPx = dpi(40))
+                    addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_FP, t), heightPx = dpi(40))
                     addFull(compactStepperRow(
                         label = "Izq: ${if (leftPct == 0) "Off" else "±$leftPct%"}",
                         sub = if (leftPct == 0) "Sin margen" else "${(minDeg * (1.0 - leftPct / 100.0)).toInt()}°–${(maxDeg * (1.0 + leftPct / 100.0)).toInt()}°",
@@ -506,13 +499,13 @@ class WarningsActivity : Activity() {
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -594,7 +587,7 @@ class WarningsActivity : Activity() {
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppArcMaxDiffDeg = (prefs.warnPppArcMaxDiffDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
@@ -923,7 +916,7 @@ class WarningsActivity : Activity() {
             fill.color = theme.surface; canvas.drawRoundRect(bar, dp(4f), dp(4f), fill)
             val frac = when (screen) {
                 AlertScreen.PCO -> max(t.pcoLeftMaxMm, t.pcoRightMaxMm).coerceIn(0, 20) / 20f
-                AlertScreen.PHASE_ALL -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
+                AlertScreen.PHASE_FP, AlertScreen.PHASE_PPP -> max(t.ppLeftTolerancePct, t.ppRightTolerancePct).coerceIn(0, 100) / 100f
                 AlertScreen.BALANCE -> t.balanceMaxImbalancePct.coerceIn(0, 25) / 25f
                 else -> 0.5f
             }
