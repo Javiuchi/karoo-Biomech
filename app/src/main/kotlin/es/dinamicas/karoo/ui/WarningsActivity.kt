@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -49,7 +50,6 @@ private enum class SectionState {
     COMPLETE,
 }
 
-/** Navegación por menús y submenús de alertas (autoguardado, sin barra fija inferior). */
 class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
     private var currentScreen: AlertScreen = AlertScreen.ROOT
@@ -114,9 +114,7 @@ class WarningsActivity : Activity() {
     private fun connectKarooBeepService() {
         val svc = KarooSystemService(applicationContext)
         karooService = svc
-        svc.connect { connected ->
-            karooConnected = connected
-        }
+        svc.connect { connected -> karooConnected = connected }
     }
 
     private fun nextTone(cur: AlertToneProfile): AlertToneProfile {
@@ -158,18 +156,18 @@ class WarningsActivity : Activity() {
     private fun buildScreenContent(): LinearLayout {
         val theme = uiTheme()
         val t = prefs.warningThresholds()
-        val root = vertical()
+        val root = vertical().apply { setPadding(dpi(10), dpi(6), dpi(10), dpi(10)) }
         val labelColor = theme.text
 
         when (currentScreen) {
             AlertScreen.ROOT -> buildRootMenu(root, t, labelColor)
-            AlertScreen.PCO -> buildPcoScreen(root, t, labelColor)
-            AlertScreen.PHASE_HUB -> buildPhaseHubScreen(root, t, labelColor)
+            AlertScreen.PCO -> buildPcoScreen(root, t)
+            AlertScreen.PHASE_HUB -> buildPhaseHubScreen(root, t)
             AlertScreen.PHASE_SOUNDS -> buildPhaseSoundsScreen(root, t)
             AlertScreen.FP_HUB -> buildSubHubScreen(
                 root = root,
                 title = "Fase de potencia (FP)",
-                hint = "Tramo donde la pierna empuja y entrega potencia.",
+                desc = "Tramo de empuje en el giro",
                 arcSummary = "Izq ±${t.ppLeftTolerancePct}% · Der ±${t.ppRightTolerancePct}%",
                 edgesSummary = "Inicio ${t.ppStartMaxOffsetDeg}° · Fin ${t.ppEndMaxOffsetDeg}°",
                 diffSummary = "Inicio ${t.ppStartMaxDiffDeg}° · Fin ${t.ppEndMaxDiffDeg}° · Arco ${t.ppArcMaxDiffDeg}°",
@@ -186,7 +184,7 @@ class WarningsActivity : Activity() {
             AlertScreen.PPP_HUB -> buildSubHubScreen(
                 root = root,
                 title = "Pico de potencia (PPP)",
-                hint = "Tramo de máxima fuerza dentro de la fase de potencia.",
+                desc = "Núcleo de máxima fuerza",
                 arcSummary = "Izq ±${t.pppLeftTolerancePct}% · Der ±${t.pppRightTolerancePct}%",
                 edgesSummary = "Inicio ${t.pppStartMaxOffsetDeg}° · Fin ${t.pppEndMaxOffsetDeg}°",
                 diffSummary = "Inicio ${t.pppStartMaxDiffDeg}° · Fin ${t.pppEndMaxDiffDeg}° · Arco ${t.pppArcMaxDiffDeg}°",
@@ -200,41 +198,48 @@ class WarningsActivity : Activity() {
             AlertScreen.PPP_ARC -> buildPppArcScreen(root, t)
             AlertScreen.PPP_EDGES -> buildPppEdgesScreen(root, t)
             AlertScreen.PPP_DIFF -> buildPppDiffScreen(root, t)
-            AlertScreen.BALANCE -> buildBalanceScreen(root, t, labelColor)
-            AlertScreen.CADENCE -> buildCadenceScreen(root, t, labelColor)
-            AlertScreen.POWER -> buildPowerScreen(root, t, labelColor)
-            AlertScreen.HR -> buildHrScreen(root, t, labelColor)
+            AlertScreen.BALANCE -> buildBalanceScreen(root, t)
+            AlertScreen.CADENCE -> buildCadenceScreen(root, t)
+            AlertScreen.POWER -> buildPowerScreen(root, t)
+            AlertScreen.HR -> buildHrScreen(root, t)
         }
-
         return root
     }
 
-    private fun addHeader(root: LinearLayout, title: String, subtitle: String, showBack: Boolean) {
-        val card = cardContainer(accentBorder = true).apply {
+    private fun addHeader(root: LinearLayout, title: String, line1: String, line2: String? = null, showBack: Boolean) {
+        root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
             if (showBack) {
                 addFull(
-                    modernButton("← Volver", selected = false, accent = dayPrimaryAccent()) {
-                        onBackPressed()
-                    }.apply { minHeight = dpi(42) },
+                    modernButton("← Volver", false, dayPrimaryAccent()) { onBackPressed() }.apply {
+                        textSize = 12.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                        minimumHeight = 0; setPadding(dpi(6), dpi(2), dpi(6), dpi(2))
+                    },
+                    heightPx = dpi(32),
                 )
             }
-            addFull(titleText(title))
-            addFull(hintText(subtitle))
-        }
-        root.addCard(card)
+            addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            addFull(hintText(line1))
+            if (line2 != null) addFull(hintText(line2))
+        }, bottomMarginDp = 4)
     }
 
     private fun buildRootMenu(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "ALERTAS", "Guardado automático · Verde = umbral + sonido", showBack = false)
+        addHeader(
+            root = root,
+            title = "ALERTAS",
+            line1 = "Avisos al salir de rango o desfase",
+            line2 = "Guardado al instante",
+            showBack = false,
+        )
 
-        // 1. PCO
         val pcoTh = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
         val pcoSd = t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
         addMenuCard(
             root = root,
             title = "PCO (mm)",
-            hint = "Apoyo lateral en el pedal",
-            summary = if (pcoTh || pcoSd) "±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm · ${if (pcoSd) t.beepPcoTone.label else "Sin pitido"}" else "Sin configurar",
+            desc = "Apoyo lateral en el pedal",
+            selection = if (pcoTh || pcoSd) "±${t.pcoLeftMaxMm}/±${t.pcoRightMaxMm} mm · ${if (pcoSd) t.beepPcoTone.label else "Sin pitido"}" else "Sin configurar",
             state = sectionState(pcoTh, pcoSd),
             checked = t.pcoEnabled,
             labelColor = labelColor,
@@ -242,19 +247,18 @@ class WarningsActivity : Activity() {
             onOpen = { navigate(AlertScreen.PCO) },
         )
 
-        // 2. Fase y pico (FP / PPP)
-        val fpTh = t.arcsEnabled && (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0) ||
-            t.phaseImbalanceEnabled && (t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0)
-        val pppTh = t.arcsEnabled && (t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0) ||
-            t.phaseImbalanceEnabled && (t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0)
+        val fpTh = (t.arcsEnabled && (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0)) ||
+            (t.phaseImbalanceEnabled && (t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0))
+        val pppTh = (t.arcsEnabled && (t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0)) ||
+            (t.phaseImbalanceEnabled && (t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0))
         val phaseTh = fpTh || pppTh
-        val phaseSd = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF ||
+        val phaseSd = ((t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF) ||
             (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
         addMenuCard(
             root = root,
             title = "Fase y pico (FP / PPP)",
-            hint = "Tamaño de arco, inicio/fin y desfase I/D",
-            summary = if (phaseTh || phaseSd) "FP · PPP · ${if (phaseSd) "Sonido ON" else "Sin pitido"}" else "Abrir submenú",
+            desc = "Arco, inicio/fin y desfase I/D",
+            selection = if (phaseTh || phaseSd) "FP · PPP · ${if (phaseSd) "Sonido ON" else "Sin pitido"}" else "Abrir submenú",
             state = sectionState(phaseTh, phaseSd),
             checked = t.arcsEnabled || t.phaseImbalanceEnabled,
             labelColor = labelColor,
@@ -266,14 +270,13 @@ class WarningsActivity : Activity() {
             onOpen = { navigate(AlertScreen.PHASE_HUB) },
         )
 
-        // 3. Balance
         val balTh = t.balanceEnabled && t.balanceMaxImbalancePct > 0
         val balSd = t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
         addMenuCard(
             root = root,
             title = "Balance I/D",
-            hint = "Reparto de fuerza entre piernas",
-            summary = if (balTh || balSd) "> ${t.balanceMaxImbalancePct}% · ${if (balSd) t.beepBalanceTone.label else "Sin pitido"}" else "Sin configurar",
+            desc = "Reparto de fuerza entre piernas",
+            selection = if (balTh || balSd) "> ${t.balanceMaxImbalancePct}% · ${if (balSd) t.beepBalanceTone.label else "Sin pitido"}" else "Sin configurar",
             state = sectionState(balTh, balSd),
             checked = t.balanceEnabled,
             labelColor = labelColor,
@@ -281,14 +284,13 @@ class WarningsActivity : Activity() {
             onOpen = { navigate(AlertScreen.BALANCE) },
         )
 
-        // 4. Cadencia
         val cadTh = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
         val cadSd = t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
         addMenuCard(
             root = root,
             title = "Cadencia (rpm)",
-            hint = "Mínima y máxima de giro",
-            summary = if (cadTh || cadSd) "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm" else "Sin configurar",
+            desc = "Mínima y máxima de giro",
+            selection = if (cadTh || cadSd) "${t.cadenceMinRpm}–${t.cadenceMaxRpm} rpm" else "Sin configurar",
             state = sectionState(cadTh, cadSd),
             checked = t.cadenceEnabled,
             labelColor = labelColor,
@@ -296,13 +298,12 @@ class WarningsActivity : Activity() {
             onOpen = { navigate(AlertScreen.CADENCE) },
         )
 
-        // 5. Potencia
         val pwrSd = t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
         addMenuCard(
             root = root,
             title = "Potencia (W)",
-            hint = "Tope de vatios en ruta",
-            summary = if (t.powerAlertEnabled || pwrSd) "Máx. ${t.powerMaxWatts} W" else "Sin configurar",
+            desc = "Tope de vatios en ruta",
+            selection = if (t.powerAlertEnabled || pwrSd) "Máx. ${t.powerMaxWatts} W" else "Sin configurar",
             state = sectionState(t.powerAlertEnabled, pwrSd),
             checked = t.powerAlertEnabled,
             labelColor = labelColor,
@@ -310,13 +311,12 @@ class WarningsActivity : Activity() {
             onOpen = { navigate(AlertScreen.POWER) },
         )
 
-        // 6. FC
         val hrSd = t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
         addMenuCard(
             root = root,
             title = "FC (ppm)",
-            hint = "Tope de pulsaciones",
-            summary = if (t.hrAlertEnabled || hrSd) "Máx. ${t.hrMaxBpm} ppm" else "Sin configurar",
+            desc = "Tope de pulsaciones",
+            selection = if (t.hrAlertEnabled || hrSd) "Máx. ${t.hrMaxBpm} ppm" else "Sin configurar",
             state = sectionState(t.hrAlertEnabled, hrSd),
             checked = t.hrAlertEnabled,
             labelColor = labelColor,
@@ -325,35 +325,24 @@ class WarningsActivity : Activity() {
         )
     }
 
-    private fun buildPhaseHubScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(
-            root = root,
-            title = "Fase y pico",
-            subtitle = "Elige qué aspecto revisar o ajustar",
-            showBack = true,
-        )
-        val fpActive = prefs.warnArcsEnabled && (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0) ||
-            prefs.warnPhaseImbalanceEnabled && (t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0)
-        val pppActive = prefs.warnArcsEnabled && (t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0) ||
-            prefs.warnPhaseImbalanceEnabled && (t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0)
-        val soundActive = (t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF ||
+    private fun buildPhaseHubScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "Fase y pico", "Elige bloque a ajustar", showBack = true)
+        val fpActive = (prefs.warnArcsEnabled && (t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 || t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0)) ||
+            (prefs.warnPhaseImbalanceEnabled && (t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0))
+        val pppActive = (prefs.warnArcsEnabled && (t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 || t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0)) ||
+            (prefs.warnPhaseImbalanceEnabled && (t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0))
+        val soundActive = ((t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF) ||
             (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
 
-        addNavButton(root, "Fase de potencia (FP)", "Empuje total · arco, inicio/fin y desfase", fpActive) {
-            navigate(AlertScreen.FP_HUB)
-        }
-        addNavButton(root, "Pico de potencia (PPP)", "Máxima fuerza · arco, inicio/fin y desfase", pppActive) {
-            navigate(AlertScreen.PPP_HUB)
-        }
-        addNavButton(root, "Sonidos y tonos", "Pitidos y perfiles de tono (A–J)", soundActive) {
-            navigate(AlertScreen.PHASE_SOUNDS)
-        }
+        addNavButton(root, "Fase de potencia (FP)", "Arco, inicio/fin y desfase", fpActive) { navigate(AlertScreen.FP_HUB) }
+        addNavButton(root, "Pico de potencia (PPP)", "Arco, inicio/fin y desfase", pppActive) { navigate(AlertScreen.PPP_HUB) }
+        addNavButton(root, "Sonidos y tonos", "Pitidos y perfiles (A–J)", soundActive) { navigate(AlertScreen.PHASE_SOUNDS) }
     }
 
     private fun buildSubHubScreen(
         root: LinearLayout,
         title: String,
-        hint: String,
+        desc: String,
         arcSummary: String,
         edgesSummary: String,
         diffSummary: String,
@@ -364,21 +353,15 @@ class WarningsActivity : Activity() {
         onEdges: () -> Unit,
         onDiff: () -> Unit,
     ) {
-        addHeader(root = root, title = title, subtitle = hint, showBack = true)
-        addNavButton(root, "Tamaño del arco", "Si se acorta o alarga · $arcSummary", arcActive, onArc)
-        addNavButton(root, "Inicio y fin", "Cuándo arranca y suelta · $edgesSummary", edgesActive, onEdges)
-        addNavButton(
-            root = root,
-            title = "Desfase entre piernas",
-            hint = "Distancia más corta en el giro · $diffSummary",
-            active = diffActive,
-            onClick = onDiff,
-        )
+        addHeader(root, title, desc, showBack = true)
+        addNavButton(root, "Tamaño del arco", arcSummary, arcActive, onArc)
+        addNavButton(root, "Inicio y fin", edgesSummary, edgesActive, onEdges)
+        addNavButton(root, "Desfase entre piernas", diffSummary, diffActive, onDiff)
     }
 
     private fun buildPhaseSoundsScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Sonidos y tonos", "Activa pitidos y prueba cada tono", showBack = true)
-        val card = cardContainer(accentBorder = true).apply {
+        addHeader(root, "Sonidos y tonos", "Pitidos y vista previa", showBack = true)
+        root.addCard(cardContainer(accentBorder = true).apply {
             addFull(alertToggleButton(if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF", t.beepArcPpEnabled) {
                 prefs.beepArcPpEnabled = !t.beepArcPpEnabled; renderScreen()
             })
@@ -396,14 +379,13 @@ class WarningsActivity : Activity() {
                 prefs.beepPhaseImbalanceTone = nextTone(t.beepPhaseImbalanceTone); renderScreen()
             })
             addFull(testToneButton(t.beepPhaseImbalanceTone))
-        }
-        root.addCard(card)
+        })
     }
 
     private fun buildFpArcScreen(root: LinearLayout, t: WarningThresholds) {
         addHeader(root, "Arco FP", "Margen de amplitud por pierna", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
-            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.FP_ARC, t), heightPx = dpi(50))
+            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.FP_ARC, t), heightPx = dpi(48))
             addFull(thresholdTitle(formatArcLine("Izq", t.ppLeftTolerancePct, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG)))
             addFull(thresholdControls(
                 onMinus = { prefs.warnArcsEnabled = true; prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct - 5).coerceAtLeast(0); renderScreen() },
@@ -420,7 +402,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildFpEdgesScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Inicio y fin FP", "Margen angular respecto a referencia", showBack = true)
+        addHeader(root, "Inicio y fin FP", "Margen angular de referencia", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle(formatDiffLine("Inicio FP", t.ppStartMaxOffsetDeg)))
             addFull(thresholdControls(
@@ -438,7 +420,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildFpDiffScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Desfase FP (I/D)", "Distancia más corta en el giro (0°/360°)", showBack = true)
+        addHeader(root, "Desfase FP (I/D)", "Distancia corta en 0°/360°", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle(formatDiffLine("Inicio", t.ppStartMaxDiffDeg)))
             addFull(thresholdControls(
@@ -498,7 +480,7 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildPppDiffScreen(root: LinearLayout, t: WarningThresholds) {
-        addHeader(root, "Desfase PPP (I/D)", "Distancia más corta en el giro (0°/360°)", showBack = true)
+        addHeader(root, "Desfase PPP (I/D)", "Distancia corta en 0°/360°", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle(formatDiffLine("Inicio", t.pppStartMaxDiffDeg)))
             addFull(thresholdControls(
@@ -521,10 +503,10 @@ class WarningsActivity : Activity() {
         })
     }
 
-    private fun buildPcoScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "PCO (mm)", "Apoyo lateral respecto al centro del pedal", showBack = true)
+    private fun buildPcoScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "PCO (mm)", "Apoyo lateral en pedal", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
-            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PCO, t), heightPx = dpi(50))
+            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PCO, t), heightPx = dpi(48))
             addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "Izq: Off" else "Izq: > ±${t.pcoLeftMaxMm} mm"))
             addFull(thresholdControls(
                 onMinus = { prefs.warnPcoEnabled = true; prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm - 1).coerceAtLeast(0); renderScreen() },
@@ -547,10 +529,10 @@ class WarningsActivity : Activity() {
         })
     }
 
-    private fun buildBalanceScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "Balance I/D", "Media corta con pedaleo activo", showBack = true)
+    private fun buildBalanceScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "Balance I/D", "Media corta pedaleando", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
-            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.BALANCE, t), heightPx = dpi(50))
+            addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.BALANCE, t), heightPx = dpi(48))
             addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "Desvío: Off" else "Desvío: > ${t.balanceMaxImbalancePct} %"))
             addFull(thresholdControls(
                 onMinus = { prefs.warnBalanceEnabled = true; prefs.warnBalanceMaxImbalancePct = (prefs.warnBalanceMaxImbalancePct - 1).coerceAtLeast(0); renderScreen() },
@@ -567,8 +549,8 @@ class WarningsActivity : Activity() {
         })
     }
 
-    private fun buildCadenceScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "Cadencia (rpm)", "Rango de giro objetivo", showBack = true)
+    private fun buildCadenceScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "Cadencia (rpm)", "Rango de giro", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "Mínima: Off" else "Mínima: < ${t.cadenceMinRpm} rpm"))
             addFull(thresholdControls(
@@ -592,8 +574,8 @@ class WarningsActivity : Activity() {
         })
     }
 
-    private fun buildPowerScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "Potencia (W)", "Aviso al superar el tope", showBack = true)
+    private fun buildPowerScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "Potencia (W)", "Tope de vatios", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle("Máximo: ${t.powerMaxWatts} W"))
             addFull(thresholdControls(
@@ -611,8 +593,8 @@ class WarningsActivity : Activity() {
         })
     }
 
-    private fun buildHrScreen(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "FC (ppm)", "Aviso al superar el tope", showBack = true)
+    private fun buildHrScreen(root: LinearLayout, t: WarningThresholds) {
+        addHeader(root, "FC (ppm)", "Tope de pulsaciones", showBack = true)
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(thresholdTitle("Máximo: ${t.hrMaxBpm} ppm"))
             addFull(thresholdControls(
@@ -639,8 +621,8 @@ class WarningsActivity : Activity() {
     private fun addMenuCard(
         root: LinearLayout,
         title: String,
-        hint: String,
-        summary: String,
+        desc: String,
+        selection: String,
         state: SectionState,
         checked: Boolean,
         labelColor: Int,
@@ -648,33 +630,41 @@ class WarningsActivity : Activity() {
         onOpen: () -> Unit,
     ) {
         val accent = stateColor(state)
-        val card = cardContainer(accentBorder = state != SectionState.OFF).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(10f)
-                setColor(stateBg(state))
-                setStroke(
-                    if (state != SectionState.OFF) max(2, dpi(2)) else max(1, dpi(1)),
-                    if (state != SectionState.OFF) accent else inactiveCardBorder(),
+        root.addCard(
+            cardContainer(accentBorder = state != SectionState.OFF).apply {
+                setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(10f)
+                    setColor(stateBg(state))
+                    setStroke(
+                        if (state != SectionState.OFF) max(2, dpi(2)) else max(1, dpi(1)),
+                        if (state != SectionState.OFF) accent else inactiveCardBorder(),
+                    )
+                }
+                addFull(styledCheckBox(title, checked, if (state != SectionState.OFF) accent else labelColor, onToggle))
+                addFull(hintText(desc))
+                addFull(
+                    modernButton("$selection →", selected = state != SectionState.OFF, accent = accent, onClick = onOpen).apply {
+                        textSize = 12.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        minHeight = 0
+                        minimumHeight = 0
+                        setPadding(dpi(8), dpi(4), dpi(8), dpi(4))
+                    },
+                    heightPx = dpi(34),
                 )
-            }
-            addFull(styledCheckBox(title, checked, if (state != SectionState.OFF) accent else labelColor, onToggle))
-            addFull(hintText(hint))
-            addFull(
-                modernButton("$summary →", selected = state != SectionState.OFF, accent = accent, onClick = onOpen).apply {
-                    textSize = 13.5f
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    minHeight = dpi(44)
-                },
-            )
-        }
-        root.addCard(card)
+            },
+            bottomMarginDp = 4,
+        )
     }
 
     private fun addNavButton(
         root: LinearLayout,
         title: String,
-        hint: String,
+        selection: String,
         active: Boolean,
         onClick: () -> Unit,
     ) {
@@ -682,6 +672,7 @@ class WarningsActivity : Activity() {
         val accent = stateColor(st)
         root.addCard(
             cardContainer(accentBorder = active).apply {
+                setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(10f)
@@ -689,48 +680,55 @@ class WarningsActivity : Activity() {
                     setStroke(if (active) max(2, dpi(2)) else max(1, dpi(1)), if (active) accent else inactiveCardBorder())
                 }
                 addFull(thresholdTitle(title))
-                addFull(hintText(hint))
+                addFull(hintText(selection))
                 addFull(
                     modernButton("Abrir →", selected = active, accent = accent, onClick = onClick).apply {
-                        minHeight = dpi(44)
+                        textSize = 12.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                        minHeight = 0; minimumHeight = 0; setPadding(dpi(8), dpi(4), dpi(8), dpi(4))
                     },
+                    heightPx = dpi(34),
                 )
             },
+            bottomMarginDp = 4,
         )
     }
 
     private fun hintText(text: String): TextView = bodyText(text, quiet = true).apply {
-        textSize = 12f
-        setPadding(0, dpi(2), 0, dpi(6))
+        textSize = 11.5f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(0, dpi(1), 0, dpi(4))
     }
 
     private fun thresholdTitle(text: String): TextView = bodyText(text).apply {
         typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dpi(8), 0, dpi(4))
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(0, dpi(6), 0, dpi(2))
     }
 
     private fun alertToggleButton(label: String, active: Boolean, onClick: () -> Unit): Button =
         modernButton(label, selected = active, accent = stateColor(if (active) SectionState.COMPLETE else SectionState.OFF), onClick = onClick)
-            .apply { minHeight = dpi(46) }
+            .apply { minHeight = dpi(40) }
 
     private fun toneSelectorButton(label: String, active: Boolean, onClick: () -> Unit): Button =
         modernButton(if (active) label else "$label (OFF)", selected = false, accent = dayPrimaryAccent(), onClick = onClick)
-            .apply { minHeight = dpi(48); alpha = if (active) 1f else 0.75f }
+            .apply { minHeight = dpi(42); alpha = if (active) 1f else 0.75f }
 
     private fun testToneButton(tone: AlertToneProfile): Button =
         modernButton(if (tone == AlertToneProfile.OFF) "Sin tono" else "▶ Probar tono", selected = false, accent = dayPrimaryAccent()) {
             playTonePreview(tone)
-        }.apply { minHeight = dpi(42); isEnabled = tone != AlertToneProfile.OFF }
+        }.apply { minHeight = dpi(38); isEnabled = tone != AlertToneProfile.OFF }
 
     private fun equalStepButton(label: String, onClick: () -> Unit): Button =
         modernButton(label, selected = false, accent = dayPrimaryAccent(), onClick = onClick).apply {
-            minWidth = 0; minimumWidth = 0; textSize = 14.5f
+            minWidth = 0; minimumWidth = 0; textSize = 14f
         }
 
     private fun thresholdControls(onMinus: () -> Unit, onPlus: () -> Unit, onResetZero: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            val gap = dpi(4); val h = dpi(44)
+            val gap = dpi(4); val h = dpi(40)
             addView(equalStepButton("−", onMinus), LinearLayout.LayoutParams(0, h, 1f).apply { rightMargin = gap })
             addView(equalStepButton("+", onPlus), LinearLayout.LayoutParams(0, h, 1f).apply { leftMargin = gap; rightMargin = gap })
             addView(equalStepButton("0 (Off)", onResetZero), LinearLayout.LayoutParams(0, h, 1f).apply { leftMargin = gap })
