@@ -351,7 +351,6 @@ class WarningsActivity : Activity() {
     private fun buildPhaseAllScreen(root: LinearLayout, t: WarningThresholds) {
         addHeader(root, "Fase y pico", "FP, PPP y sonidos")
 
-        // Bloque FP
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(sectionLabel("Fase de potencia (FP)", dayPrimaryAccent()))
             addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_ALL, t), heightPx = dpi(42))
@@ -399,7 +398,6 @@ class WarningsActivity : Activity() {
             ))
         }, bottomMarginDp = 4)
 
-        // Bloque PPP
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(sectionLabel("Pico de potencia (PPP)", stateColor(SectionState.PARTIAL)))
             addFull(thresholdTitle(formatArcLine("Arco Izq", t.pppLeftTolerancePct, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG)))
@@ -446,7 +444,6 @@ class WarningsActivity : Activity() {
             ))
         }, bottomMarginDp = 4)
 
-        // Bloque Tonos FP / PPP
         root.addCard(cardContainer(accentBorder = true).apply {
             addFull(sectionLabel("Tonos FP / PPP", stateColor(SectionState.COMPLETE)))
             addFull(alertToggleButton(if (t.beepArcPpEnabled) "Pitido FP: ON" else "Pitido FP: OFF", t.beepArcPpEnabled) {
@@ -609,22 +606,21 @@ class WarningsActivity : Activity() {
                         if (state != SectionState.OFF) accent else inactiveCardBorder(),
                     )
                 }
-                addFull(
-                    circleOptionRow(
-                        label = title,
-                        selected = checked,
-                        accent = if (state != SectionState.OFF) accent else labelColor,
-                        labelColor = labelColor,
-                    ) { onToggle(!checked) }.apply {
-                        alpha = if (canToggle) 1f else 0.7f
-                        (getChildAt(1) as? TextView)?.apply {
-                            typeface = Typeface.DEFAULT_BOLD
-                            textSize = 14.5f
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                        }
-                    },
-                )
+                val row = circleOptionRow(
+                    title,
+                    checked,
+                    if (state != SectionState.OFF) accent else labelColor,
+                ) { onToggle(!checked) }.apply {
+                    alpha = if (canToggle) 1f else 0.7f
+                    (getChildAt(1) as? TextView)?.apply {
+                        setTextColor(labelColor)
+                        typeface = Typeface.DEFAULT_BOLD
+                        textSize = 14.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    }
+                }
+                addFull(row)
                 addFull(hintText(desc))
                 addFull(
                     modernButton("$selection →", selected = state != SectionState.OFF, accent = accent, onClick = onOpen).apply {
