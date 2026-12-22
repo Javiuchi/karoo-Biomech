@@ -642,7 +642,7 @@ class PhaseFieldsActivity : Activity() {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dp(8f)
                         setColor(if (selected) accent else if (night) Color.rgb(22, 29, 40) else Color.rgb(225, 232, 240))
-                        setStroke(max(1, dpi(1.5f)), accent)
+                        setStroke(max(1, dpi(2)), accent)
                     }
                     val fg = if (selected) Color.BLACK else labelColor
                     addView(
@@ -861,7 +861,6 @@ class PhaseFieldsActivity : Activity() {
             val r = min(w, h) * 0.36f
             val strokeW = max(6f, r * 0.24f)
 
-            // Aro base 360°
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = strokeW
             paint.color = surfaceColor
