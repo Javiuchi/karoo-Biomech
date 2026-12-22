@@ -5,6 +5,7 @@ import android.media.ToneGenerator
 import es.dinamicas.karoo.alerts.AlertasArcos
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.AlertToneProfile
+import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.Prefs
@@ -260,6 +261,13 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         }
     }
 
+    private fun angleOffsetOut(angles: Angles?, refStart: Double, startTolDeg: Int, refEnd: Double, endTolDeg: Int): Boolean {
+        if (angles == null) return false
+        val startOut = startTolDeg > 0 && AlertasArcos.circularDiffDeg(angles.start, refStart) > startTolDeg
+        val endOut = endTolDeg > 0 && AlertasArcos.circularDiffDeg(angles.end, refEnd) > endTolDeg
+        return startOut || endOut
+    }
+
     private fun evaluateThresholdBeep(snap: Snapshot, avg3: Snapshot?, hrBpm: Int?, t: WarningThresholds) {
         val now = System.currentTimeMillis()
         if (now - lastBeepMs < BEEP_COOLDOWN_MS) return
@@ -299,13 +307,22 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
+        val ppRef = ref.ppLeft ?: snap.ppLeft
+        val ppRefR = ref.ppRight ?: snap.ppRight
+        val pppRef = ref.pppLeft ?: snap.pppLeft
+        val pppRefR = ref.pppRight ?: snap.pppRight
+
         val ppOut = t.arcsEnabled && t.beepArcPpEnabled && (
             outPct(snap.ppLeft?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppLeftTolerancePct) ||
-                outPct(snap.ppRight?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppRightTolerancePct)
+                outPct(snap.ppRight?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppRightTolerancePct) ||
+                angleOffsetOut(ppRef, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg) ||
+                angleOffsetOut(ppRefR, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg)
             )
         val pppOut = t.arcsEnabled && t.beepArcPppEnabled && (
             outPct(snap.pppLeft?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppLeftTolerancePct) ||
-                outPct(snap.pppRight?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppRightTolerancePct)
+                outPct(snap.pppRight?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppRightTolerancePct) ||
+                angleOffsetOut(pppRef, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg) ||
+                angleOffsetOut(pppRefR, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg)
             )
         if ((ppOut || pppOut) && t.beepArcTone != AlertToneProfile.OFF) {
             emitBeep(t.beepArcTone, "ARCO")
@@ -416,6 +433,25 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 PlayBeepPattern.Tone(0, 60),
                 PlayBeepPattern.Tone(2600, 150),
             )
+            AlertToneProfile.TONE_H -> listOf(
+                PlayBeepPattern.Tone(2600, 110),
+                PlayBeepPattern.Tone(0, 70),
+                PlayBeepPattern.Tone(1400, 180),
+            )
+            AlertToneProfile.TONE_I -> listOf(
+                PlayBeepPattern.Tone(1900, 240),
+                PlayBeepPattern.Tone(0, 90),
+                PlayBeepPattern.Tone(2500, 80),
+            )
+            AlertToneProfile.TONE_J -> listOf(
+                PlayBeepPattern.Tone(2900, 60),
+                PlayBeepPattern.Tone(0, 45),
+                PlayBeepPattern.Tone(2900, 60),
+                PlayBeepPattern.Tone(0, 45),
+                PlayBeepPattern.Tone(2900, 60),
+                PlayBeepPattern.Tone(0, 45),
+                PlayBeepPattern.Tone(2900, 60),
+            )
         }
 
         fun playToneGeneratorPreview(tone: AlertToneProfile, tag: String = "PREVIEW") {
@@ -469,6 +505,24 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                                 Thread.sleep(145)
                                 tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 150)
                                 Thread.sleep(175)
+                            }
+                            AlertToneProfile.TONE_H -> {
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 110)
+                                Thread.sleep(155)
+                                tg.startTone(ToneGenerator.TONE_SUP_ERROR, 180)
+                                Thread.sleep(210)
+                            }
+                            AlertToneProfile.TONE_I -> {
+                                tg.startTone(ToneGenerator.TONE_SUP_ERROR, 220)
+                                Thread.sleep(280)
+                                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 85)
+                                Thread.sleep(125)
+                            }
+                            AlertToneProfile.TONE_J -> {
+                                repeat(4) {
+                                    tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 65)
+                                    Thread.sleep(105)
+                                }
                             }
                         }
                         played = true

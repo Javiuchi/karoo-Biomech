@@ -22,6 +22,9 @@ enum class AlertToneProfile(val label: String) {
     TONE_E("Tono E · Campana corta"),
     TONE_F("Tono F · Aviso escalonado"),
     TONE_G("Tono G · Doble alarma"),
+    TONE_H("Tono H · Descendente"),
+    TONE_I("Tono I · Largo-corto"),
+    TONE_J("Tono J · Ráfaga rápida"),
 }
 
 enum class DynamicFieldId(val title: String, val boxHeader: String) {
@@ -113,6 +116,11 @@ data class WarningThresholds(
     val ppRightTolerancePct: Int = 0,
     val pppLeftTolerancePct: Int = 0,
     val pppRightTolerancePct: Int = 0,
+    // Márgenes propios de inicio y fin (tolerancia circular en ° respecto a referencia estándar, 0 = off)
+    val ppStartMaxOffsetDeg: Int = 0,
+    val ppEndMaxOffsetDeg: Int = 0,
+    val pppStartMaxOffsetDeg: Int = 0,
+    val pppEndMaxOffsetDeg: Int = 0,
     val beepArcPpEnabled: Boolean = false,
     val beepArcPppEnabled: Boolean = false,
     val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
@@ -354,6 +362,22 @@ class Prefs(context: Context) {
         get() = sp.getInt("warn_ppp_right_pct", 0).coerceIn(0, 100)
         set(v) = sp.edit().putInt("warn_ppp_right_pct", v.coerceIn(0, 100)).apply()
 
+    var warnPpStartMaxOffsetDeg: Int
+        get() = sp.getInt("warn_pp_start_offset_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_pp_start_offset_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPpEndMaxOffsetDeg: Int
+        get() = sp.getInt("warn_pp_end_offset_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_pp_end_offset_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPppStartMaxOffsetDeg: Int
+        get() = sp.getInt("warn_ppp_start_offset_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_ppp_start_offset_deg", v.coerceIn(0, 90)).apply()
+
+    var warnPppEndMaxOffsetDeg: Int
+        get() = sp.getInt("warn_ppp_end_offset_deg", 0).coerceIn(0, 90)
+        set(v) = sp.edit().putInt("warn_ppp_end_offset_deg", v.coerceIn(0, 90)).apply()
+
     var beepArcPpEnabled: Boolean
         get() = sp.getBoolean("beep_arc_pp_enabled", false)
         set(v) = sp.edit().putBoolean("beep_arc_pp_enabled", v).apply()
@@ -482,6 +506,10 @@ class Prefs(context: Context) {
         ppRightTolerancePct = warnPpRightTolerancePct,
         pppLeftTolerancePct = warnPppLeftTolerancePct,
         pppRightTolerancePct = warnPppRightTolerancePct,
+        ppStartMaxOffsetDeg = warnPpStartMaxOffsetDeg,
+        ppEndMaxOffsetDeg = warnPpEndMaxOffsetDeg,
+        pppStartMaxOffsetDeg = warnPppStartMaxOffsetDeg,
+        pppEndMaxOffsetDeg = warnPppEndMaxOffsetDeg,
         beepArcPpEnabled = beepArcPpEnabled,
         beepArcPppEnabled = beepArcPppEnabled,
         beepArcTone = beepArcTone,
