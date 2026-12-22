@@ -1,13 +1,18 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -20,7 +25,10 @@ import es.dinamicas.karoo.data.BottomStripMetricGroup
 import es.dinamicas.karoo.data.DynamicCycleStyle
 import es.dinamicas.karoo.data.DynamicFieldId
 import es.dinamicas.karoo.data.Prefs
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 private enum class PhaseScreen {
     ROOT,
@@ -39,6 +47,8 @@ class PhaseFieldsActivity : Activity() {
     private var editingTopStrip: Boolean = true
     private var activeTopSlot: Int = 0
     private var activeBottomSlot: Int = 0
+    private var scrollView: ScrollView? = null
+    private var pendingScrollY: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +59,7 @@ class PhaseFieldsActivity : Activity() {
             SECTION_DYNAMIC_CYCLE -> PhaseScreen.CYCLE_STYLE
             else -> PhaseScreen.ROOT
         }
-        renderScreen()
+        renderScreen(resetScroll = true)
     }
 
     @Deprecated("Deprecated in Java")
@@ -67,7 +77,7 @@ class PhaseFieldsActivity : Activity() {
         }
         if (parent != null) {
             currentScreen = parent
-            renderScreen()
+            renderScreen(resetScroll = true)
         } else {
             setResult(RESULT_OK)
             finish()
@@ -76,17 +86,26 @@ class PhaseFieldsActivity : Activity() {
 
     private fun navigate(to: PhaseScreen) {
         currentScreen = to
-        renderScreen()
+        renderScreen(resetScroll = true)
     }
 
-    private fun renderScreen() {
+    private fun renderScreen(resetScroll: Boolean = false) {
+        val prevY = if (resetScroll) 0 else (scrollView?.scrollY ?: pendingScrollY)
+        pendingScrollY = prevY
         val theme = uiTheme()
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(theme.background)
             addView(buildScreenContent())
         }
+        scrollView = scroll
         setContentView(scroll)
+        if (!resetScroll && prevY > 0) {
+            scroll.post {
+                val maxY = max(0, scroll.getChildAt(0).height - scroll.height)
+                scroll.scrollTo(0, min(prevY, maxY))
+            }
+        }
     }
 
     private fun accentCyan(night: Boolean): Int =
@@ -358,6 +377,26 @@ class PhaseFieldsActivity : Activity() {
                         })
                     }
                 })
+                root.addCard(compactOptionCard {
+                    addFull(bodyText("Vista previa", quiet = true).apply {
+                        textSize = 11.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                    addFull(
+                        CyclePreviewView(
+                            context = this@PhaseFieldsActivity,
+                            style = prefs.dynamicCycleStyle,
+                            angleMode = prefs.angleDisplayMode,
+                            showAngles = false,
+                            cyan = cyan,
+                            amber = amber,
+                            textColor = labelColor,
+                            surfaceColor = theme.surface,
+                        ),
+                        heightPx = dpi(148),
+                    )
+                })
             }
 
             PhaseScreen.CYCLE_ANGLES -> {
@@ -370,6 +409,26 @@ class PhaseFieldsActivity : Activity() {
                             renderScreen()
                         })
                     }
+                })
+                root.addCard(compactOptionCard {
+                    addFull(bodyText("Vista previa de grados", quiet = true).apply {
+                        textSize = 11.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                    addFull(
+                        CyclePreviewView(
+                            context = this@PhaseFieldsActivity,
+                            style = prefs.dynamicCycleStyle,
+                            angleMode = prefs.angleDisplayMode,
+                            showAngles = true,
+                            cyan = cyan,
+                            amber = amber,
+                            textColor = labelColor,
+                            surfaceColor = theme.surface,
+                        ),
+                        heightPx = dpi(148),
+                    )
                 })
             }
 
@@ -564,26 +623,62 @@ class PhaseFieldsActivity : Activity() {
         val safeSlot = (if (editingTopStrip) activeTopSlot else activeBottomSlot)
             .coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
 
-        val slotsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
-            val tag = activeRow.getOrNull(i)?.tag ?: "—"
-            slotsRow.addView(
-                modernButton("${slotShortLabel(i)} $tag", safeSlot == i, accent) {
-                    if (editingTopStrip) activeTopSlot = i else activeBottomSlot = i
-                    renderScreen()
-                }.apply {
-                    textSize = 11.5f
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    minWidth = 0
-                    minimumWidth = 0
-                    minimumHeight = 0
-                    setPadding(dpi(3), dpi(3), dpi(3), dpi(3))
-                },
-                LinearLayout.LayoutParams(0, dpi(34), 1f).apply { if (i > 0) leftMargin = dpi(3) },
-            )
+        val slotsGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (rowStart in 0 until BottomStripMetric.MAX_STRIP_METRICS step 2) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                if (rowStart > 0) setPadding(0, dpi(4), 0, 0)
+            }
+            for (offset in 0..1) {
+                val i = rowStart + offset
+                if (i >= BottomStripMetric.MAX_STRIP_METRICS) break
+                val metric = activeRow.getOrNull(i)
+                val slotBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+                    val selected = safeSlot == i
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(8f)
+                        setColor(if (selected) accent else if (night) Color.rgb(22, 29, 40) else Color.rgb(225, 232, 240))
+                        setStroke(max(1, dpi(1.5f)), accent)
+                    }
+                    val fg = if (selected) Color.BLACK else labelColor
+                    addView(
+                        TextView(this@PhaseFieldsActivity).apply {
+                            text = slotShortLabel(i)
+                            textSize = 11f
+                            typeface = Typeface.DEFAULT_BOLD
+                            setTextColor(fg)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        },
+                    )
+                    addView(
+                        TextView(this@PhaseFieldsActivity).apply {
+                            text = metric?.label ?: "Sin asignar"
+                            textSize = 12f
+                            setTextColor(fg)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        },
+                    )
+                    setOnClickListener {
+                        if (editingTopStrip) activeTopSlot = i else activeBottomSlot = i
+                        renderScreen()
+                    }
+                }
+                row.addView(
+                    slotBox,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (offset == 0) rightMargin = dpi(3) else leftMargin = dpi(3)
+                    },
+                )
+            }
+            slotsGrid.addView(row)
         }
-        root.addCard(compactOptionCard { addFull(slotsRow) }, bottomMarginDp = 4)
+        root.addCard(compactOptionCard { addFull(slotsGrid) }, bottomMarginDp = 4)
 
         val currentSlotMetric = activeRow.getOrNull(safeSlot)
         val usedElsewhere = buildSet {
@@ -736,6 +831,126 @@ class PhaseFieldsActivity : Activity() {
                 heightPx = dpi(32),
             )
         }, bottomMarginDp = 4)
+    }
+
+    private inner class CyclePreviewView(
+        context: Context,
+        private val style: DynamicCycleStyle,
+        private val angleMode: AngleDisplayMode,
+        private val showAngles: Boolean,
+        private val cyan: Int,
+        private val amber: Int,
+        private val textColor: Int,
+        private val surfaceColor: Int,
+    ) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        private val rect = RectF()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 8f || h <= 8f) return
+
+            val cx = w * 0.5f
+            val cy = h * 0.52f
+            val r = min(w, h) * 0.36f
+            val strokeW = max(6f, r * 0.24f)
+
+            // Aro base 360°
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = strokeW
+            paint.color = surfaceColor
+            canvas.drawCircle(cx, cy, r, paint)
+
+            val ppStart = -135f
+            val ppSweep = 130f
+            val pppStart = -105f
+            val pppSweep = 68f
+
+            val drawPp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PP_ONLY
+            val drawPpp = !showAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PPP_ONLY
+
+            when (style) {
+                DynamicCycleStyle.MINIMAL_ARC -> {
+                    if (drawPp) {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeCap = Paint.Cap.ROUND
+                        paint.strokeWidth = strokeW
+                        paint.color = cyan
+                        rect.set(cx - r, cy - r, cx + r, cy + r)
+                        canvas.drawArc(rect, ppStart, ppSweep, false, paint)
+                    }
+                    if (drawPpp) {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeCap = Paint.Cap.ROUND
+                        paint.strokeWidth = strokeW * 0.65f
+                        paint.color = amber
+                        val r2 = r * 0.72f
+                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        canvas.drawArc(rect, pppStart, pppSweep, false, paint)
+                    }
+                }
+
+                DynamicCycleStyle.FILLED_SECTOR -> {
+                    if (drawPp) {
+                        paint.style = Paint.Style.FILL
+                        paint.color = Color.argb(120, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
+                        rect.set(cx - r, cy - r, cx + r, cy + r)
+                        canvas.drawArc(rect, ppStart, ppSweep, true, paint)
+                    }
+                    if (drawPpp) {
+                        paint.style = Paint.Style.FILL
+                        paint.color = Color.argb(210, Color.red(amber), Color.green(amber), Color.blue(amber))
+                        val r2 = r * 0.78f
+                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        canvas.drawArc(rect, pppStart, pppSweep, true, paint)
+                    }
+                }
+
+                DynamicCycleStyle.CONCENTRIC_HALO -> {
+                    if (drawPp) {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = strokeW * 0.55f
+                        paint.color = cyan
+                        rect.set(cx - r, cy - r, cx + r, cy + r)
+                        canvas.drawArc(rect, ppStart, ppSweep, false, paint)
+                    }
+                    if (drawPpp) {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = strokeW * 0.55f
+                        paint.color = amber
+                        val r2 = r * 0.62f
+                        rect.set(cx - r2, cy - r2, cx + r2, cy + r2)
+                        canvas.drawArc(rect, pppStart, pppSweep, false, paint)
+                    }
+                }
+            }
+
+            if (showAngles && angleMode != AngleDisplayMode.NONE) {
+                textPaint.textSize = dp(10.5f)
+                textPaint.color = textColor
+                if (drawPp) {
+                    drawAngleTag(canvas, cx, cy, r + strokeW * 0.9f, ppStart, "15°")
+                    drawAngleTag(canvas, cx, cy, r + strokeW * 0.9f, ppStart + ppSweep, "145°")
+                }
+                if (drawPpp) {
+                    textPaint.color = amber
+                    drawAngleTag(canvas, cx, cy, r * 0.52f, pppStart + pppSweep * 0.5f, "PPP")
+                }
+            }
+        }
+
+        private fun drawAngleTag(canvas: Canvas, cx: Float, cy: Float, radius: Float, deg: Float, label: String) {
+            val rad = Math.toRadians(deg.toDouble())
+            val x = cx + (cos(rad) * radius).toFloat()
+            val y = cy + (sin(rad) * radius).toFloat() + textPaint.textSize * 0.35f
+            canvas.drawText(label, x, y, textPaint)
+        }
     }
 
     companion object {
