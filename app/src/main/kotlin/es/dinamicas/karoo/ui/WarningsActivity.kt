@@ -343,7 +343,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Fase de potencia (FP)",
-                    trigger = "Salta por arco, límites o desfase I/D",
+                    trigger = "Salta si sales del arco, límites o desfase",
                     selection = if (fpHasCfg) "${if (fpHasTh) "Ajustada" else "Solo sonido"} · ${if (fpHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(fpTh, fpSd),
                     canToggle = fpHasCfg,
@@ -372,7 +372,7 @@ class WarningsActivity : Activity() {
                 addMenuCard(
                     root = root,
                     title = "Pico de potencia (PPP)",
-                    trigger = "Salta por arco, límites o desfase I/D",
+                    trigger = "Salta si sales del arco, límites o desfase",
                     selection = if (pppHasCfg) "${if (pppHasTh) "Ajustado" else "Solo sonido"} · ${if (pppHasSd) t.beepArcTone.label else "Sin pitido"}" else "Sin configurar",
                     state = sectionState(pppTh, pppSd),
                     canToggle = pppHasCfg,
@@ -395,11 +395,17 @@ class WarningsActivity : Activity() {
 
     private fun buildPhaseScreen(root: LinearLayout, t: WarningThresholds, isFp: Boolean) {
         val accent = if (isFp) dayPrimaryAccent() else stateColor(SectionState.PARTIAL)
+        val tag = if (isFp) "FP" else "PPP"
+        val triggerLine = when (phaseRuleMode) {
+            PhaseRuleMode.ARC -> "Salta si te sales del arco de $tag"
+            PhaseRuleMode.LIMITS -> "Salta si se desvía el inicio o el fin"
+            PhaseRuleMode.DIFF -> "Salta para evitar compensación entre piernas"
+        }
 
         addHeader(
             root = root,
             title = if (isFp) "Alerta FP" else "Alerta PPP",
-            triggerLine = "Disparo visual y sonoro por regla activa",
+            triggerLine = triggerLine,
         )
 
         root.addCard(cardContainer(accentBorder = true).apply {
@@ -435,11 +441,11 @@ class WarningsActivity : Activity() {
                     val leftPct = if (isFp) t.ppLeftTolerancePct else t.pppLeftTolerancePct
                     val rightPct = if (isFp) t.ppRightTolerancePct else t.pppRightTolerancePct
 
-                    addFull(sectionLabel("Salta si Izq o Der excede ±%", accent))
+                    addFull(sectionLabel("Fuera del arco: Izq o Der > ±%", accent))
                     addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PHASE_FP, t, isFp), heightPx = dpi(44))
                     addFull(compactStepperRow(
                         label = "Izq: ${if (leftPct == 0) "Off" else "±$leftPct%"}",
-                        sub = if (leftPct == 0) "Sin disparo" else "Dispara > ±$leftPct%",
+                        sub = if (leftPct == 0) "Sin aviso" else "Aviso fuera de ±$leftPct%",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct - 5).coerceAtLeast(0)
@@ -459,7 +465,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Der: ${if (rightPct == 0) "Off" else "±$rightPct%"}",
-                        sub = if (rightPct == 0) "Sin disparo" else "Dispara > ±$rightPct%",
+                        sub = if (rightPct == 0) "Sin aviso" else "Aviso fuera de ±$rightPct%",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct - 5).coerceAtLeast(0)
@@ -483,10 +489,10 @@ class WarningsActivity : Activity() {
                     val startDeg = if (isFp) t.ppStartMaxOffsetDeg else t.pppStartMaxOffsetDeg
                     val endDeg = if (isFp) t.ppEndMaxOffsetDeg else t.pppEndMaxOffsetDeg
 
-                    addFull(sectionLabel("Salta si inicio o fin excede °", accent))
+                    addFull(sectionLabel("Límite angular: inicio o fin > °", accent))
                     addFull(compactStepperRow(
                         label = "Inicio: ${if (startDeg == 0) "Off" else "> $startDeg°"}",
-                        sub = if (startDeg == 0) "Sin disparo" else "Dispara > $startDeg°",
+                        sub = if (startDeg == 0) "Sin aviso" else "Aviso si entra > $startDeg°",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
@@ -506,7 +512,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Fin: ${if (endDeg == 0) "Off" else "> $endDeg°"}",
-                        sub = if (endDeg == 0) "Sin disparo" else "Dispara > $endDeg°",
+                        sub = if (endDeg == 0) "Sin aviso" else "Aviso si sale > $endDeg°",
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
@@ -531,20 +537,20 @@ class WarningsActivity : Activity() {
                     val endDiff = if (isFp) t.ppEndMaxDiffDeg else t.pppEndMaxDiffDeg
                     val arcDiff = if (isFp) t.ppArcMaxDiffDeg else t.pppArcMaxDiffDeg
 
-                    addFull(sectionLabel("Salta si |Izq − Der| supera °", accent))
+                    addFull(sectionLabel("Compensación I/D: |Izq − Der| > °", accent))
                     addFull(compactStepperRow(
                         label = "Inicio: ${if (startDiff == 0) "Off" else "> $startDiff°"}",
-                        sub = if (startDiff == 0) "Sin disparo" else "Dispara > $startDiff°",
+                        sub = if (startDiff == 0) "Sin aviso" else "Compensación entrada > $startDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -554,17 +560,17 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Fin: ${if (endDiff == 0) "Off" else "> $endDiff°"}",
-                        sub = if (endDiff == 0) "Sin disparo" else "Dispara > $endDiff°",
+                        sub = if (endDiff == 0) "Sin aviso" else "Compensación salida > $endDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90)
+                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg + 5).coerceAtMost(90)
                             renderScreen()
                         },
                         onOff = {
@@ -574,7 +580,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Arco: ${if (arcDiff == 0) "Off" else "> $arcDiff°"}",
-                        sub = if (arcDiff == 0) "Sin disparo" else "Dispara > $arcDiff°",
+                        sub = if (arcDiff == 0) "Sin aviso" else "Compensación arco > $arcDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
@@ -602,7 +608,7 @@ class WarningsActivity : Activity() {
             val beepEnabled = if (isDiff) t.beepPhaseImbalanceEnabled else if (isFp) t.beepArcPpEnabled else t.beepArcPppEnabled
             val tone = if (isDiff) t.beepPhaseImbalanceTone else t.beepArcTone
 
-            addFull(sectionLabel(if (isDiff) "Sonido desfase" else "Sonido ${if (isFp) "FP" else "PPP"}", stateColor(SectionState.COMPLETE)))
+            addFull(sectionLabel(if (isDiff) "Sonido desfase" else "Sonido $tag", stateColor(SectionState.COMPLETE)))
             val row = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(
                 alertToggleButton(if (beepEnabled) "Pitido ON" else "Pitido OFF", beepEnabled) {
