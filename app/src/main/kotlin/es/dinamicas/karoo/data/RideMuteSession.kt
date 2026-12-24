@@ -1,38 +1,41 @@
 package es.dinamicas.karoo.data
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 // Control de silencio por campo y por sesión activa para alertas en ruta.
 object RideMuteSession {
-    private val mutedFields = ConcurrentHashMap<DynamicFieldId, Boolean>()
+    private val mutedSet = ConcurrentHashMap.newKeySet<DynamicFieldId>()
+    private val globalMuted = AtomicBoolean(false)
 
-    @Volatile
-    private var sessionMuted: Boolean = false
-
-    fun isSessionMuted(): Boolean = sessionMuted
+    fun isSessionMuted(): Boolean = globalMuted.get()
 
     fun setSessionMuted(muted: Boolean) {
-        sessionMuted = muted
+        globalMuted.set(muted)
     }
 
     fun toggleSessionMute(): Boolean {
-        val next = !sessionMuted
-        sessionMuted = next
+        val next = !globalMuted.get()
+        globalMuted.set(next)
         return next
     }
 
     fun isMuted(field: DynamicFieldId): Boolean =
-        sessionMuted || (mutedFields[field] == true)
+        globalMuted.get() || mutedSet.contains(field)
 
     fun toggle(field: DynamicFieldId): Boolean {
-        val next = !(mutedFields[field] == true)
-        mutedFields[field] = next
-        return next
+        return if (mutedSet.contains(field)) {
+            mutedSet.remove(field)
+            false
+        } else {
+            mutedSet.add(field)
+            true
+        }
     }
 
     fun clear() {
-        sessionMuted = false
-        mutedFields.clear()
+        globalMuted.set(false)
+        mutedSet.clear()
     }
 
     fun resetForNewRide() {
