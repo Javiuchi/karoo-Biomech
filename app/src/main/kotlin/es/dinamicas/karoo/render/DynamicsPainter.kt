@@ -631,7 +631,7 @@ object DynamicsPainter {
 
         val (activePage, pageIdx) = resolveActivePageAtIndex(config, activePageIndex ?: config.manualPageIndex)
         val totalPages = pageCount(config)
-        val isMuted = RideMuteSession.isMuted(activePage.fieldId)
+        val isMuted = RideMuteSession.isSessionMuted() || RideMuteSession.isMuted(activePage.fieldId)
 
         val w = right - left
         val h = bottom - top
@@ -751,7 +751,7 @@ object DynamicsPainter {
             }
         }
 
-        val modeLabel = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) "AUTO" else "‹ MUTE ›"
+        val modeLabel = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) "AUTO" else "MANUAL"
         val footerText = "PAG ${pageIdx + 1}/$totalPages · $modeLabel"
         val footerPaint = makeTextPaint(if (isMuted) theme.warning else theme.quiet, 12.5f, bold = true, condensed = true)
         c.drawText(footerText, (left + right) * 0.5f, footerBottom - 1f, footerPaint)

@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <queries>
         <package android:name="com.dsi.ant.service" />
     </queries>
@@ -46,15 +48,6 @@
             android:exported="false" />
 
         <service
-            android:name="es.dinamicas.karoo.ui.AlertasQuickTileService"
-            android:exported="true"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <service
             android:name="es.dinamicas.karoo.extension.DinamicasExtension"
             android:exported="true"
             tools:ignore="ExportedService">
@@ -75,10 +68,10 @@
         </receiver>
 
         <receiver
-            android:name="es.dinamicas.karoo.extension.ToggleActiveMuteReceiver"
+            android:name="es.dinamicas.karoo.extension.ToggleSessionMuteReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="es.dinamicas.karoo.action.TOGGLE_ACTIVE_MUTE" />
+                <action android:name="es.dinamicas.karoo.action.TOGGLE_SESSION_MUTE" />
             </intent-filter>
         </receiver>
 

@@ -1,6 +1,5 @@
 package es.dinamicas.karoo.extension
 
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.view.View
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
@@ -44,10 +44,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
-const val ACTION_TOGGLE_ACTIVE_MUTE = "es.dinamicas.karoo.action.TOGGLE_ACTIVE_MUTE"
 const val EXTRA_ROTATE_DIR = "rotate_dir"
 
-/** Receptor para avanzar o retroceder página al tocar el campo en el Karoo. */
+/** Receptor para avanzar o retroceder página al tocar izquierda/derecha en el Karoo. */
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_CYCLE_ROTARY_PAGE) return
@@ -55,6 +54,7 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
         val prefs = Prefs(context)
         val cfg = prefs.phaseDisplayConfig()
         val totalPages = DynamicsPainter.pageCount(cfg)
+        Timber.i("TOUCH_ROTATE dir=%d totalPages=%d prevIdx=%d", dir, totalPages, cfg.manualPageIndex)
         if (totalPages <= 1) return
         val nextIndex = if (dir < 0) {
             (cfg.manualPageIndex - 1 + totalPages) % totalPages
@@ -62,20 +62,7 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
             (cfg.manualPageIndex + 1) % totalPages
         }
         prefs.manualPageIndex = nextIndex
-        Timber.d("Página por toque (%d): %d/%d", dir, nextIndex + 1, totalPages)
-    }
-}
-
-/** Receptor para silenciar o reactivar en sesión la métrica dinámica activa. */
-class ToggleActiveMuteReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_TOGGLE_ACTIVE_MUTE) return
-        val prefs = Prefs(context)
-        val cfg = prefs.phaseDisplayConfig()
-        val (activePage, _) = DynamicsPainter.resolveActivePageAtIndex(cfg, cfg.manualPageIndex)
-        val targetField: DynamicFieldId = activePage.fieldId
-        val muted = RideMuteSession.toggle(targetField)
-        Timber.d("Mute sesión %s -> %b", targetField.name, muted)
+        Timber.i("TOUCH_ROTATE nuevoIdx=%d/%d", nextIndex + 1, totalPages)
     }
 }
 
@@ -120,6 +107,7 @@ class SingleMetricDynamicsType(
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
+                rv.setViewVisibility(R.id.touch_zones_overlay, View.GONE)
                 emitter.updateView(rv)
                 lastSig = sig
             }
@@ -331,20 +319,6 @@ class GraphicDynamicsType(
         }
     }
 
-    private fun buildRotateIntent(context: Context, direction: Int): PendingIntent {
-        val intent = Intent(context, CycleRotaryPageReceiver::class.java).apply {
-            action = ACTION_CYCLE_ROTARY_PAGE
-            putExtra(EXTRA_ROTATE_DIR, direction)
-        }
-        val reqCode = typeId.hashCode() * 31 + direction
-        return PendingIntent.getBroadcast(
-            context,
-            reqCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
@@ -353,9 +327,14 @@ class GraphicDynamicsType(
         val cache = SampleCache()
         var latestState: LiveState = if (config.preview) PREVIEW else AntController.live.value
         var lastRenderedSig: String? = null
-
         val isRotaryInteractive = (kind == FieldKind.ROTARY || kind == FieldKind.PHASE)
-        val nextIntent = if (isRotaryInteractive) buildRotateIntent(context, 1) else null
+
+        fun currentMuteSig(): String = buildString {
+            append(RideMuteSession.isSessionMuted())
+            DynamicFieldId.entries.forEach { field ->
+                append('|').append(field.name).append(':').append(RideMuteSession.isMuted(field))
+            }
+        }
 
         suspend fun render(rawState: LiveState, force: Boolean = false) {
             renderMutex.withLock {
@@ -374,9 +353,7 @@ class GraphicDynamicsType(
                     cfg.manualPageIndex
                 }
                 val (activePage, pageIdx) = DynamicsPainter.resolveActivePageAtIndex(cfg, targetPageIndex)
-                val muteSig = DynamicFieldId.entries.joinToString(",") {
-                    "${it.name}:${RideMuteSession.isMuted(it)}"
-                }
+                val muteSig = currentMuteSig()
                 val topStripSig = cfg.topStripMetrics.joinToString(",") { it.name }
                 val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
                 val sig = stateSignature(
@@ -408,12 +385,10 @@ class GraphicDynamicsType(
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
-                    if (isRotaryInteractive && nextIntent != null) {
-                        rv.setOnClickPendingIntent(R.id.field_image, nextIntent)
-                    }
+                    rv.setViewVisibility(R.id.touch_zones_overlay, View.GONE)
                     emitter.updateView(rv)
                     lastRenderedSig = sig
-                    Timber.v("Página activa %s (%d) mute=%b", activePage.name, pageIdx, RideMuteSession.isMuted(activePage.fieldId))
+                    Timber.v("Página activa %s (%d) muteSig=%s", activePage.name, pageIdx, muteSig)
                 }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
             }
         }
@@ -445,9 +420,7 @@ class GraphicDynamicsType(
                         } else {
                             -1L
                         }
-                        val muteSig = DynamicFieldId.entries.joinToString(",") {
-                            "${it.name}:${RideMuteSession.isMuted(it)}"
-                        }
+                        val muteSig = currentMuteSig()
                         if (autoPageBucket != lastLoopBucket || cfg.manualPageIndex != lastPageIdx || muteSig != lastMuteSig) {
                             lastLoopBucket = autoPageBucket
                             lastPageIdx = cfg.manualPageIndex

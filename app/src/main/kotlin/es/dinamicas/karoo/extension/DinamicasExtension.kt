@@ -118,6 +118,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     }
 
     override fun onDestroy() {
+        RideAlertNotificationHelper.cancel(applicationContext)
         consumers.forEach { runCatching { karooSystem.removeConsumer(it) } }
         consumers.clear()
         ticker?.cancel()
@@ -148,6 +149,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         recorder = rec
         lastPosition = null
         secondsSinceSession = 0
+        RideMuteSession.resetForNewRide()
         return rec
     }
 
@@ -171,6 +173,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 ensureRecorder()
                 holdAnt()
                 recording = true
+                RideAlertNotificationHelper.showOrUpdate(applicationContext)
                 startTicker()
             }
             is RideState.Paused -> {
@@ -179,6 +182,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 ticker = null
                 ensureRecorder()
                 holdAnt()
+                RideAlertNotificationHelper.showOrUpdate(applicationContext)
                 writeSession()
                 recorder?.persist(finished = false)
             }
@@ -191,6 +195,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 recorder = null
                 prefs.currentRideId = 0L
                 RideMuteSession.clear()
+                RideAlertNotificationHelper.cancel(applicationContext)
                 dropAnt()
             }
         }
@@ -272,6 +277,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     }
 
     private fun evaluateThresholdBeep(snap: Snapshot, avg3: Snapshot?, hrBpm: Int?, t: WarningThresholds) {
+        if (RideMuteSession.isSessionMuted()) return
         val now = System.currentTimeMillis()
         if (now - lastBeepMs < BEEP_COOLDOWN_MS) return
 
@@ -367,7 +373,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     }
 
     private fun emitBeep(tone: AlertToneProfile, tag: String) {
-        if (tone == AlertToneProfile.OFF) return
+        if (tone == AlertToneProfile.OFF || RideMuteSession.isSessionMuted()) return
         runCatching {
             val pattern = patternForTone(tone)
             if (pattern.isNotEmpty()) {
