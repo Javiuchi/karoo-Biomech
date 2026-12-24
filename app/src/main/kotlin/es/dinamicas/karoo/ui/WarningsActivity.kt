@@ -180,38 +180,60 @@ class WarningsActivity : Activity() {
         }, bottomMarginDp = 4)
     }
 
-    private fun addAlertTabs(root: LinearLayout) {
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    private fun addHeaderWithTabs(root: LinearLayout, title: String, triggerLine: String) {
+        val night = isNight()
         val accent = dayPrimaryAccent()
         val tabs = listOf(
             Triple("Esfuerzo", AlertTab.ESFUERZO, accent),
             Triple("Simetría", AlertTab.SIMETRIA, stateColor(SectionState.COMPLETE)),
             Triple("Fases", AlertTab.FASES, stateColor(SectionState.PARTIAL)),
         )
-        tabs.forEachIndexed { idx, (label, tab, color) ->
-            bar.addView(
-                modernButton(label, selected = activeTab == tab, accent = color) {
-                    activeTab = tab
-                    renderScreen(resetScroll = true)
-                }.apply {
-                    textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                    minWidth = 0; minimumWidth = 0; minimumHeight = 0
-                    setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
-                },
-                LinearLayout.LayoutParams(0, dpi(34), 1f).apply {
-                    if (idx > 0) leftMargin = dpi(3)
-                },
-            )
-        }
+
         root.addCard(cardContainer(accentBorder = true).apply {
-            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
-            addFull(bar)
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
+            addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            addFull(hintText(triggerLine).apply { setPadding(0, dpi(1), 0, dpi(6)) })
+
+            val barFrame = LinearLayout(this@WarningsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(7f)
+                    setColor(if (night) Color.rgb(12, 16, 24) else Color.rgb(228, 234, 242))
+                    setStroke(max(1, dpi(1)), inactiveCardBorder())
+                }
+            }
+
+            tabs.forEachIndexed { idx, (label, tab, color) ->
+                val isCurrent = activeTab == tab
+                barFrame.addView(
+                    modernButton(label, selected = isCurrent, accent = color) {
+                        activeTab = tab
+                        renderScreen(resetScroll = true)
+                    }.apply {
+                        textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                        minWidth = 0; minimumWidth = 0; minimumHeight = 0
+                        setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(6f)
+                            setColor(if (isCurrent) color else Color.TRANSPARENT)
+                            setStroke(max(1, dpi(1)), if (isCurrent) color else inactiveCardBorder())
+                        }
+                        setTextColor(if (isCurrent) Color.WHITE else uiTheme().text)
+                    },
+                    LinearLayout.LayoutParams(0, dpi(34), 1f).apply {
+                        if (idx > 0) leftMargin = dpi(4)
+                    },
+                )
+            }
+            addFull(barFrame)
         }, bottomMarginDp = 4)
     }
 
     private fun buildRootMenu(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
-        addHeader(root, "ALERTAS", "Aviso visual y sonoro al superar umbral")
-        addAlertTabs(root)
+        addHeaderWithTabs(root, "ALERTAS", "Aviso visual y sonoro al superar umbral")
 
         when (activeTab) {
             AlertTab.ESFUERZO -> {
@@ -399,7 +421,7 @@ class WarningsActivity : Activity() {
         val triggerLine = when (phaseRuleMode) {
             PhaseRuleMode.ARC -> "Salta si te sales del arco de $tag"
             PhaseRuleMode.LIMITS -> "Salta si se desvía el inicio o el fin"
-            PhaseRuleMode.DIFF -> "Salta para evitar compensación entre piernas"
+            PhaseRuleMode.DIFF -> "Evitar descompensación"
         }
 
         addHeader(
@@ -516,7 +538,7 @@ class WarningsActivity : Activity() {
                         onMinus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
+                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPppEndMaxOffsetDeg - 5).coerceAtLeast(0)
                             renderScreen()
                         },
                         onPlus = {
@@ -537,10 +559,10 @@ class WarningsActivity : Activity() {
                     val endDiff = if (isFp) t.ppEndMaxDiffDeg else t.pppEndMaxDiffDeg
                     val arcDiff = if (isFp) t.ppArcMaxDiffDeg else t.pppArcMaxDiffDeg
 
-                    addFull(sectionLabel("Compensación I/D: |Izq − Der| > °", accent))
+                    addFull(sectionLabel("Evitar descompensación", accent))
                     addFull(compactStepperRow(
                         label = "Inicio: ${if (startDiff == 0) "Off" else "> $startDiff°"}",
-                        sub = if (startDiff == 0) "Sin aviso" else "Compensación entrada > $startDiff°",
+                        sub = if (startDiff == 0) "Sin aviso" else "Desfase entrada > $startDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
@@ -560,7 +582,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Fin: ${if (endDiff == 0) "Off" else "> $endDiff°"}",
-                        sub = if (endDiff == 0) "Sin aviso" else "Compensación salida > $endDiff°",
+                        sub = if (endDiff == 0) "Sin aviso" else "Desfase salida > $endDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
@@ -580,7 +602,7 @@ class WarningsActivity : Activity() {
                     ))
                     addFull(compactStepperRow(
                         label = "Arco: ${if (arcDiff == 0) "Off" else "> $arcDiff°"}",
-                        sub = if (arcDiff == 0) "Sin aviso" else "Compensación arco > $arcDiff°",
+                        sub = if (arcDiff == 0) "Sin aviso" else "Desfase arco > $arcDiff°",
                         onMinus = {
                             prefs.warnPhaseImbalanceEnabled = true
                             if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
@@ -843,7 +865,7 @@ class WarningsActivity : Activity() {
 
     private fun sectionLabel(text: String, color: Int): TextView = bodyText(text).apply {
         typeface = Typeface.DEFAULT_BOLD
-        textSize = 13.5f
+        textSize = 13f
         setTextColor(color)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
