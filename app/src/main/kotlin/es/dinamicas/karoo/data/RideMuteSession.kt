@@ -1,26 +1,27 @@
 package es.dinamicas.karoo.data
 
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 
 object RideMuteSession {
     private val mutedFields = ConcurrentHashMap<DynamicFieldId, Boolean>()
-    private val sessionMutedAll = AtomicBoolean(false)
 
-    fun isSessionMuted(): Boolean = sessionMutedAll.get()
+    @Volatile
+    private var sessionMuted: Boolean = false
+
+    fun isSessionMuted(): Boolean = sessionMuted
 
     fun setSessionMuted(muted: Boolean) {
-        sessionMutedAll.set(muted)
+        sessionMuted = muted
     }
 
     fun toggleSessionMute(): Boolean {
-        val next = !sessionMutedAll.get()
-        sessionMutedAll.set(next)
+        val next = !sessionMuted
+        sessionMuted = next
         return next
     }
 
     fun isMuted(field: DynamicFieldId): Boolean =
-        sessionMutedAll.get() || (mutedFields[field] == true)
+        sessionMuted || (mutedFields[field] == true)
 
     fun toggle(field: DynamicFieldId): Boolean {
         val next = !(mutedFields[field] == true)
@@ -29,7 +30,7 @@ object RideMuteSession {
     }
 
     fun clear() {
-        sessionMutedAll.set(false)
+        sessionMuted = false
         mutedFields.clear()
     }
 
