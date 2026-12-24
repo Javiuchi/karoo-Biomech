@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -19,16 +20,17 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import es.dinamicas.karoo.data.AngleDisplayMode
+import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.ArcSecondaryMode
 import es.dinamicas.karoo.data.BottomStripMetric
 import es.dinamicas.karoo.data.BottomStripMetricGroup
 import es.dinamicas.karoo.data.DynamicCycleStyle
 import es.dinamicas.karoo.data.DynamicFieldId
 import es.dinamicas.karoo.data.Prefs
-import kotlin.math.cos
+import es.dinamicas.karoo.render.DynamicsPainter
+import es.dinamicas.karoo.render.Theme
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 private enum class PhaseScreen {
     ROOT,
@@ -173,8 +175,6 @@ class PhaseFieldsActivity : Activity() {
         val labelColor = theme.text
         val active = accentActive(night)
         val neutral = accentNeutral(night)
-        val fpColor = if (night) Color.rgb(96, 188, 232) else Color.rgb(28, 102, 168)
-        val pppColor = if (night) Color.rgb(236, 184, 92) else Color.rgb(176, 118, 24)
         val cfg = prefs.phaseDisplayConfig()
 
         when (currentScreen) {
@@ -335,24 +335,24 @@ class PhaseFieldsActivity : Activity() {
                         },
                     )
                     if (prefs.pageAutoLoop) {
-                        val currentSec = prefs.autoLoopSeconds.coerceIn(1, 15)
+                        val currentSec = prefs.autoLoopSeconds.coerceIn(2, 60)
                         val valueLabel = TextView(this@PhaseFieldsActivity).apply {
-                            text = "Intervalo: $currentSec s (1–15 s)"
+                            text = "Intervalo: $currentSec s (2–60 s)"
                             textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(labelColor)
                             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                             setPadding(dpi(2), dpi(8), dpi(2), dpi(4))
                         }
                         addFull(valueLabel)
                         val seek = SeekBar(this@PhaseFieldsActivity).apply {
-                            max = 14
-                            progress = currentSec - 1
+                            max = 58
+                            progress = currentSec - 2
                             progressTintList = ColorStateList.valueOf(active)
                             thumbTintList = ColorStateList.valueOf(active)
                             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                                 override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                                     if (!fromUser) return
-                                    val sec = (progress + 1).coerceIn(1, 15)
-                                    valueLabel.text = "Intervalo: $sec s (1–15 s)"
+                                    val sec = (progress + 2).coerceIn(2, 60)
+                                    valueLabel.text = "Intervalo: $sec s (2–60 s)"
                                     prefs.autoLoopSeconds = sec
                                 }
                                 override fun onStartTrackingTouch(bar: SeekBar?) = Unit
@@ -364,10 +364,10 @@ class PhaseFieldsActivity : Activity() {
                             orientation = LinearLayout.HORIZONTAL; setPadding(0, dpi(6), 0, 0)
                         }
                         row.addView(miniBtn("− 1s", active) {
-                            prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceIn(1, 15); renderScreen()
+                            prefs.autoLoopSeconds = (prefs.autoLoopSeconds - 1).coerceIn(2, 60); renderScreen()
                         }, LinearLayout.LayoutParams(0, dpi(34), 1f).apply { rightMargin = dpi(4) })
                         row.addView(miniBtn("+ 1s", active) {
-                            prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceIn(1, 15); renderScreen()
+                            prefs.autoLoopSeconds = (prefs.autoLoopSeconds + 1).coerceIn(2, 60); renderScreen()
                         }, LinearLayout.LayoutParams(0, dpi(34), 1f).apply { leftMargin = dpi(4) })
                         addFull(row)
                     }
@@ -400,17 +400,15 @@ class PhaseFieldsActivity : Activity() {
                     addFull(bodyText("Vista previa · ${cycleStyleLabel(prefs.dynamicCycleStyle)}", quiet = true).apply {
                         textSize = 11f; maxLines = 1
                     })
-                    addFull(CyclePreviewView(
-                        this@PhaseFieldsActivity,
-                        style = prefs.dynamicCycleStyle,
-                        angleMode = prefs.angleDisplayMode,
-                        overlayAngles = false,
-                        fpColor = fpColor,
-                        pppColor = pppColor,
-                        textColor = labelColor,
-                        surfaceColor = theme.surface,
-                        borderColor = mutedCardBorder(night),
-                    ), heightPx = dpi(126))
+                    addFull(
+                        CyclePreviewView(
+                            context = this@PhaseFieldsActivity,
+                            style = prefs.dynamicCycleStyle,
+                            angleMode = prefs.angleDisplayMode,
+                            night = night,
+                        ),
+                        heightPx = dpi(132),
+                    )
                 })
             }
 
@@ -440,17 +438,15 @@ class PhaseFieldsActivity : Activity() {
                     addFull(bodyText("Vista previa · ${angleModeLabel(prefs.angleDisplayMode)}", quiet = true).apply {
                         textSize = 11f; maxLines = 1
                     })
-                    addFull(CyclePreviewView(
-                        this@PhaseFieldsActivity,
-                        style = prefs.dynamicCycleStyle,
-                        angleMode = prefs.angleDisplayMode,
-                        overlayAngles = true,
-                        fpColor = fpColor,
-                        pppColor = pppColor,
-                        textColor = labelColor,
-                        surfaceColor = theme.surface,
-                        borderColor = mutedCardBorder(night),
-                    ), heightPx = dpi(126))
+                    addFull(
+                        CyclePreviewView(
+                            context = this@PhaseFieldsActivity,
+                            style = prefs.dynamicCycleStyle,
+                            angleMode = prefs.angleDisplayMode,
+                            night = night,
+                        ),
+                        heightPx = dpi(132),
+                    )
                 })
             }
 
@@ -699,7 +695,7 @@ class PhaseFieldsActivity : Activity() {
                         compactOptionRow(
                             label = "${metric.tag}$unitPart · ${metric.label}",
                             selected = currentSlotMetric == metric,
-                            accent = active,
+                            accent = accent,
                             labelColor = labelColor,
                         ) {
                             prefs.setStripSlotMetric(
@@ -771,176 +767,41 @@ class PhaseFieldsActivity : Activity() {
         }, bottomMarginDp = 4)
     }
 
+    /**
+     * Vista previa fiel al renderizado real de DynamicsPainter.drawCrankPair().
+     */
     private inner class CyclePreviewView(
         context: Context,
         private val style: DynamicCycleStyle,
         private val angleMode: AngleDisplayMode,
-        private val overlayAngles: Boolean,
-        private val fpColor: Int,
-        private val pppColor: Int,
-        private val textColor: Int,
-        private val surfaceColor: Int,
-        private val borderColor: Int,
+        private val night: Boolean,
     ) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
+        private val painterTheme = Theme(night)
+        private val samplePpLeft = Angles(1.0, 186.0)
+        private val samplePppLeft = Angles(48.0, 105.0)
+        private val samplePpRight = Angles(1.0, 193.0)
+        private val samplePppRight = Angles(53.0, 110.0)
         private val rect = RectF()
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val w = width.toFloat()
             val h = height.toFloat()
-            if (w <= 8f || h <= 8f) return
+            if (w <= 16f || h <= 16f) return
 
-            val gapMid = dp(12f)
-            val outerPad = dp(6f)
-            val halfW = (w - outerPad * 2f - gapMid) * 0.5f
-            val topPad = if (overlayAngles) dp(15f) else dp(8f)
-            val bottomPad = if (overlayAngles) dp(16f) else dp(8f)
-            val availH = max(dp(36f), h - topPad - bottomPad)
-            val r = min(halfW * 0.44f, availH * 0.44f)
-            val cy = topPad + availH * 0.52f
-
-            drawLegCycle(
-                canvas = canvas,
-                cx = outerPad + halfW * 0.5f,
-                cy = cy,
-                r = r,
-                legTag = "I",
-                ppStartDeg = 1f,
-                ppSweepDeg = 185f,
-                pppStartDeg = 48f,
-                pppSweepDeg = 57f,
-                startLabel = "1°",
-                endLabel = "186°",
+            rect.set(dp(4f), dp(4f), w - dp(4f), h - dp(4f))
+            DynamicsPainter.drawCrankPair(
+                c = canvas,
+                rect = rect,
+                ppLeft = samplePpLeft,
+                pppLeft = samplePppLeft,
+                ppRight = samplePpRight,
+                pppRight = samplePppRight,
+                theme = painterTheme,
+                textPx = dp(12f),
+                angleDisplayMode = angleMode,
+                style = style,
             )
-            drawLegCycle(
-                canvas = canvas,
-                cx = w - outerPad - halfW * 0.5f,
-                cy = cy,
-                r = r,
-                legTag = "D",
-                ppStartDeg = 1f,
-                ppSweepDeg = 192f,
-                pppStartDeg = 53f,
-                pppSweepDeg = 57f,
-                startLabel = "1°",
-                endLabel = "193°",
-            )
-        }
-
-        private fun drawLegCycle(
-            canvas: Canvas,
-            cx: Float,
-            cy: Float,
-            r: Float,
-            legTag: String,
-            ppStartDeg: Float,
-            ppSweepDeg: Float,
-            pppStartDeg: Float,
-            pppSweepDeg: Float,
-            startLabel: String,
-            endLabel: String,
-        ) {
-            val baseStroke = max(3.5f, r * 0.14f)
-            val showPp = !overlayAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PP_ONLY
-            val showPpp = !overlayAngles || angleMode == AngleDisplayMode.BOTH || angleMode == AngleDisplayMode.PPP_ONLY
-
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.BUTT
-            paint.strokeWidth = max(1.8f, baseStroke * 0.55f)
-            paint.color = Color.argb(115, Color.red(borderColor), Color.green(borderColor), Color.blue(borderColor))
-            canvas.drawCircle(cx, cy, r, paint)
-
-            val ppStartCanvas = ppStartDeg - 90f
-            val pppStartCanvas = pppStartDeg - 90f
-
-            when (style) {
-                DynamicCycleStyle.MINIMAL_ARC -> {
-                    if (showPp) {
-                        paint.style = Paint.Style.STROKE
-                        paint.strokeCap = Paint.Cap.ROUND
-                        paint.strokeWidth = baseStroke
-                        paint.color = fpColor
-                        rect.set(cx - r, cy - r, cx + r, cy + r)
-                        canvas.drawArc(rect, ppStartCanvas, ppSweepDeg, false, paint)
-                    }
-                    if (overlayAngles && showPpp) {
-                        val rInner = r * 0.75f
-                        paint.strokeWidth = max(3f, baseStroke * 0.78f)
-                        paint.color = pppColor
-                        rect.set(cx - rInner, cy - rInner, cx + rInner, cy + rInner)
-                        canvas.drawArc(rect, pppStartCanvas, pppSweepDeg, false, paint)
-                    }
-                }
-
-                DynamicCycleStyle.FILLED_SECTOR -> {
-                    if (showPp) {
-                        paint.style = Paint.Style.FILL
-                        paint.color = Color.argb(85, Color.red(fpColor), Color.green(fpColor), Color.blue(fpColor))
-                        rect.set(cx - r, cy - r, cx + r, cy + r)
-                        canvas.drawArc(rect, ppStartCanvas, ppSweepDeg, true, paint)
-
-                        paint.style = Paint.Style.STROKE
-                        paint.strokeWidth = max(2.5f, baseStroke * 0.75f)
-                        paint.color = fpColor
-                        canvas.drawArc(rect, ppStartCanvas, ppSweepDeg, false, paint)
-                    }
-                    if (overlayAngles && showPpp) {
-                        val rSector = r * 0.77f
-                        paint.style = Paint.Style.FILL
-                        paint.color = Color.argb(175, Color.red(pppColor), Color.green(pppColor), Color.blue(pppColor))
-                        rect.set(cx - rSector, cy - rSector, cx + rSector, cy + rSector)
-                        canvas.drawArc(rect, pppStartCanvas, pppSweepDeg, true, paint)
-                    }
-                }
-
-                DynamicCycleStyle.CONCENTRIC_HALO -> {
-                    paint.style = Paint.Style.STROKE
-                    paint.color = Color.argb(95, Color.red(surfaceColor), Color.green(surfaceColor), Color.blue(surfaceColor))
-                    paint.strokeWidth = max(1.8f, baseStroke * 0.5f)
-                    canvas.drawCircle(cx, cy, r * 0.75f, paint)
-
-                    if (showPp) {
-                        paint.strokeCap = Paint.Cap.ROUND
-                        paint.strokeWidth = baseStroke * 1.15f
-                        paint.color = fpColor
-                        rect.set(cx - r, cy - r, cx + r, cy + r)
-                        canvas.drawArc(rect, ppStartCanvas, ppSweepDeg, false, paint)
-                    }
-                    if (overlayAngles && showPpp) {
-                        val rHalo = r * 0.75f
-                        paint.strokeCap = Paint.Cap.ROUND
-                        paint.strokeWidth = max(3.5f, baseStroke * 0.85f)
-                        paint.color = pppColor
-                        rect.set(cx - rHalo, cy - rHalo, cx + rHalo, cy + rHalo)
-                        canvas.drawArc(rect, pppStartCanvas, pppSweepDeg, false, paint)
-                    }
-                }
-            }
-
-            textPaint.color = textColor
-            textPaint.textSize = max(13f, r * 0.48f)
-            canvas.drawText(legTag, cx, cy + textPaint.textSize * 0.35f, textPaint)
-
-            if (overlayAngles && angleMode != AngleDisplayMode.NONE) {
-                textPaint.textSize = dp(9.5f)
-                if (showPp) {
-                    textPaint.color = fpColor
-                    canvas.drawText(startLabel, cx, max(dp(10f), cy - r - dp(4f)), textPaint)
-                    canvas.drawText(endLabel, cx, min(height - dp(3f), cy + r + dp(11f)), textPaint)
-                }
-                if (showPpp) {
-                    val midRad = Math.toRadians((pppStartDeg + pppSweepDeg * 0.5 - 90.0))
-                    val tx = cx + (cos(midRad) * (r * 0.52f)).toFloat()
-                    val ty = cy + (sin(midRad) * (r * 0.52f)).toFloat() + dp(3f)
-                    textPaint.color = pppColor
-                    canvas.drawText("PPP", tx, ty, textPaint)
-                }
-            }
         }
     }
 

@@ -7,8 +7,10 @@ import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
+import es.dinamicas.karoo.data.DynamicFieldId
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.Prefs
+import es.dinamicas.karoo.data.RideMuteSession
 import es.dinamicas.karoo.data.RideRecorder
 import es.dinamicas.karoo.data.RideStore
 import es.dinamicas.karoo.data.Snapshot
@@ -188,6 +190,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 rec?.let { it.finish() }
                 recorder = null
                 prefs.currentRideId = 0L
+                RideMuteSession.clear()
                 dropAnt()
             }
         }
@@ -275,25 +278,28 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val ref = avg3 ?: snap
         val pedaling = (ref.powerW ?: snap.powerW ?: 0) > 0 && (ref.cadenceRpm ?: snap.cadenceRpm ?: 0) > 0
 
+        val pcoMuted = RideMuteSession.isMuted(DynamicFieldId.PCO)
         val pcoOut = t.pcoEnabled && (
             (t.pcoLeftMaxMm > 0 && snap.pcoLeftMm != null && abs(snap.pcoLeftMm.toDouble()) > t.pcoLeftMaxMm) ||
                 (t.pcoRightMaxMm > 0 && snap.pcoRightMm != null && abs(snap.pcoRightMm.toDouble()) > t.pcoRightMaxMm)
             )
-        if (pcoOut && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF) {
+        if (pcoOut && !pcoMuted && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF) {
             emitBeep(t.beepPcoTone, "PCO")
             lastBeepMs = now
             return
         }
 
+        val balMuted = RideMuteSession.isMuted(DynamicFieldId.BALANCE)
         val balRight = ref.balanceRightPct
         val balOut = pedaling && t.balanceEnabled && t.balanceMaxImbalancePct > 0 && balRight != null &&
             (abs(balRight - 50) * 2) > t.balanceMaxImbalancePct
-        if (balOut && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) {
+        if (balOut && !balMuted && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) {
             emitBeep(t.beepBalanceTone, "BALANCE")
             lastBeepMs = now
             return
         }
 
+        val phaseMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE)
         val phaseImbOut = pedaling && AlertasArcos.isPhaseImbalanced(
             ppLeft = ref.ppLeft ?: snap.ppLeft,
             ppRight = ref.ppRight ?: snap.ppRight,
@@ -301,7 +307,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             pppRight = ref.pppRight ?: snap.pppRight,
             thresholds = t,
         )
-        if (phaseImbOut && t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF) {
+        if (phaseImbOut && !phaseMuted && t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF) {
             emitBeep(t.beepPhaseImbalanceTone, "DESCOMP_FP")
             lastBeepMs = now
             return
@@ -312,13 +318,13 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val pppRef = ref.pppLeft ?: snap.pppLeft
         val pppRefR = ref.pppRight ?: snap.pppRight
 
-        val ppOut = t.arcsEnabled && t.beepArcPpEnabled && (
+        val ppOut = t.arcsEnabled && t.beepArcPpEnabled && !RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) && (
             outPct(snap.ppLeft?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppLeftTolerancePct) ||
                 outPct(snap.ppRight?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppRightTolerancePct) ||
                 angleOffsetOut(ppRef, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg) ||
                 angleOffsetOut(ppRefR, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg)
             )
-        val pppOut = t.arcsEnabled && t.beepArcPppEnabled && (
+        val pppOut = t.arcsEnabled && t.beepArcPppEnabled && !RideMuteSession.isMuted(DynamicFieldId.PEAK_POWER_PHASE) && (
             outPct(snap.pppLeft?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppLeftTolerancePct) ||
                 outPct(snap.pppRight?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppRightTolerancePct) ||
                 angleOffsetOut(pppRef, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg) ||

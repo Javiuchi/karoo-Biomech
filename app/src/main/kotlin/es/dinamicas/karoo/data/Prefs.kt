@@ -41,6 +41,28 @@ enum class DynamicFieldId(val title: String, val boxHeader: String) {
     }
 }
 
+/** Estado en memoria para silenciar pitidos por métrica durante la ruta actual. */
+object RideMuteSession {
+    private val mutedFields = mutableSetOf<DynamicFieldId>()
+
+    @Synchronized
+    fun isMuted(field: DynamicFieldId): Boolean = mutedFields.contains(field)
+
+    @Synchronized
+    fun toggle(field: DynamicFieldId): Boolean =
+        if (!mutedFields.add(field)) {
+            mutedFields.remove(field)
+            false
+        } else {
+            true
+        }
+
+    @Synchronized
+    fun clear() {
+        mutedFields.clear()
+    }
+}
+
 enum class BottomStripMetricGroup(val title: String) {
     POWER("Potencia"),
     CADENCE("Cadencia"),
@@ -116,7 +138,6 @@ data class WarningThresholds(
     val ppRightTolerancePct: Int = 0,
     val pppLeftTolerancePct: Int = 0,
     val pppRightTolerancePct: Int = 0,
-    // Márgenes propios de inicio y fin (tolerancia circular en ° respecto a referencia estándar, 0 = off)
     val ppStartMaxOffsetDeg: Int = 0,
     val ppEndMaxOffsetDeg: Int = 0,
     val pppStartMaxOffsetDeg: Int = 0,
@@ -124,7 +145,6 @@ data class WarningThresholds(
     val beepArcPpEnabled: Boolean = false,
     val beepArcPppEnabled: Boolean = false,
     val beepArcTone: AlertToneProfile = AlertToneProfile.TONE_B,
-    // Descompensación bilateral circular (en grados, 0 = desactivado)
     val phaseImbalanceEnabled: Boolean = false,
     val ppStartMaxDiffDeg: Int = 0,
     val ppEndMaxDiffDeg: Int = 0,
@@ -321,7 +341,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
 
-    // --- Umbrales y alertas ---
     var warnPcoEnabled: Boolean
         get() = sp.getBoolean("warn_pco_enabled", false)
         set(v) = sp.edit().putBoolean("warn_pco_enabled", v).apply()
@@ -390,7 +409,6 @@ class Prefs(context: Context) {
         get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_B)
         set(v) = sp.edit().putString("beep_arc_tone", v.name).apply()
 
-    // --- Descompensación bilateral circular (FP y PPP) ---
     var warnPhaseImbalanceEnabled: Boolean
         get() = sp.getBoolean("warn_phase_imb_enabled", false)
         set(v) = sp.edit().putBoolean("warn_phase_imb_enabled", v).apply()
