@@ -9,7 +9,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.view.View
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
@@ -107,7 +106,6 @@ class SingleMetricDynamicsType(
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
-                rv.setViewVisibility(R.id.touch_zones_overlay, View.GONE)
                 emitter.updateView(rv)
                 lastSig = sig
             }
@@ -385,7 +383,6 @@ class GraphicDynamicsType(
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
-                    rv.setViewVisibility(R.id.touch_zones_overlay, View.GONE)
                     emitter.updateView(rv)
                     lastRenderedSig = sig
                     Timber.v("Página activa %s (%d) muteSig=%s", activePage.name, pageIdx, muteSig)
