@@ -46,6 +46,15 @@
             android:exported="false" />
 
         <service
+            android:name="es.dinamicas.karoo.ui.AlertasQuickTileService"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name="es.dinamicas.karoo.extension.DinamicasExtension"
             android:exported="true"
             tools:ignore="ExportedService">
