@@ -66,6 +66,14 @@
         </receiver>
 
         <receiver
+            android:name="es.dinamicas.karoo.extension.ToggleActiveMuteReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.dinamicas.karoo.action.TOGGLE_ACTIVE_MUTE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="es.dinamicas.karoo.extension.ToggleBottomMetricReceiver"
             android:exported="false">
             <intent-filter>

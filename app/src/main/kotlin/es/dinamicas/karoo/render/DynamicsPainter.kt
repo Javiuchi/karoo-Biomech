@@ -21,6 +21,7 @@ import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.PhaseDisplayConfig
+import es.dinamicas.karoo.data.RideMuteSession
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.data.WarningThresholds
 import java.util.Locale
@@ -37,7 +38,6 @@ class Theme(val night: Boolean) {
     val surface = if (night) Color.rgb(18, 24, 34) else Color.rgb(232, 236, 242)
     val surfaceDeep = if (night) Color.rgb(11, 16, 24) else Color.rgb(218, 224, 234)
 
-    // Recuadros superiores unificados
     val boxFill = if (night) Color.rgb(16, 24, 36) else Color.rgb(220, 231, 242)
     val boxBorder = if (night) Color.rgb(66, 138, 196) else Color.rgb(30, 96, 152)
     val leftBoxFill = boxFill
@@ -49,7 +49,6 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Paleta de alto contraste: Azul cobalto/eléctrico + Amarillo puro (rojo solo alertas)
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
     val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(230, 184, 0)
     val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
@@ -632,6 +631,7 @@ object DynamicsPainter {
 
         val (activePage, pageIdx) = resolveActivePageAtIndex(config, activePageIndex ?: config.manualPageIndex)
         val totalPages = pageCount(config)
+        val isMuted = RideMuteSession.isMuted(activePage.fieldId)
 
         val w = right - left
         val h = bottom - top
@@ -667,7 +667,7 @@ object DynamicsPainter {
         val bannerH = 42f
         val bannerTop = top + 3f
         val footerBottom = bottom - 2f
-        val footerTop = footerBottom - 14f
+        val footerTop = footerBottom - 16f
         val availBoxH = max(24f, footerTop - (bannerTop + bannerH + 4f))
         val compactBoxH = min(availBoxH, max(40f, availBoxH * 0.78f))
         val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.42f)
@@ -677,9 +677,14 @@ object DynamicsPainter {
         val bannerRect = RectF(left + sideInset, bannerTop, right - sideInset, bannerTop + bannerH)
         c.drawRoundRect(bannerRect, 9f, 9f, makeFillPaint(accent, alpha = 52))
         c.drawRoundRect(bannerRect, 9f, 9f, makeStrokePaint(accent, 1.8f, alpha = 210))
-        val fittedSz = fitTextSize(28f, 18f, headerTitle, max(32f, bannerRect.width() - 16f), bold = true, condensed = true)
+
+        val badgeText = if (isMuted) "SILENCIADA" else "SONIDO ON"
+        val badgePaint = makeTextPaint(if (isMuted) theme.warning else theme.quiet, 14f, bold = true, condensed = true, align = Paint.Align.RIGHT)
+        val badgeW = badgePaint.measureText(badgeText) + 12f
+        val fittedSz = fitTextSize(26f, 17f, headerTitle, max(32f, bannerRect.width() - badgeW - 22f), bold = true, condensed = true)
         val tp = makeTextPaint(theme.text, fittedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
         c.drawText(headerTitle, bannerRect.left + 12f, bannerRect.centerY() + fittedSz * 0.35f, tp)
+        c.drawText(badgeText, bannerRect.right - 10f, bannerRect.centerY() + 5f, badgePaint)
 
         when (activePage) {
             PhasePageKind.BALANCE -> {
@@ -746,8 +751,10 @@ object DynamicsPainter {
             }
         }
 
-        val modeLabel = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) "AUTO-LOOP" else "TOQUE"
-        c.drawText("PAG ${pageIdx + 1}/$totalPages · $modeLabel", (left + right) * 0.5f, footerBottom - 1f, makeTextPaint(theme.quiet, 13f, bold = true, condensed = true))
+        val modeLabel = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) "AUTO" else "‹ MUTE ›"
+        val footerText = "PAG ${pageIdx + 1}/$totalPages · $modeLabel"
+        val footerPaint = makeTextPaint(if (isMuted) theme.warning else theme.quiet, 12.5f, bold = true, condensed = true)
+        c.drawText(footerText, (left + right) * 0.5f, footerBottom - 1f, footerPaint)
     }
 
     private fun drawPcoBar(c: Canvas, boxRect: RectF, pcoMm: Double?, isLeft: Boolean, warn: Boolean, theme: Theme) {
