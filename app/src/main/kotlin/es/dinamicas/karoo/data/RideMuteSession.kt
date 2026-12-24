@@ -2,6 +2,7 @@ package es.dinamicas.karoo.data
 
 import java.util.concurrent.ConcurrentHashMap
 
+// Control de silencio por campo y por sesión activa para alertas en ruta.
 object RideMuteSession {
     private val mutedFields = ConcurrentHashMap<DynamicFieldId, Boolean>()
 
