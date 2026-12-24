@@ -13,6 +13,9 @@ import android.graphics.Typeface
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
+import es.dinamicas.karoo.data.AlertMuteChannel
+import es.dinamicas.karoo.data.AlertMuteState
+import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.DynamicFieldId
@@ -22,6 +25,7 @@ import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideMuteSession
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
+import es.dinamicas.karoo.data.WarningThresholds
 import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
 import es.dinamicas.karoo.v2.R
@@ -46,6 +50,9 @@ import kotlin.math.roundToInt
 const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
 const val EXTRA_ROTATE_DIR = "rotate_dir"
 
+const val ACTION_TOGGLE_ALERT_MUTE = "es.dinamicas.karoo.action.TOGGLE_ALERT_MUTE"
+const val EXTRA_MUTE_CHANNEL_TYPE_ID = "mute_channel_type_id"
+
 /** Receptor para avanzar o retroceder página al tocar izquierda/derecha en el Karoo. */
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -63,6 +70,172 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
         }
         prefs.manualPageIndex = nextIndex
         Timber.i("TOUCH_ROTATE nuevoIdx=%d/%d", nextIndex + 1, totalPages)
+    }
+}
+
+/** Receptor para alternar el silencio individual de una alerta (respeta regla previa). */
+class ToggleAlertMuteReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_TOGGLE_ALERT_MUTE) return
+        val typeId = intent.getStringExtra(EXTRA_MUTE_CHANNEL_TYPE_ID) ?: return
+        val channel = AlertMuteChannel.fromTypeId(typeId) ?: return
+        val t = Prefs(context).warningThresholds()
+        if (!isRuleConfigured(channel, t)) {
+            Timber.i("MUTE_TOGGLE ignorado por falta de regla previa: %s", channel.typeId)
+            return
+        }
+        val mutedNow = AlertMuteState.toggle(channel)
+        Timber.i("MUTE_TOGGLE %s -> muted=%b", channel.typeId, mutedNow)
+    }
+}
+
+private fun isRuleConfigured(channel: AlertMuteChannel, t: WarningThresholds): Boolean = when (channel) {
+    AlertMuteChannel.POWER ->
+        t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
+    AlertMuteChannel.HR ->
+        t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
+    AlertMuteChannel.CADENCE ->
+        t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
+    AlertMuteChannel.BALANCE ->
+        t.balanceEnabled && t.balanceMaxImbalancePct > 0 && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
+    AlertMuteChannel.PCO ->
+        t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
+    AlertMuteChannel.FP_ARC ->
+        t.arcsEnabled && t.beepArcPpEnabled && t.beepArcTone != AlertToneProfile.OFF
+    AlertMuteChannel.PPP_ARC ->
+        t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
+    AlertMuteChannel.PHASE_IMBALANCE ->
+        t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
+}
+
+/** Botón individual 1x1 para encender/apagar el aviso sonoro de un canal (requiere regla previa). */
+class MuteToggleDynamicsType(
+    extension: String,
+    private val channel: AlertMuteChannel,
+) : DataTypeImpl(extension, channel.typeId) {
+
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+        emitter.onNext(UpdateGraphicConfig(showHeader = false))
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val mutex = Mutex()
+        var lastSig: String? = null
+
+        fun buildTogglePendingIntent(): PendingIntent {
+            val intent = Intent(context, ToggleAlertMuteReceiver::class.java).apply {
+                action = ACTION_TOGGLE_ALERT_MUTE
+                putExtra(EXTRA_MUTE_CHANNEL_TYPE_ID, channel.typeId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                channel.typeId.hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        suspend fun render(force: Boolean = false) {
+            mutex.withLock {
+                val (w, h) = config.viewSize
+                if (w <= 8 || h <= 8) return
+                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val t = Prefs(context).warningThresholds()
+                val configured = isRuleConfigured(channel, t)
+                val muted = AlertMuteState.isMuted(channel) || RideMuteSession.isSessionMuted()
+                val sig = "$w|$h|$night|$configured|$muted"
+                if (!force && sig == lastSig) return
+
+                val bmp = drawMuteBitmap(
+                    widthPx = w,
+                    heightPx = h,
+                    night = night,
+                    configured = configured,
+                    muted = muted,
+                )
+                val rv = RemoteViews(context.packageName, R.layout.field_image)
+                rv.setImageViewBitmap(R.id.field_image, bmp)
+                if (!config.preview && configured) {
+                    rv.setOnClickPendingIntent(R.id.field_image, buildTogglePendingIntent())
+                }
+                emitter.updateView(rv)
+                lastSig = sig
+            }
+        }
+
+        scope.launch {
+            render(force = true)
+            while (true) {
+                delay(500L)
+                render(force = false)
+            }
+        }
+
+        emitter.setCancellable {
+            scope.cancel()
+        }
+    }
+
+    private fun fitTextSize(paint: Paint, text: String, maxWidth: Float, preferred: Float, minSize: Float): Float {
+        if (maxWidth <= 4f) return minSize
+        var size = preferred
+        paint.textSize = size
+        while (size > minSize && paint.measureText(text) > maxWidth) {
+            size -= 0.5f
+            paint.textSize = size
+        }
+        return size
+    }
+
+    private fun drawMuteBitmap(
+        widthPx: Int,
+        heightPx: Int,
+        night: Boolean,
+        configured: Boolean,
+        muted: Boolean,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = when {
+            !configured -> if (night) Color.rgb(28, 32, 38) else Color.rgb(220, 226, 232)
+            muted -> if (night) Color.rgb(72, 26, 26) else Color.rgb(252, 224, 224)
+            else -> if (night) Color.rgb(20, 56, 38) else Color.rgb(218, 246, 228)
+        }
+        val accent = when {
+            !configured -> if (night) Color.rgb(140, 150, 162) else Color.rgb(100, 112, 126)
+            muted -> if (night) Color.rgb(255, 118, 118) else Color.rgb(176, 32, 32)
+            else -> if (night) Color.rgb(92, 224, 148) else Color.rgb(20, 128, 68)
+        }
+        val mutedText = if (night) Color.rgb(168, 180, 194) else Color.rgb(78, 92, 110)
+        canvas.drawColor(bg)
+
+        val padX = widthPx * 0.06f
+        val padY = heightPx * 0.09f
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = mutedText
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.LEFT
+        }
+        val headerText = "${channel.nucleus.label.uppercase(Locale.US)} · ${channel.label}"
+        val headerSize = fitTextSize(headerPaint, headerText, widthPx - padX * 2f, heightPx * 0.18f, heightPx * 0.11f)
+        headerPaint.textSize = headerSize
+        canvas.drawText(headerText, padX, padY + headerSize * 0.85f, headerPaint)
+
+        val statusText = when {
+            !configured -> "SIN REGLA"
+            muted -> "MUTE ON"
+            else -> "SONIDO ON"
+        }
+        val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val statusSize = fitTextSize(statusPaint, statusText, widthPx - padX * 2f, heightPx * 0.34f, heightPx * 0.18f)
+        statusPaint.textSize = statusSize
+        val baselineY = heightPx - padY - (heightPx * 0.06f)
+        canvas.drawText(statusText, widthPx * 0.5f, baselineY, statusPaint)
+        return bmp
     }
 }
 
@@ -346,6 +519,9 @@ class GraphicDynamicsType(
             DynamicFieldId.entries.forEach { field ->
                 append('|').append(field.name).append(':').append(RideMuteSession.isMuted(field))
             }
+            AlertMuteChannel.entries.forEach { ch ->
+                append('|').append(ch.typeId).append(':').append(AlertMuteState.isMuted(ch))
+            }
         }
 
         suspend fun render(rawState: LiveState, force: Boolean = false) {
@@ -520,5 +696,13 @@ fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
             val pct = it.ride?.standingPct ?: return@metric null
             MetricText(header = "% DE PIE", value = String.format(Locale.US, "%.1f", pct), unit = "%")
         },
+        MuteToggleDynamicsType(extension, AlertMuteChannel.POWER),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.HR),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.CADENCE),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.BALANCE),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.PCO),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.FP_ARC),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.PPP_ARC),
+        MuteToggleDynamicsType(extension, AlertMuteChannel.PHASE_IMBALANCE),
     )
 }

@@ -4,6 +4,8 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import es.dinamicas.karoo.alerts.AlertasArcos
 import es.dinamicas.karoo.ant.RiderPosition
+import es.dinamicas.karoo.data.AlertMuteChannel
+import es.dinamicas.karoo.data.AlertMuteState
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
@@ -150,6 +152,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         lastPosition = null
         secondsSinceSession = 0
         RideMuteSession.resetForNewRide()
+        AlertMuteState.clear()
         return rec
     }
 
@@ -195,6 +198,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 recorder = null
                 prefs.currentRideId = 0L
                 RideMuteSession.clear()
+                AlertMuteState.clear()
                 RideAlertNotificationHelper.cancel(applicationContext)
                 dropAnt()
             }
@@ -276,6 +280,12 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         return startOut || endOut
     }
 
+    private fun canEmit(channel: AlertMuteChannel, ruleConfigured: Boolean): Boolean {
+        if (!ruleConfigured) return false
+        if (RideMuteSession.isSessionMuted()) return false
+        return !AlertMuteState.isMuted(channel)
+    }
+
     private fun evaluateThresholdBeep(snap: Snapshot, avg3: Snapshot?, hrBpm: Int?, t: WarningThresholds) {
         if (RideMuteSession.isSessionMuted()) return
         val now = System.currentTimeMillis()
@@ -284,28 +294,34 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val ref = avg3 ?: snap
         val pedaling = (ref.powerW ?: snap.powerW ?: 0) > 0 && (ref.cadenceRpm ?: snap.cadenceRpm ?: 0) > 0
 
-        val pcoMuted = RideMuteSession.isMuted(DynamicFieldId.PCO)
+        // --- Simetría: PCO ---
+        val pcoMuted = RideMuteSession.isMuted(DynamicFieldId.PCO) || AlertMuteState.isMuted(AlertMuteChannel.PCO)
+        val pcoRuleConfigured = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
         val pcoOut = t.pcoEnabled && (
             (t.pcoLeftMaxMm > 0 && snap.pcoLeftMm != null && abs(snap.pcoLeftMm.toDouble()) > t.pcoLeftMaxMm) ||
                 (t.pcoRightMaxMm > 0 && snap.pcoRightMm != null && abs(snap.pcoRightMm.toDouble()) > t.pcoRightMaxMm)
             )
-        if (pcoOut && !pcoMuted && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF) {
+        if (pcoOut && !pcoMuted && canEmit(AlertMuteChannel.PCO, pcoRuleConfigured)) {
             emitBeep(t.beepPcoTone, "PCO")
             lastBeepMs = now
             return
         }
 
-        val balMuted = RideMuteSession.isMuted(DynamicFieldId.BALANCE)
+        // --- Simetría: Balance ---
+        val balMuted = RideMuteSession.isMuted(DynamicFieldId.BALANCE) || AlertMuteState.isMuted(AlertMuteChannel.BALANCE)
+        val balRuleConfigured = t.balanceEnabled && t.balanceMaxImbalancePct > 0 && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
         val balRight = ref.balanceRightPct
         val balOut = pedaling && t.balanceEnabled && t.balanceMaxImbalancePct > 0 && balRight != null &&
             (abs(balRight - 50) * 2) > t.balanceMaxImbalancePct
-        if (balOut && !balMuted && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) {
+        if (balOut && !balMuted && canEmit(AlertMuteChannel.BALANCE, balRuleConfigured)) {
             emitBeep(t.beepBalanceTone, "BALANCE")
             lastBeepMs = now
             return
         }
 
-        val phaseMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE)
+        // --- Fases: Descompensación de fase ---
+        val phaseImbMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PHASE_IMBALANCE)
+        val phaseImbRuleConfigured = t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
         val phaseImbOut = pedaling && AlertasArcos.isPhaseImbalanced(
             ppLeft = ref.ppLeft ?: snap.ppLeft,
             ppRight = ref.ppRight ?: snap.ppRight,
@@ -313,7 +329,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             pppRight = ref.pppRight ?: snap.pppRight,
             thresholds = t,
         )
-        if (phaseImbOut && !phaseMuted && t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF) {
+        if (phaseImbOut && !phaseImbMuted && canEmit(AlertMuteChannel.PHASE_IMBALANCE, phaseImbRuleConfigured)) {
             emitBeep(t.beepPhaseImbalanceTone, "DESCOMP_FP")
             lastBeepMs = now
             return
@@ -324,43 +340,57 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val pppRef = ref.pppLeft ?: snap.pppLeft
         val pppRefR = ref.pppRight ?: snap.pppRight
 
-        val ppOut = t.arcsEnabled && t.beepArcPpEnabled && !RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) && (
+        // --- Fases: Arco FP ---
+        val fpMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.FP_ARC)
+        val fpRuleConfigured = t.arcsEnabled && t.beepArcPpEnabled && t.beepArcTone != AlertToneProfile.OFF
+        val ppOut = fpRuleConfigured && !fpMuted && (
             outPct(snap.ppLeft?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppLeftTolerancePct) ||
                 outPct(snap.ppRight?.arc, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppRightTolerancePct) ||
                 angleOffsetOut(ppRef, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg) ||
                 angleOffsetOut(ppRefR, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg)
             )
-        val pppOut = t.arcsEnabled && t.beepArcPppEnabled && !RideMuteSession.isMuted(DynamicFieldId.PEAK_POWER_PHASE) && (
+
+        // --- Fases: Arco PPP ---
+        val pppMuted = RideMuteSession.isMuted(DynamicFieldId.PEAK_POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PPP_ARC)
+        val pppRuleConfigured = t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
+        val pppOut = pppRuleConfigured && !pppMuted && (
             outPct(snap.pppLeft?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppLeftTolerancePct) ||
                 outPct(snap.pppRight?.arc, WarningThresholds.STANDARD_PPP_MIN_DEG, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppRightTolerancePct) ||
                 angleOffsetOut(pppRef, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg) ||
                 angleOffsetOut(pppRefR, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg)
             )
+
         if ((ppOut || pppOut) && t.beepArcTone != AlertToneProfile.OFF) {
             emitBeep(t.beepArcTone, "ARCO")
             lastBeepMs = now
             return
         }
 
+        // --- Simetría: Cadencia ---
+        val cadRuleConfigured = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
         val cad = snap.cadenceRpm
         val cadOut = t.cadenceEnabled && cad != null && cad > 0 && (
             (t.cadenceMinRpm > 0 && cad < t.cadenceMinRpm) ||
                 (t.cadenceMaxRpm > 0 && cad > t.cadenceMaxRpm)
             )
-        if (cadOut && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF) {
+        if (cadOut && canEmit(AlertMuteChannel.CADENCE, cadRuleConfigured)) {
             emitBeep(t.beepCadenceTone, "CADENCIA")
             lastBeepMs = now
             return
         }
 
+        // --- Esfuerzo: Potencia ---
+        val pwrRuleConfigured = t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
         val pwr = snap.powerW
-        if (t.powerAlertEnabled && pwr != null && pwr > t.powerMaxWatts && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF) {
+        if (pwr != null && pwr > t.powerMaxWatts && canEmit(AlertMuteChannel.POWER, pwrRuleConfigured)) {
             emitBeep(t.beepPowerTone, "POTENCIA")
             lastBeepMs = now
             return
         }
 
-        if (t.hrAlertEnabled && hrBpm != null && hrBpm > 0 && hrBpm > t.hrMaxBpm && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF) {
+        // --- Esfuerzo: Frecuencia cardíaca ---
+        val hrRuleConfigured = t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
+        if (hrBpm != null && hrBpm > 0 && hrBpm > t.hrMaxBpm && canEmit(AlertMuteChannel.HR, hrRuleConfigured)) {
             emitBeep(t.beepHrTone, "FC")
             lastBeepMs = now
         }

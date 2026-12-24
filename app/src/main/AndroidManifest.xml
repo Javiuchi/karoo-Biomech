@@ -92,5 +92,13 @@
                 <action android:name="es.dinamicas.karoo.v2.action.TOGGLE_BOTTOM_MODE" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="es.dinamicas.karoo.extension.ToggleAlertMuteReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.dinamicas.karoo.action.TOGGLE_ALERT_MUTE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

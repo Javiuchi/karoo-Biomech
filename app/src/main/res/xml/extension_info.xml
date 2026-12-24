@@ -117,4 +117,65 @@
         description="@string/field_dyn_standing_time_pct_desc"
         graphical="true"
         icon="@drawable/ic_posicion" />
+
+    <!-- ==================== BOTONES DE ALERTA (8) ==================== -->
+
+    <!-- Núcleo: Esfuerzo (2) -->
+    <DataType
+        typeId="mute_power"
+        displayName="@string/field_mute_power_name"
+        description="@string/field_mute_power_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <DataType
+        typeId="mute_hr"
+        displayName="@string/field_mute_hr_name"
+        description="@string/field_mute_hr_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <!-- Núcleo: Simetría (3) -->
+    <DataType
+        typeId="mute_cadence"
+        displayName="@string/field_mute_cadence_name"
+        description="@string/field_mute_cadence_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <DataType
+        typeId="mute_balance"
+        displayName="@string/field_mute_balance_name"
+        description="@string/field_mute_balance_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <DataType
+        typeId="mute_pco"
+        displayName="@string/field_mute_pco_name"
+        description="@string/field_mute_pco_desc"
+        graphical="true"
+        icon="@drawable/ic_pco" />
+
+    <!-- Núcleo: Fases (3) -->
+    <DataType
+        typeId="mute_fp_arc"
+        displayName="@string/field_mute_fp_arc_name"
+        description="@string/field_mute_fp_arc_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <DataType
+        typeId="mute_ppp_arc"
+        displayName="@string/field_mute_ppp_arc_name"
+        description="@string/field_mute_ppp_arc_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
+
+    <DataType
+        typeId="mute_phase_imbalance"
+        displayName="@string/field_mute_phase_imbalance_name"
+        description="@string/field_mute_phase_imbalance_desc"
+        graphical="true"
+        icon="@drawable/ic_fase" />
 </ExtensionInfo>
