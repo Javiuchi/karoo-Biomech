@@ -112,7 +112,10 @@ class SettingsActivity : Activity() {
         if (scanningDevices && foundMeters.isEmpty()) {
             container.addFull(
                 bodyText("Buscando emisores ANT+ de potencia… pedalea un momento si no aparece.", quiet = true)
-                    .apply { setPadding(0, dpi(6), 0, dpi(4)) },
+                    .apply {
+                        textSize = 11.5f
+                        setPadding(0, dpi(6), 0, dpi(4))
+                    },
             )
         }
 
@@ -281,7 +284,7 @@ class SettingsActivity : Activity() {
         addSectionBlock(
             root = root,
             section = PedalSettingsSection.LINK_AND_ID,
-            title = "Modo de detección y filtro por ID",
+            title = "Modo de detección\ny filtro por ID",
             summary = linkSummary,
             accent = cyan,
             hasActiveOption = prefs.deviceNumber > 0,
@@ -290,7 +293,10 @@ class SettingsActivity : Activity() {
                 bodyText(
                     "En ANT+ no hay sesión bloqueada: Auto (0) engancha cualquier medidor cercano y Fijar ID filtra solo ese número. Volver a Auto no corta el ANT+ (para cerrar el canal usa Detener prueba).",
                     quiet = true,
-                ).apply { setPadding(0, dpi(2), 0, dpi(6)) },
+                ).apply {
+                    textSize = 11.5f
+                    setPadding(0, dpi(2), 0, dpi(6))
+                },
             )
 
             if (prefs.deviceNumber == 0 && detectedId > 0) {
@@ -381,7 +387,10 @@ class SettingsActivity : Activity() {
                 bodyText(
                     "Abre el canal de prueba para verificar señal, dinámicas y contadores. Al detenerla se libera este bloque de prueba.",
                     quiet = true,
-                ).apply { setPadding(0, 0, 0, dpi(6)) },
+                ).apply {
+                    textSize = 11.5f
+                    setPadding(0, 0, 0, dpi(6))
+                },
             )
             box.addFull(
                 modernButton(
@@ -415,6 +424,7 @@ class SettingsActivity : Activity() {
                 if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
                 quiet = true,
             ).apply {
+                textSize = 11.5f
                 setPadding(0, dpi(12), 0, dpi(4))
             }
             liveStatusView = infoTv
@@ -462,7 +472,7 @@ class SettingsActivity : Activity() {
                             "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
                         quiet = true,
                     ).apply {
-                        textSize = 12.5f
+                        textSize = 11.5f
                         setPadding(0, dpi(2), 0, dpi(2))
                     },
                 )
@@ -512,7 +522,7 @@ class SettingsActivity : Activity() {
             refreshKeepingScroll()
         }.apply {
             textSize = 14f
-            maxLines = 2
+            maxLines = 3
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             minHeight = dpi(54)
             setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
@@ -565,7 +575,7 @@ class SettingsActivity : Activity() {
             )
             addView(
                 bodyText(subtitle, quiet = true).apply {
-                    textSize = 12.5f
+                    textSize = 11.5f
                     gravity = Gravity.CENTER
                     setPadding(0, 0, 0, dpi(6))
                 },

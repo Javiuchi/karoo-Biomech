@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -116,6 +115,9 @@ class PhaseFieldsActivity : Activity() {
     private fun accentActive(night: Boolean): Int =
         if (night) Color.rgb(56, 166, 224) else Color.rgb(24, 96, 168)
 
+    private fun skyBlueLabel(night: Boolean): Int =
+        if (night) Color.rgb(116, 198, 245) else Color.rgb(28, 118, 184)
+
     private fun mutedCardBorder(night: Boolean): Int =
         if (night) Color.rgb(78, 98, 126) else Color.rgb(142, 158, 180)
 
@@ -211,7 +213,7 @@ class PhaseFieldsActivity : Activity() {
                 order.forEachIndexed { index, fieldId ->
                     val enabled = cfg.enabledDynamicFields.contains(fieldId)
                     root.addCard(
-                        flatCard(highlight = enabled, night = night).apply {
+                        flatCard(highlight = false, night = night).apply {
                             setPadding(dpi(8), dpi(5), dpi(8), dpi(5))
                             addFull(
                                 compactOrderRow(
@@ -404,7 +406,7 @@ class PhaseFieldsActivity : Activity() {
                         CyclePreviewView(
                             context = this@PhaseFieldsActivity,
                             style = prefs.dynamicCycleStyle,
-                            angleMode = prefs.angleDisplayMode,
+                            angleMode = AngleDisplayMode.NONE,
                             night = night,
                         ),
                         heightPx = dpi(132),
@@ -484,25 +486,44 @@ class PhaseFieldsActivity : Activity() {
         active: PhaseScreen,
         night: Boolean,
     ) {
-        root.addCard(flatCard(highlight = false, night = night).apply {
-            setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
+        val activeColor = accentActive(night)
+        root.addCard(flatCard(highlight = true, night = night).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
             addFull(titleText(title).apply { textSize = 18f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(bodyText(subtitle, quiet = true).apply {
                 textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, 0, 0, dpi(5))
+                setPadding(0, 0, 0, dpi(6))
             })
-            val bar = LinearLayout(this@PhaseFieldsActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            tabs.forEachIndexed { idx, (label, target, color) ->
-                bar.addView(
-                    modernButton(label, selected = active == target, accent = color) { navigate(target) }.apply {
-                        textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                        minWidth = 0; minimumWidth = 0; minimumHeight = 0
-                        setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
-                    },
-                    LinearLayout.LayoutParams(0, dpi(34), 1f).apply { if (idx > 0) leftMargin = dpi(3) },
+            val barFrame = LinearLayout(this@PhaseFieldsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(7f)
+                    setColor(if (night) Color.rgb(12, 16, 24) else Color.rgb(228, 234, 242))
+                    setStroke(max(1, dpi(1)), mutedCardBorder(night))
+                }
+            }
+            tabs.forEachIndexed { idx, (label, target, _) ->
+                val isCurrent = active == target
+                val tabBtn = modernButton(label, selected = isCurrent, accent = activeColor) { navigate(target) }.apply {
+                    textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    minWidth = 0; minimumWidth = 0; minimumHeight = 0
+                    setPadding(dpi(2), dpi(4), dpi(2), dpi(4))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(if (isCurrent) activeColor else Color.TRANSPARENT)
+                        setStroke(max(1, dpi(1)), if (isCurrent) activeColor else mutedCardBorder(night))
+                    }
+                    setTextColor(if (isCurrent) Color.WHITE else uiTheme().text)
+                }
+                barFrame.addView(
+                    tabBtn,
+                    LinearLayout.LayoutParams(0, dpi(34), 1f).apply { if (idx > 0) leftMargin = dpi(4) },
                 )
             }
-            addFull(bar)
+            addFull(barFrame)
         }, bottomMarginDp = 4)
     }
 
@@ -576,7 +597,7 @@ class PhaseFieldsActivity : Activity() {
         night: Boolean,
     ) {
         val neutral = accentNeutral(night)
-        val slotHeaderColor = if (night) Color.rgb(198, 212, 228) else Color.rgb(42, 62, 88)
+        val slotHeaderColor = skyBlueLabel(night)
 
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
@@ -639,7 +660,6 @@ class PhaseFieldsActivity : Activity() {
                             text = slotShortLabel(i)
                             textSize = 12.5f
                             typeface = Typeface.DEFAULT_BOLD
-                            paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                             setTextColor(slotHeaderColor)
                             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                         })
@@ -767,9 +787,6 @@ class PhaseFieldsActivity : Activity() {
         }, bottomMarginDp = 4)
     }
 
-    /**
-     * Vista previa fiel al renderizado real de DynamicsPainter.drawCrankPair().
-     */
     private inner class CyclePreviewView(
         context: Context,
         private val style: DynamicCycleStyle,

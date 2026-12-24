@@ -1,48 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vista remota con imagen completa y 3 zonas táctiles: izq (prev), centro (mute), der (next). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Vista remota de un campo gráfico: una sola imagen que se redibuja en vivo. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/field_image"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <ImageView
-        android:id="@+id/field_image"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:scaleType="fitXY" />
-
-    <LinearLayout
-        android:id="@+id/touch_zones_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:weightSum="1">
-
-        <View
-            android:id="@+id/touch_zone_left"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.3"
-            android:background="@android:color/transparent"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <View
-            android:id="@+id/touch_zone_center"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.4"
-            android:background="@android:color/transparent"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <View
-            android:id="@+id/touch_zone_right"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.3"
-            android:background="@android:color/transparent"
-            android:clickable="true"
-            android:focusable="true" />
-    </LinearLayout>
-</FrameLayout>
+    android:layout_height="match_parent"
+    android:contentDescription="@null"
+    android:scaleType="fitXY" />
