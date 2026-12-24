@@ -41,28 +41,6 @@ enum class DynamicFieldId(val title: String, val boxHeader: String) {
     }
 }
 
-/** Estado en memoria para silenciar pitidos por métrica durante la ruta actual. */
-object RideMuteSession {
-    private val mutedFields = mutableSetOf<DynamicFieldId>()
-
-    @Synchronized
-    fun isMuted(field: DynamicFieldId): Boolean = mutedFields.contains(field)
-
-    @Synchronized
-    fun toggle(field: DynamicFieldId): Boolean =
-        if (!mutedFields.add(field)) {
-            mutedFields.remove(field)
-            false
-        } else {
-            true
-        }
-
-    @Synchronized
-    fun clear() {
-        mutedFields.clear()
-    }
-}
-
 enum class BottomStripMetricGroup(val title: String) {
     POWER("Potencia"),
     CADENCE("Cadencia"),

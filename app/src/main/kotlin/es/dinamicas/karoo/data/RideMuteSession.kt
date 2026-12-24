@@ -3,7 +3,6 @@ package es.dinamicas.karoo.data
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
-// Control de silencio por campo y por sesión activa para alertas en ruta.
 object RideMuteSession {
     private val mutedSet = ConcurrentHashMap.newKeySet<DynamicFieldId>()
     private val globalMuted = AtomicBoolean(false)
