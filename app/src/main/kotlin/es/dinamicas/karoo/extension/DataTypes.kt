@@ -1,5 +1,6 @@
 package es.dinamicas.karoo.extension
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -327,6 +328,19 @@ class GraphicDynamicsType(
         var lastRenderedSig: String? = null
         val isRotaryInteractive = (kind == FieldKind.ROTARY || kind == FieldKind.PHASE)
 
+        fun buildRotatePendingIntent(): PendingIntent {
+            val intent = Intent(context, CycleRotaryPageReceiver::class.java).apply {
+                action = ACTION_CYCLE_ROTARY_PAGE
+                putExtra(EXTRA_ROTATE_DIR, 1)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                typeId.hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         fun currentMuteSig(): String = buildString {
             append(RideMuteSession.isSessionMuted())
             DynamicFieldId.entries.forEach { field ->
@@ -383,6 +397,9 @@ class GraphicDynamicsType(
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
+                    if (kind == FieldKind.ROTARY && !config.preview) {
+                        rv.setOnClickPendingIntent(R.id.field_image, buildRotatePendingIntent())
+                    }
                     emitter.updateView(rv)
                     lastRenderedSig = sig
                     Timber.v("Página activa %s (%d) muteSig=%s", activePage.name, pageIdx, muteSig)
