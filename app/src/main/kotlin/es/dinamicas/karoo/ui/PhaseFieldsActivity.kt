@@ -184,7 +184,7 @@ class PhaseFieldsActivity : Activity() {
                 addHeader(root, "DINÁMICAS", "Definición y vista en ruta")
                 addNavCard(
                     root = root,
-                    title = "Campos dinámicos",
+                    title = "Dinámica bilateral",
                     subtitle = "Selección · Campos · Avance (${cfg.enabledDynamicFields.size}/6)",
                     accent = active,
                 ) { navigate(PhaseScreen.FIELD_CONFIGS_HUB) }

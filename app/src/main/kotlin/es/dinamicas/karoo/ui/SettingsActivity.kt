@@ -39,6 +39,7 @@ private enum class PedalSettingsSection {
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scrollView: ScrollView
+    private var activeTab: PedalSettingsSection = PedalSettingsSection.LINK_AND_ID
     private var expandedSection: PedalSettingsSection? = PedalSettingsSection.LINK_AND_ID
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -272,6 +273,42 @@ class SettingsActivity : Activity() {
 
         val topCard = cardContainer(accentBorder = true).apply {
             addFull(titleText("FILTRO DE POTENCIÓMETRO ANT+"))
+            val tabRow = LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dpi(6), 0, 0)
+            }
+            tabRow.addView(
+                modernButton(
+                    text = "Vinculación",
+                    selected = activeTab == PedalSettingsSection.LINK_AND_ID,
+                    accent = cyan,
+                ) {
+                    activeTab = PedalSettingsSection.LINK_AND_ID
+                    expandedSection = PedalSettingsSection.LINK_AND_ID
+                    refreshKeepingScroll()
+                }.apply {
+                    minHeight = dpi(42)
+                    maxLines = 1
+                },
+                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { rightMargin = dpi(4) },
+            )
+            tabRow.addView(
+                modernButton(
+                    text = "Diagnóstico en vivo",
+                    selected = activeTab == PedalSettingsSection.LIVE_TEST,
+                    accent = cyan,
+                ) {
+                    activeTab = PedalSettingsSection.LIVE_TEST
+                    expandedSection = PedalSettingsSection.LIVE_TEST
+                    refreshKeepingScroll()
+                }.apply {
+                    minHeight = dpi(42)
+                    maxLines = 1
+                },
+                LinearLayout.LayoutParams(0, dpi(42), 1f).apply { leftMargin = dpi(4) },
+            )
+            addFull(tabRow)
         }
         root.addCard(topCard)
 
@@ -281,201 +318,205 @@ class SettingsActivity : Activity() {
             "Auto (ID 0) · ${if (tracking) "Enganchado" else "Sin señal"}"
         }
 
-        addSectionBlock(
-            root = root,
-            section = PedalSettingsSection.LINK_AND_ID,
-            title = "Modo de detección\ny filtro por ID",
-            summary = linkSummary,
-            accent = cyan,
-            hasActiveOption = prefs.deviceNumber > 0,
-        ) { box ->
-            box.addFull(
-                bodyText(
-                    "En ANT+ no hay sesión bloqueada: Auto (0) engancha cualquier medidor cercano y Fijar ID filtra solo ese número. Volver a Auto no corta el ANT+ (para cerrar el canal usa Detener prueba).",
-                    quiet = true,
-                ).apply {
-                    textSize = 11.5f
-                    setPadding(0, dpi(2), 0, dpi(6))
-                },
-            )
-
-            if (prefs.deviceNumber == 0 && detectedId > 0) {
-                box.addFull(
-                    modernButton(
-                        text = "Fijar filtro al medidor detectado (#$detectedId)",
-                        selected = false,
-                        accent = green,
-                    ) {
-                        selectMeter(detectedId)
-                    }.apply {
-                        minHeight = dpi(48)
-                        maxLines = 2
-                        ellipsize = null
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
-                    },
-                )
-            }
-
-            box.addFull(
-                modernButton(
-                    text = if (scanningDevices) "Detener búsqueda de sensores" else "Buscar sensores ANT+ cercanos",
-                    selected = scanningDevices,
-                    accent = if (scanningDevices) amber else cyan,
-                ) {
-                    if (scanningDevices) stopDeviceDiscovery(updateUi = true)
-                    else startDeviceDiscovery()
-                },
-            )
-
-            val listContainer = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-            }
-            scanListContainer = listContainer
-            renderScanList(listContainer)
-            box.addFull(listContainer)
-
-            if (prefs.deviceNumber > 0) {
-                box.addFull(
-                    modernButton(
-                        text = "Volver a Automático\n(quitar filtro #${prefs.deviceNumber})",
-                        selected = false,
-                        accent = amber,
-                    ) {
-                        selectMeter(0)
-                    }.apply {
-                        minHeight = dpi(50)
-                        maxLines = 2
-                        ellipsize = null
-                        gravity = Gravity.CENTER
-                        textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-                        setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
-                    },
-                )
-            }
-
-            box.addFull(
-                stepperCard(
-                    title = if (prefs.deviceNumber == 0) "Filtro: Auto (0)" else "Filtro: #${prefs.deviceNumber}",
-                    subtitle = "0 = automático · 1–65535 = filtrar ID concreto",
-                    onMinus = {
-                        selectMeter((prefs.deviceNumber - 1).coerceAtLeast(0))
-                    },
-                    onPlus = {
-                        selectMeter((prefs.deviceNumber + 1).coerceAtMost(65535))
-                    },
-                ),
-            )
-        }
-
-        val testSummary = when {
-            scanActive && tracking -> "Prueba activa · Conectado"
-            scanActive -> "Prueba activa · Buscando"
-            tracking -> "Enlace activo (Auto)"
-            else -> "En espera"
-        }
-
-        addSectionBlock(
-            root = root,
-            section = PedalSettingsSection.LIVE_TEST,
-            title = "Prueba y diagnóstico en vivo",
-            summary = testSummary,
-            accent = green,
-            hasActiveOption = scanActive,
-        ) { box ->
-            box.addFull(
-                bodyText(
-                    "Abre el canal de prueba para verificar señal, dinámicas y contadores. Al detenerla se libera este bloque de prueba.",
-                    quiet = true,
-                ).apply {
-                    textSize = 11.5f
-                    setPadding(0, 0, 0, dpi(6))
-                },
-            )
-            box.addFull(
-                modernButton(
-                    text = if (scanActive) "Detener prueba (cerrar canal)" else "Iniciar prueba",
-                    selected = scanActive,
-                    accent = if (scanActive) amber else green,
-                ) {
-                    if (scanActive) {
-                        stopLiveScan(updateUi = true)
-                    } else {
-                        startLiveScan()
-                        refreshKeepingScroll()
-                    }
-                },
-            )
-
-            val pv = PedalLinkPreviewView(this).apply {
-                val n = currentState.now
-                updateTelemetry(
-                    deviceNumber = prefs.deviceNumber,
-                    status = currentState.status,
-                    powerW = n.powerW,
-                    cadenceRpm = n.cadenceRpm,
-                    hasDynamics = n.hasDynamics,
-                )
-            }
-            previewView = pv
-            box.addFull(pv, heightPx = dpi(108))
-
-            val infoTv = bodyText(
-                if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
-                quiet = true,
-            ).apply {
-                textSize = 11.5f
-                setPadding(0, dpi(12), 0, dpi(4))
-            }
-            liveStatusView = infoTv
-            box.addFull(infoTv)
-
-            if (scanActive) {
-                val lfv = LiveFieldView(this).apply {
-                    state = currentState
-                }
-                liveFieldView = lfv
-                box.addFull(lfv, heightPx = dpi(300))
-
-                val night = isNight()
-                val diagBox = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(8f)
-                        setColor(if (night) Color.rgb(10, 14, 22) else Color.rgb(20, 26, 36))
-                        setStroke(max(1, dpi(1)), Color.rgb(52, 68, 92))
-                    }
-                    setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply {
-                        topMargin = dpi(8)
-                        bottomMargin = dpi(6)
-                    }
-                }
-                val dTv = TextView(this).apply {
-                    text = "ANT: iniciando\n" + DynamicsHub.pageCountsSummary()
-                    textSize = 12.5f
-                    maxLines = 2
-                    setTextColor(Color.rgb(232, 238, 248))
-                }
-                diagView = dTv
-                diagBox.addView(dTv)
-                box.addFull(diagBox)
-
+        if (activeTab == PedalSettingsSection.LINK_AND_ID) {
+            addSectionBlock(
+                root = root,
+                section = PedalSettingsSection.LINK_AND_ID,
+                title = "Paso 1 · Vinculación y filtro por ID",
+                summary = linkSummary,
+                accent = cyan,
+                hasActiveOption = prefs.deviceNumber > 0,
+            ) { box ->
                 box.addFull(
                     bodyText(
-                        "ANT: estado del enlace, potencia y cadencia.\n" +
-                            "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
-                            "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
+                        "En ANT+ no hay sesión bloqueada: Auto (0) engancha cualquier medidor cercano y Fijar ID filtra solo ese número. Volver a Auto no corta el ANT+ (para cerrar el canal usa Detener prueba).",
                         quiet = true,
                     ).apply {
                         textSize = 11.5f
-                        setPadding(0, dpi(2), 0, dpi(2))
+                        setPadding(0, dpi(2), 0, dpi(6))
                     },
                 )
+
+                if (prefs.deviceNumber == 0 && detectedId > 0) {
+                    box.addFull(
+                        modernButton(
+                            text = "Fijar filtro al medidor detectado (#$detectedId)",
+                            selected = false,
+                            accent = green,
+                        ) {
+                            selectMeter(detectedId)
+                        }.apply {
+                            minHeight = dpi(48)
+                            maxLines = 2
+                            ellipsize = null
+                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                            setPadding(dpi(10), dpi(6), dpi(10), dpi(6))
+                        },
+                    )
+                }
+
+                box.addFull(
+                    modernButton(
+                        text = if (scanningDevices) "Detener búsqueda de sensores" else "Buscar sensores ANT+ cercanos",
+                        selected = scanningDevices,
+                        accent = if (scanningDevices) amber else cyan,
+                    ) {
+                        if (scanningDevices) stopDeviceDiscovery(updateUi = true)
+                        else startDeviceDiscovery()
+                    },
+                )
+
+                val listContainer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+                scanListContainer = listContainer
+                renderScanList(listContainer)
+                box.addFull(listContainer)
+
+                if (prefs.deviceNumber > 0) {
+                    box.addFull(
+                        modernButton(
+                            text = "Volver a Automático\n(quitar filtro #${prefs.deviceNumber})",
+                            selected = false,
+                            accent = amber,
+                        ) {
+                            selectMeter(0)
+                        }.apply {
+                            minHeight = dpi(50)
+                            maxLines = 2
+                            ellipsize = null
+                            gravity = Gravity.CENTER
+                            textAlignment = TextView.TEXT_ALIGNMENT_CENTER
+                            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+                        },
+                    )
+                }
+
+                box.addFull(
+                    stepperCard(
+                        title = if (prefs.deviceNumber == 0) "Filtro: Auto (0)" else "Filtro: #${prefs.deviceNumber}",
+                        subtitle = "0 = automático\n1–65535 = filtrar ID concreto",
+                        onMinus = {
+                            selectMeter((prefs.deviceNumber - 1).coerceAtLeast(0))
+                        },
+                        onPlus = {
+                            selectMeter((prefs.deviceNumber + 1).coerceAtMost(65535))
+                        },
+                    ),
+                )
+            }
+        }
+
+        val testSummary = when {
+            scanActive && tracking -> "Paso 2 (requiere vinculación) · Prueba activa · Conectado"
+            scanActive -> "Paso 2 (requiere vinculación) · Prueba activa · Buscando"
+            tracking -> "Paso 2 (requiere vinculación) · Enlace activo (Auto)"
+            else -> "Paso 2 (requiere vinculación) · En espera"
+        }
+
+        if (activeTab == PedalSettingsSection.LIVE_TEST) {
+            addSectionBlock(
+                root = root,
+                section = PedalSettingsSection.LIVE_TEST,
+                title = "Prueba y diagnóstico en vivo",
+                summary = testSummary,
+                accent = cyan,
+                hasActiveOption = scanActive,
+            ) { box ->
+                box.addFull(
+                    bodyText(
+                        "Depende de la vinculación o filtro previo (Paso 1). Abre el canal de prueba para verificar señal, dinámicas y contadores. Al detenerla se libera este bloque de prueba.",
+                        quiet = true,
+                    ).apply {
+                        textSize = 11.5f
+                        setPadding(0, 0, 0, dpi(6))
+                    },
+                )
+                box.addFull(
+                    modernButton(
+                        text = if (scanActive) "Detener prueba (cerrar canal)" else "Iniciar prueba",
+                        selected = scanActive,
+                        accent = if (scanActive) amber else green,
+                    ) {
+                        if (scanActive) {
+                            stopLiveScan(updateUi = true)
+                        } else {
+                            startLiveScan()
+                            refreshKeepingScroll()
+                        }
+                    },
+                )
+
+                val pv = PedalLinkPreviewView(this).apply {
+                    val n = currentState.now
+                    updateTelemetry(
+                        deviceNumber = prefs.deviceNumber,
+                        status = currentState.status,
+                        powerW = n.powerW,
+                        cadenceRpm = n.cadenceRpm,
+                        hasDynamics = n.hasDynamics,
+                    )
+                }
+                previewView = pv
+                box.addFull(pv, heightPx = dpi(108))
+
+                val infoTv = bodyText(
+                    if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
+                    quiet = true,
+                ).apply {
+                    textSize = 11.5f
+                    setPadding(0, dpi(12), 0, dpi(4))
+                }
+                liveStatusView = infoTv
+                box.addFull(infoTv)
+
+                if (scanActive) {
+                    val lfv = LiveFieldView(this).apply {
+                        state = currentState
+                    }
+                    liveFieldView = lfv
+                    box.addFull(lfv, heightPx = dpi(300))
+
+                    val night = isNight()
+                    val diagBox = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(8f)
+                            setColor(if (night) Color.rgb(10, 14, 22) else Color.rgb(20, 26, 36))
+                            setStroke(max(1, dpi(1)), Color.rgb(52, 68, 92))
+                        }
+                        setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply {
+                            topMargin = dpi(8)
+                            bottomMargin = dpi(6)
+                        }
+                    }
+                    val dTv = TextView(this).apply {
+                        text = "ANT: iniciando\n" + DynamicsHub.pageCountsSummary()
+                        textSize = 12.5f
+                        maxLines = 2
+                        setTextColor(Color.rgb(232, 238, 248))
+                    }
+                    diagView = dTv
+                    diagBox.addView(dTv)
+                    box.addFull(diagBox)
+
+                    box.addFull(
+                        bodyText(
+                            "ANT: estado del enlace, potencia y cadencia.\n" +
+                                "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
+                                "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
+                            quiet = true,
+                        ).apply {
+                            textSize = 11.5f
+                            setPadding(0, dpi(2), 0, dpi(2))
+                        },
+                    )
+                }
             }
         }
 
@@ -498,14 +539,12 @@ class SettingsActivity : Activity() {
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedSection == section
-        val secCard = cardContainer(accentBorder = isOpen).apply {
-            if (isOpen) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10f)
-                    setColor(activeBlockBg(accent))
-                    setStroke(max(2, dpi(2)), accent)
-                }
+        val secCard = cardContainer(accentBorder = true).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (isOpen) activeBlockBg(accent) else uiTheme().surface)
+                setStroke(max(2, dpi(2)), accent)
             }
         }
 
@@ -576,6 +615,7 @@ class SettingsActivity : Activity() {
             addView(
                 bodyText(subtitle, quiet = true).apply {
                     textSize = 11.5f
+                    maxLines = 2
                     gravity = Gravity.CENTER
                     setPadding(0, 0, 0, dpi(6))
                 },

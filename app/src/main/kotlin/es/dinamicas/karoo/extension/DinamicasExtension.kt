@@ -294,7 +294,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val ref = avg3 ?: snap
         val pedaling = (ref.powerW ?: snap.powerW ?: 0) > 0 && (ref.cadenceRpm ?: snap.cadenceRpm ?: 0) > 0
 
-        // --- Simetría: PCO ---
         val pcoMuted = RideMuteSession.isMuted(DynamicFieldId.PCO) || AlertMuteState.isMuted(AlertMuteChannel.PCO)
         val pcoRuleConfigured = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
         val pcoOut = t.pcoEnabled && (
@@ -307,7 +306,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        // --- Simetría: Balance ---
         val balMuted = RideMuteSession.isMuted(DynamicFieldId.BALANCE) || AlertMuteState.isMuted(AlertMuteChannel.BALANCE)
         val balRuleConfigured = t.balanceEnabled && t.balanceMaxImbalancePct > 0 && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
         val balRight = ref.balanceRightPct
@@ -319,7 +317,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        // --- Fases: Descompensación de fase ---
         val phaseImbMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PHASE_IMBALANCE)
         val phaseImbRuleConfigured = t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
         val phaseImbOut = pedaling && AlertasArcos.isPhaseImbalanced(
@@ -340,7 +337,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val pppRef = ref.pppLeft ?: snap.pppLeft
         val pppRefR = ref.pppRight ?: snap.pppRight
 
-        // --- Fases: Arco FP ---
         val fpMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.FP_ARC)
         val fpRuleConfigured = t.arcsEnabled && t.beepArcPpEnabled && t.beepArcTone != AlertToneProfile.OFF
         val ppOut = fpRuleConfigured && !fpMuted && (
@@ -350,7 +346,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 angleOffsetOut(ppRefR, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg)
             )
 
-        // --- Fases: Arco PPP ---
         val pppMuted = RideMuteSession.isMuted(DynamicFieldId.PEAK_POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PPP_ARC)
         val pppRuleConfigured = t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
         val pppOut = pppRuleConfigured && !pppMuted && (
@@ -366,7 +361,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        // --- Simetría: Cadencia ---
         val cadRuleConfigured = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
         val cad = snap.cadenceRpm
         val cadOut = t.cadenceEnabled && cad != null && cad > 0 && (
@@ -379,7 +373,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        // --- Esfuerzo: Potencia ---
         val pwrRuleConfigured = t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
         val pwr = snap.powerW
         if (pwr != null && pwr > t.powerMaxWatts && canEmit(AlertMuteChannel.POWER, pwrRuleConfigured)) {
@@ -388,7 +381,6 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             return
         }
 
-        // --- Esfuerzo: Frecuencia cardíaca ---
         val hrRuleConfigured = t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
         if (hrBpm != null && hrBpm > 0 && hrBpm > t.hrMaxBpm && canEmit(AlertMuteChannel.HR, hrRuleConfigured)) {
             emitBeep(t.beepHrTone, "FC")

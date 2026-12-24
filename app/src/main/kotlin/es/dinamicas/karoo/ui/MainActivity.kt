@@ -58,7 +58,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton("Campo Dinámico") {
+            equalMenuButton("Dinámica bilateral") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_FIELD),

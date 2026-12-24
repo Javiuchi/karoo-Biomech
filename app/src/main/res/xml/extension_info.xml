@@ -118,8 +118,6 @@
         graphical="true"
         icon="@drawable/ic_posicion" />
 
-    <!-- ==================== BOTONES DE ALERTA (8) ==================== -->
-
     <!-- Núcleo: Esfuerzo (2) -->
     <DataType
         typeId="mute_power"

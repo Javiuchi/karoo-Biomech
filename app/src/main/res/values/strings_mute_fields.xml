@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Núcleo: Esfuerzo -->
     <string name="field_mute_power_name">Mute Potencia</string>
     <string name="field_mute_power_desc">Enciende o apaga aviso sonoro de potencia (requiere crear regla antes).</string>
 
     <string name="field_mute_hr_name">Mute FC</string>
     <string name="field_mute_hr_desc">Enciende o apaga aviso sonoro de frecuencia cardíaca (requiere crear regla antes).</string>
 
-    <!-- Núcleo: Simetría -->
     <string name="field_mute_cadence_name">Mute Cadencia</string>
     <string name="field_mute_cadence_desc">Enciende o apaga aviso sonoro de cadencia (requiere crear regla antes).</string>
 
@@ -17,7 +15,6 @@
     <string name="field_mute_pco_name">Mute PCO</string>
     <string name="field_mute_pco_desc">Enciende o apaga aviso sonoro de PCO (requiere crear regla antes).</string>
 
-    <!-- Núcleo: Fases -->
     <string name="field_mute_fp_arc_name">Mute Arco FP</string>
     <string name="field_mute_fp_arc_desc">Enciende o apaga aviso sonoro de arco de FP y sus variantes (requiere crear regla antes).</string>
 

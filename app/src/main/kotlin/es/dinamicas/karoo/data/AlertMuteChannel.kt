@@ -11,14 +11,14 @@ enum class AlertMuteChannel(
     val label: String,
     val nucleus: AlertNucleus,
 ) {
-    POWER("mute_power", "Potencia", AlertNucleus.ESFUERZO),
+    POWER("mute_power", "POTENCIA", AlertNucleus.ESFUERZO),
     HR("mute_hr", "FC", AlertNucleus.ESFUERZO),
-    CADENCE("mute_cadence", "Cadencia", AlertNucleus.SIMETRIA),
-    BALANCE("mute_balance", "Balance", AlertNucleus.SIMETRIA),
+    CADENCE("mute_cadence", "CADENCIA", AlertNucleus.SIMETRIA),
+    BALANCE("mute_balance", "BALANCE", AlertNucleus.SIMETRIA),
     PCO("mute_pco", "PCO", AlertNucleus.SIMETRIA),
-    FP_ARC("mute_fp_arc", "Arco FP", AlertNucleus.FASES),
-    PPP_ARC("mute_ppp_arc", "Arco PPP", AlertNucleus.FASES),
-    PHASE_IMBALANCE("mute_phase_imbalance", "Desfase", AlertNucleus.FASES);
+    FP_ARC("mute_fp_arc", "ARCO FP", AlertNucleus.FASES),
+    PPP_ARC("mute_ppp_arc", "ARCO PPP", AlertNucleus.FASES),
+    PHASE_IMBALANCE("mute_phase_imbalance", "DESFASE", AlertNucleus.FASES);
 
     companion object {
         fun fromTypeId(typeId: String): AlertMuteChannel? = entries.firstOrNull { it.typeId == typeId }

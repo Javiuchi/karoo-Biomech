@@ -53,7 +53,6 @@ const val EXTRA_ROTATE_DIR = "rotate_dir"
 const val ACTION_TOGGLE_ALERT_MUTE = "es.dinamicas.karoo.action.TOGGLE_ALERT_MUTE"
 const val EXTRA_MUTE_CHANNEL_TYPE_ID = "mute_channel_type_id"
 
-/** Receptor para avanzar o retroceder página al tocar izquierda/derecha en el Karoo. */
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_CYCLE_ROTARY_PAGE) return
@@ -73,7 +72,6 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
     }
 }
 
-/** Receptor para alternar el silencio individual de una alerta (respeta regla previa). */
 class ToggleAlertMuteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_TOGGLE_ALERT_MUTE) return
@@ -108,7 +106,6 @@ private fun isRuleConfigured(channel: AlertMuteChannel, t: WarningThresholds): B
         t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
 }
 
-/** Botón individual 1x1 para encender/apagar el aviso sonoro de un canal (requiere regla previa). */
 class MuteToggleDynamicsType(
     extension: String,
     private val channel: AlertMuteChannel,
@@ -123,6 +120,7 @@ class MuteToggleDynamicsType(
         fun buildTogglePendingIntent(): PendingIntent {
             val intent = Intent(context, ToggleAlertMuteReceiver::class.java).apply {
                 action = ACTION_TOGGLE_ALERT_MUTE
+                setPackage(context.packageName)
                 putExtra(EXTRA_MUTE_CHANNEL_TYPE_ID, channel.typeId)
             }
             return PendingIntent.getBroadcast(
@@ -209,32 +207,55 @@ class MuteToggleDynamicsType(
         canvas.drawColor(bg)
 
         val padX = widthPx * 0.06f
-        val padY = heightPx * 0.09f
+        val padY = heightPx * 0.08f
+        val maxTextW = max(12f, widthPx - padX * 2f)
 
+        val headerText = "${channel.nucleus.label.uppercase(Locale.US)} · ${channel.label}"
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = mutedText
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.LEFT
         }
-        val headerText = "${channel.nucleus.label.uppercase(Locale.US)} · ${channel.label}"
-        val headerSize = fitTextSize(headerPaint, headerText, widthPx - padX * 2f, heightPx * 0.18f, heightPx * 0.11f)
+        val headerSize = fitTextSize(headerPaint, headerText, maxTextW, heightPx * 0.14f, heightPx * 0.09f)
         headerPaint.textSize = headerSize
-        canvas.drawText(headerText, padX, padY + headerSize * 0.85f, headerPaint)
+        val headerBottomY = padY + headerSize * 0.9f
+        canvas.drawText(headerText, padX, headerBottomY, headerPaint)
 
-        val statusText = when {
-            !configured -> "SIN REGLA"
-            muted -> "MUTE ON"
-            else -> "SONIDO ON"
+        val lines = if (!configured) {
+            listOf("SIN REGLA", "SONORA")
+        } else if (muted) {
+            listOf("SONIDO", "OFF")
+        } else {
+            listOf("SONIDO", "ON")
         }
+
         val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accent
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val statusSize = fitTextSize(statusPaint, statusText, widthPx - padX * 2f, heightPx * 0.34f, heightPx * 0.18f)
-        statusPaint.textSize = statusSize
-        val baselineY = heightPx - padY - (heightPx * 0.06f)
-        canvas.drawText(statusText, widthPx * 0.5f, baselineY, statusPaint)
+        val longestLine = lines.maxByOrNull { statusPaint.apply { textSize = heightPx * 0.28f }.measureText(it) } ?: "SONIDO"
+        val sharedSize = fitTextSize(
+            statusPaint,
+            longestLine,
+            maxTextW,
+            preferred = heightPx * 0.28f,
+            minSize = heightPx * 0.15f,
+        )
+        statusPaint.textSize = sharedSize
+
+        val lineGap = sharedSize * 1.12f
+        val totalBlockH = sharedSize + lineGap * (lines.size - 1)
+        val availableTop = headerBottomY + heightPx * 0.05f
+        val availableBottom = heightPx - padY
+        val startBaselineY = max(
+            availableTop + sharedSize * 0.85f,
+            availableTop + ((availableBottom - availableTop - totalBlockH) * 0.5f) + sharedSize * 0.85f,
+        )
+
+        lines.forEachIndexed { idx, line ->
+            canvas.drawText(line, widthPx * 0.5f, startBaselineY + idx * lineGap, statusPaint)
+        }
         return bmp
     }
 }
@@ -246,7 +267,6 @@ data class MetricText(
     val compactRange: Boolean = false,
 )
 
-/** Campo individual 1x1 dibujado con unidad explícita y auto-ajuste para rangos sin espacios. */
 class SingleMetricDynamicsType(
     extension: String,
     typeId: String,
@@ -396,7 +416,6 @@ class SingleMetricDynamicsType(
     }
 }
 
-/** Campo gráfico: el gráfico se dibuja en un mapa de bits y se envía al Karoo. */
 class GraphicDynamicsType(
     extension: String,
     typeId: String,
@@ -504,6 +523,7 @@ class GraphicDynamicsType(
         fun buildRotatePendingIntent(): PendingIntent {
             val intent = Intent(context, CycleRotaryPageReceiver::class.java).apply {
                 action = ACTION_CYCLE_ROTARY_PAGE
+                setPackage(context.packageName)
                 putExtra(EXTRA_ROTATE_DIR, 1)
             }
             return PendingIntent.getBroadcast(
@@ -671,7 +691,6 @@ private fun formatDurationHm(seconds: Int?): String {
     return String.format(Locale.US, "%d:%02d", hours, minutes)
 }
 
-/** Todos los campos que ofrece KAROO BIOMECH (deben coincidir con res/xml/extension_info.xml). */
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun metric(id: String, header: String, f: (LiveState) -> MetricText?) =
         SingleMetricDynamicsType(extension, id, header, f)
