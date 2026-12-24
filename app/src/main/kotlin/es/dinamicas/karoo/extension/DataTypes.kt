@@ -47,7 +47,7 @@ const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAG
 const val ACTION_TOGGLE_ACTIVE_MUTE = "es.dinamicas.karoo.action.TOGGLE_ACTIVE_MUTE"
 const val EXTRA_ROTATE_DIR = "rotate_dir"
 
-/** Receptor para avanzar o retroceder página al tocar izquierda/derecha en el Karoo. */
+/** Receptor para avanzar o retroceder página al tocar el campo en el Karoo. */
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_CYCLE_ROTARY_PAGE) return
@@ -120,7 +120,6 @@ class SingleMetricDynamicsType(
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
-                rv.setViewVisibility(R.id.touch_zones_overlay, android.view.View.GONE)
                 emitter.updateView(rv)
                 lastSig = sig
             }
@@ -346,19 +345,6 @@ class GraphicDynamicsType(
         )
     }
 
-    private fun buildMuteIntent(context: Context): PendingIntent {
-        val intent = Intent(context, ToggleActiveMuteReceiver::class.java).apply {
-            action = ACTION_TOGGLE_ACTIVE_MUTE
-        }
-        val reqCode = typeId.hashCode() * 31 + 99
-        return PendingIntent.getBroadcast(
-            context,
-            reqCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
@@ -369,8 +355,6 @@ class GraphicDynamicsType(
         var lastRenderedSig: String? = null
 
         val isRotaryInteractive = (kind == FieldKind.ROTARY || kind == FieldKind.PHASE)
-        val prevIntent = if (isRotaryInteractive) buildRotateIntent(context, -1) else null
-        val muteIntent = if (isRotaryInteractive) buildMuteIntent(context) else null
         val nextIntent = if (isRotaryInteractive) buildRotateIntent(context, 1) else null
 
         suspend fun render(rawState: LiveState, force: Boolean = false) {
@@ -424,13 +408,8 @@ class GraphicDynamicsType(
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
-                    if (isRotaryInteractive && prevIntent != null && muteIntent != null && nextIntent != null) {
-                        rv.setViewVisibility(R.id.touch_zones_overlay, android.view.View.VISIBLE)
-                        rv.setOnClickPendingIntent(R.id.touch_zone_left, prevIntent)
-                        rv.setOnClickPendingIntent(R.id.touch_zone_center, muteIntent)
-                        rv.setOnClickPendingIntent(R.id.touch_zone_right, nextIntent)
-                    } else {
-                        rv.setViewVisibility(R.id.touch_zones_overlay, android.view.View.GONE)
+                    if (isRotaryInteractive && nextIntent != null) {
+                        rv.setOnClickPendingIntent(R.id.field_image, nextIntent)
                     }
                     emitter.updateView(rv)
                     lastRenderedSig = sig
