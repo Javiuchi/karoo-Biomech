@@ -4,9 +4,19 @@ Extensión (aplicación Android de terceros) para **Hammerhead Karoo** (`karoo-e
 
 La aplicación está configurada para que **tanto el menú de configuración como la visualización de las pantallas en ruta admitan modo de noche y modo de día**, ajustando fondos, bordes, jerarquía de pestañas y paletas de contraste en ambos entornos.
 
-Este repositorio incluye también una **utilidad web complementaria** para transformar exportaciones de **Karoo** y facilitar su importación en **Garmin Connect** conservando y ampliando métricas de entrenamiento (excluyendo las métricas internas de seguimiento de salud y funciones exclusivas del ecosistema Garmin).
+Este repositorio incluye también una **utilidad web complementaria** (**Karoo Biomech Web**) para transformar exportaciones y facilitar su importación en **Garmin Connect** conservando y ampliando métricas de entrenamiento (excluyendo las métricas internas de seguimiento de salud y funciones exclusivas del ecosistema Garmin).
 
 > **Paquete:** `es.dinamicas.karoo.v2` · **SDK mínimo / objetivo:** Android 8.0 (API 26) / API 34
+
+---
+
+## Descargas y utilidad web
+
+- **APK listo para instalar (Hammerhead Karoo):** descárgalo desde la sección [**Releases**](https://github.com/Javiuchi/karoo-dinamicas/releases) del repositorio (artefacto compilado en `app/build/outputs/apk/final/Karoo-Biomech.apk`).
+- **Utilidad web (Karoo Biomech — conversor para Garmin Connect):**
+  - **Carpeta en el repositorio:** [`web-karoo-garmin-converter/`](web-karoo-garmin-converter/)
+  - **Enlace directo (rama `main`):** `https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter`
+  - **Cómo descargarla:** abre la carpeta en GitHub o descarga el repositorio completo desde **Code → Download ZIP** y ejecuta/abre los archivos de `web-karoo-garmin-converter/`.
 
 ---
 
@@ -26,7 +36,7 @@ Este repositorio incluye también una **utilidad web complementaria** para trans
 - **Hardware de referencia:** la aplicación ha sido probada y desarrollada inicialmente sobre todas las métricas que aportan los pedales con potenciómetro dual **Favero Assioma PRO** (dual-sided).
 - **Compatibilidad con otros potenciómetros ANT+:** previsiblemente funcionará también con otros potenciómetros que operen por el canal **ANT+** sin limitarse en exclusiva a los Favero Assioma PRO duales. No obstante, las métricas mostradas dependerán siempre de las tramas y páginas que el potenciómetro de referencia emita realmente: por ejemplo, un potenciómetro de **biela** o de **buje** no podrá mostrar **PCO** (ni otras dinámicas bilaterales/angulares que no transmita).
 - **Requisito clave de conexión (Bluetooth vs. ANT+):** para que Karoo Biomech pueda abrir su canal ANT+ sin colisiones ni bloqueos (`NO_CHANNEL`), es necesario **vincular el potenciómetro al Karoo por Bluetooth** y **dejar el puerto ANT+ libre** para que lo capture la extensión.
-- **Inspiración y mención especial a Karoo-KPower:** el flujo de captación de datos por ANT+ se basa en el diseño de [**Karoo-KPower**](https://github.com/lockevod/Karoo-KPower). **Mención especial y agradecimiento** a su desarrollador, **lockevod**, por la idea y el referente que han servido de base para este proyecto.
+- **Inspiración y mención especial a Karoo-KPower:** el planteamiento visual y de flujo se basa en el diseño de [**Karoo-KPower**](https://github.com/lockevod/Karoo-KPower). **Mención especial y agradecimiento** a su desarrollador, **lockevod**, por la idea y el referente que han servido de base para este proyecto.
 - **Origen e iteración con IA:** el desarrollo inicial partió de una base construida con **Claude** mediante programación iterativa; sobre ese punto de partida, aproximadamente un **2,5 % del desarrollo total** (refinamientos de UI/UX, contraste día/noche, arbitraje *round-robin* de alertas, integración de métricas y documentación) se ha llevado a cabo a través de **Gemini**.
 
 ---
@@ -154,20 +164,20 @@ Organizado en tres pestañas (**Esfuerzo**, **Simetría** y **Fases**) con crite
 
 ---
 
-## Utilidad web: conversor de exportaciones Wahoo para Garmin Connect
+## Utilidad web: Karoo Biomech Web (conversor para Garmin Connect)
 
-Junto con la extensión, el repositorio incluye una **página web de transformación de archivos** pensada para adaptar los feeds exportados por dispositivos **Wahoo** y lograr que **Garmin Connect** los reconozca e importe de forma limpia:
+Junto con la extensión, el repositorio incluye una **página web de transformación de archivos** pensada para adaptar los feeds exportados y lograr que **Garmin Connect** los reconozca e importe de forma limpia:
 
 - **Conservación y ampliación de telemetría:** mantiene los datos de salida habituales (trazado, tiempos, vueltas, potencia, cadencia, velocidad, distancia, altimetría/pendiente y FC) e incorpora o normaliza métricas adicionales de rendimiento/análisis cuando el fichero de origen lo permite.
 - **Alcance y exclusiones explícitas:** no intenta sintetizar ni replicar métricas del **sistema interno de seguimiento de salud** de Garmin (p. ej. *Body Battery*, sueño, estrés fisiológico, recuperación/HRV interna) ni funciones exclusivas de hardware/ecosistema Garmin que no existan en el origen.
-- **Uso orientativo:** al tratarse de una transformación de ficheros de terceros, conviene validar una actividad de prueba tras cada actualización de formato de Wahoo o Garmin Connect.
+- **Uso orientativo:** al tratarse de una transformación de ficheros de terceros, conviene validar una actividad de prueba tras cada actualización de formato.
 
 ---
 
 ## Estructura del repositorio (resumen)
 
 - `app/` — Código Kotlin de la extensión Karoo Biomech (`ui`, `data`, `ant`, `render`, `extension`), `libs/android_antlib_4-16-0.aar` y `build.gradle.kts`.
-- `web-karoo-garmin-converter/` — Aplicación web para transformar feeds exportados de Wahoo a un formato compatible con Garmin Connect.
+- `web-karoo-garmin-converter/` — Aplicación web **Karoo Biomech** para transformar feeds exportados a un formato compatible con Garmin Connect.
 - `docs/images/` — Capturas de pantalla recortadas del sistema (sin duplicados: cada imagen ilustra una función o contraste concreto).
 
 ---
