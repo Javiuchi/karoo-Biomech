@@ -27,6 +27,7 @@ data class NativeRideMetrics(
     val elevationGainM: Double? = null,
     val temperatureC: Double? = null,
     val heartRateBpm: Int? = null,
+    val avgHeartRateBpm: Int? = null,
     val maxHeartRateBpm: Int? = null,
     val gradePct: Double? = null,
     val avgPowerW: Int? = null,
@@ -88,6 +89,8 @@ object AntController {
     private var computedMinCadenceRpm: Int? = null
     private var computedMaxCadenceRpm: Int? = null
 
+    private var hrSamplesSum = 0L
+    private var hrSamplesCount = 0
     private var computedMaxHrBpm: Int? = null
 
     /** Proveedor del resumen de la actividad en curso (lo registra la extensión). */
@@ -157,6 +160,8 @@ object AntController {
         computedMinCadenceRpm = null
         computedMaxCadenceRpm = null
 
+        hrSamplesSum = 0L
+        hrSamplesCount = 0
         computedMaxHrBpm = null
     }
 
@@ -185,6 +190,15 @@ object AntController {
             cadenceSamplesCount += 1
             computedMinCadenceRpm = computedMinCadenceRpm?.let { min(it, c) } ?: c
             computedMaxCadenceRpm = computedMaxCadenceRpm?.let { max(it, c) } ?: c
+        }
+    }
+
+    private fun recordHrSample(hrBpm: Int?) {
+        val hr = hrBpm ?: return
+        if (hr > 0) {
+            hrSamplesSum += hr.toLong()
+            hrSamplesCount += 1
+            computedMaxHrBpm = computedMaxHrBpm?.let { max(it, hr) } ?: hr
         }
     }
 
@@ -234,16 +248,16 @@ object AntController {
         window10.add(snap)
         recordPowerSample(snap.powerW)
         recordCadenceSample(snap.cadenceRpm)
-        latestNative.heartRateBpm?.takeIf { it > 0 }?.let { hr ->
-            computedMaxHrBpm = computedMaxHrBpm?.let { max(it, hr) } ?: hr
-        }
+        recordHrSample(latestNative.heartRateBpm)
 
         val (ride, lap) = rideSummaryProvider?.invoke() ?: (null to null)
         val computedAvgPower = if (powerSamplesCount > 0) (powerSamplesSum / powerSamplesCount).roundToInt() else null
         val computedNormPower = if (fourthPowerCount > 0) (fourthPowerSum / fourthPowerCount).pow(0.25).roundToInt() else null
         val computedAvgCadence = if (cadenceSamplesCount > 0) (cadenceSamplesSum.toDouble() / cadenceSamplesCount).roundToInt() else null
+        val computedAvgHr = if (hrSamplesCount > 0) (hrSamplesSum.toDouble() / hrSamplesCount).roundToInt() else null
 
         val enrichedNative = latestNative.copy(
+            avgHeartRateBpm = latestNative.avgHeartRateBpm ?: computedAvgHr,
             maxHeartRateBpm = latestNative.maxHeartRateBpm ?: computedMaxHrBpm,
             avgPowerW = latestNative.avgPowerW ?: computedAvgPower,
             maxPowerW = latestNative.maxPowerW ?: computedMaxPowerW,

@@ -52,6 +52,9 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
+    // Marco exterior de los 4 campos de arriba y 4 de abajo (día y noche)
+    val stripCardBorder = if (night) Color.rgb(114, 164, 214) else Color.rgb(58, 108, 162)
+
     // FP: azul cobalto intenso en día / cian brillante en noche
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
     // PPP: fucsia/magenta oscuro en día (sin chocar con azul ni rojo) / amarillo neón en noche
@@ -250,6 +253,7 @@ object DynamicsPainter {
         }
         BottomStripMetric.STAND_COUNT -> (state.ride?.standCount ?: 0).toString()
         BottomStripMetric.HEART_RATE -> state.nativeMetrics.heartRateBpm?.takeIf { it > 0 }?.toString() ?: "—"
+        BottomStripMetric.AVG_HR -> state.nativeMetrics.avgHeartRateBpm?.takeIf { it > 0 }?.toString() ?: "—"
         BottomStripMetric.MAX_HR -> state.nativeMetrics.maxHeartRateBpm?.takeIf { it > 0 }?.toString() ?: "—"
         BottomStripMetric.SPEED -> state.nativeMetrics.speedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
         BottomStripMetric.AVG_SPEED -> state.nativeMetrics.avgSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
@@ -268,8 +272,12 @@ object DynamicsPainter {
     ): Boolean {
         val hrEnabled = config.hrAlertEnabled || thresholds.hrAlertEnabled
         val hrMax = if (config.hrAlertEnabled) config.hrMaxBpm else thresholds.hrMaxBpm
-        if ((metric == BottomStripMetric.HEART_RATE || metric == BottomStripMetric.MAX_HR) && hrEnabled) {
-            val hr = if (metric == BottomStripMetric.MAX_HR) state.nativeMetrics.maxHeartRateBpm else state.nativeMetrics.heartRateBpm
+        if ((metric == BottomStripMetric.HEART_RATE || metric == BottomStripMetric.AVG_HR || metric == BottomStripMetric.MAX_HR) && hrEnabled) {
+            val hr = when (metric) {
+                BottomStripMetric.MAX_HR -> state.nativeMetrics.maxHeartRateBpm
+                BottomStripMetric.AVG_HR -> state.nativeMetrics.avgHeartRateBpm
+                else -> state.nativeMetrics.heartRateBpm
+            }
             if (hr != null && hr > hrMax) return true
         }
 
@@ -606,9 +614,9 @@ object DynamicsPainter {
                 c = c, left = cardLeft, top = rect.top, right = cardRight, bottom = rect.bottom,
                 radiusPx = radius,
                 fillColor = if (outOfRange) theme.warningTint else theme.surface,
-                borderColor = if (outOfRange) theme.warning else theme.grid,
-                borderWidthPx = if (outOfRange) 2.0f else 1.3f,
-                fillAlpha = 248, borderAlpha = if (outOfRange) 255 else 155,
+                borderColor = if (outOfRange) theme.warning else theme.stripCardBorder,
+                borderWidthPx = if (outOfRange) 2.4f else 2.2f,
+                fillAlpha = 250, borderAlpha = 245,
                 secondColor = if (outOfRange) null else theme.surfaceDeep,
             )
 

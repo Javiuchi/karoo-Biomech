@@ -74,6 +74,7 @@ enum class BottomStripMetric(
     STAND_COUNT("DE PIE", "Veces de pie", "", BottomStripMetricGroup.POSITION),
 
     HEART_RATE("FC", "Frecuencia cardíaca", "bpm", BottomStripMetricGroup.HEART_RATE),
+    AVG_HR("FCMED", "FC media", "bpm", BottomStripMetricGroup.HEART_RATE),
     MAX_HR("FCMAX", "FC máxima", "bpm", BottomStripMetricGroup.HEART_RATE),
 
     SPEED("VEL", "Velocidad", "km/h", BottomStripMetricGroup.SPEED),
