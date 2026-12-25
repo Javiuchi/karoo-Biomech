@@ -4,7 +4,7 @@ Extensión (aplicación Android de terceros) para **Hammerhead Karoo** (`karoo-e
 
 La aplicación está configurada para que **tanto el menú de configuración como la visualización de las pantallas en ruta admitan modo de noche y modo de día**, ajustando fondos, bordes, jerarquía de pestañas y paletas de contraste en ambos entornos.
 
-Este repositorio incluye también una **utilidad web complementaria** para transformar exportaciones de **Wahoo** y facilitar su importación en **Garmin Connect** conservando y ampliando métricas de entrenamiento (excluyendo las métricas internas de seguimiento de salud y funciones exclusivas del ecosistema Garmin).
+Este repositorio incluye también una **utilidad web complementaria** para transformar exportaciones de **Karoo** y facilitar su importación en **Garmin Connect** conservando y ampliando métricas de entrenamiento (excluyendo las métricas internas de seguimiento de salud y funciones exclusivas del ecosistema Garmin).
 
 > **Paquete:** `es.dinamicas.karoo.v2` · **SDK mínimo / objetivo:** Android 8.0 (API 26) / API 34
 
