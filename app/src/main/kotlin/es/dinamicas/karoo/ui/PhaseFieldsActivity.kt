@@ -120,10 +120,10 @@ class PhaseFieldsActivity : Activity() {
         if (night) Color.rgb(132, 210, 255) else Color.rgb(28, 118, 184)
 
     private fun mutedCardBorder(night: Boolean): Int =
-        if (night) Color.rgb(112, 144, 186) else Color.rgb(142, 158, 180)
+        if (night) Color.rgb(108, 136, 172) else Color.rgb(142, 158, 180)
 
     private fun mutedHighlightBorder(night: Boolean): Int =
-        if (night) Color.rgb(126, 204, 252) else Color.rgb(44, 108, 172)
+        if (night) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
 
     private fun cycleStyleLabel(style: DynamicCycleStyle): String = when (style) {
         DynamicCycleStyle.MINIMAL_ARC -> "Arco minimal"
@@ -502,7 +502,7 @@ class PhaseFieldsActivity : Activity() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(7f)
                     setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(228, 234, 242))
-                    setStroke(max(1, dpi(2)), mutedCardBorder(night))
+                    setStroke(max(1, dpi(1)), mutedCardBorder(night))
                 }
             }
             tabs.forEachIndexed { idx, (label, target, _) ->
@@ -532,10 +532,17 @@ class PhaseFieldsActivity : Activity() {
         vertical().apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(8f)
-                setColor(if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249))
+                cornerRadius = dp(if (highlight) 10f else 8f)
+                setColor(
+                    when {
+                        highlight && night -> Color.rgb(14, 20, 30)
+                        highlight -> Color.rgb(232, 238, 246)
+                        night -> Color.rgb(20, 28, 42)
+                        else -> Color.rgb(240, 244, 249)
+                    },
+                )
                 setStroke(
-                    if (highlight) max(1, dpi(2)) else max(1, dpi(2)),
+                    if (highlight) max(3, dpi(3)) else max(1, dpi(1)),
                     if (highlight) mutedHighlightBorder(night) else mutedCardBorder(night),
                 )
             }
@@ -777,7 +784,7 @@ class PhaseFieldsActivity : Activity() {
         }
 
     private fun addHeader(root: LinearLayout, title: String, subtitle: String) {
-        root.addCard(flatCard(highlight = false, night = isNight()).apply {
+        root.addCard(flatCard(highlight = true, night = isNight()).apply {
             setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
             addFull(titleText(title).apply { textSize = 18f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(bodyText(subtitle, quiet = true).apply { textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })

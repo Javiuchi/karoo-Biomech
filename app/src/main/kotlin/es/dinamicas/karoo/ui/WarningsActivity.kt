@@ -135,7 +135,7 @@ class WarningsActivity : Activity() {
     private fun stateColor(state: SectionState): Int = when (state) {
         SectionState.COMPLETE -> if (isNight()) Color.rgb(0, 230, 118) else Color.rgb(0, 128, 118)
         SectionState.PARTIAL -> if (isNight()) Color.rgb(255, 196, 0) else Color.rgb(184, 112, 0)
-        SectionState.OFF -> if (isNight()) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
+        SectionState.OFF -> if (isNight()) Color.rgb(74, 188, 245) else Color.rgb(0, 82, 204)
     }
 
     private fun stateBg(state: SectionState): Int {
@@ -143,15 +143,38 @@ class WarningsActivity : Activity() {
         return when (state) {
             SectionState.COMPLETE -> if (night) Color.rgb(12, 48, 32) else Color.rgb(212, 236, 224)
             SectionState.PARTIAL -> if (night) Color.rgb(54, 40, 12) else Color.rgb(248, 234, 198)
-            SectionState.OFF -> if (night) Color.rgb(18, 24, 34) else Color.rgb(232, 237, 244)
+            SectionState.OFF -> if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249)
         }
     }
 
     private fun dayPrimaryAccent(): Int =
-        if (isNight()) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
+        if (isNight()) Color.rgb(74, 188, 245) else Color.rgb(0, 82, 204)
 
     private fun inactiveCardBorder(): Int =
-        if (isNight()) Color.rgb(64, 82, 110) else Color.rgb(92, 110, 134)
+        if (isNight()) Color.rgb(108, 136, 172) else Color.rgb(142, 158, 180)
+
+    private fun highlightCardBorder(): Int =
+        if (isNight()) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
+
+    private fun submenuCardBackground(accent: Int, active: Boolean = false): GradientDrawable {
+        val night = isNight()
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(10f)
+            setColor(
+                when {
+                    active && night -> Color.rgb(18, 60, 88)
+                    active -> Color.rgb(220, 234, 248)
+                    night -> Color.rgb(20, 28, 42)
+                    else -> Color.rgb(240, 244, 249)
+                },
+            )
+            setStroke(
+                if (active) max(2, dpi(2)) else max(1, dpi(1)),
+                if (active) accent else inactiveCardBorder(),
+            )
+        }
+    }
 
     private fun buildScreenContent(): LinearLayout {
         val theme = uiTheme()
@@ -173,8 +196,15 @@ class WarningsActivity : Activity() {
     }
 
     private fun addHeader(root: LinearLayout, title: String, triggerLine: String) {
+        val night = isNight()
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
+                setStroke(max(3, dpi(3)), highlightCardBorder())
+            }
             addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(hintText(triggerLine))
         }, bottomMarginDp = 4)
@@ -191,6 +221,12 @@ class WarningsActivity : Activity() {
 
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
+                setStroke(max(3, dpi(3)), highlightCardBorder())
+            }
             addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(hintText(triggerLine).apply { setPadding(0, dpi(1), 0, dpi(6)) })
 
@@ -218,7 +254,7 @@ class WarningsActivity : Activity() {
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = dp(6f)
-                            setColor(if (isCurrent) color else Color.TRANSPARENT)
+                            setColor(if (isCurrent) color else if (night) Color.rgb(24, 34, 50) else Color.TRANSPARENT)
                             setStroke(max(1, dpi(1)), if (isCurrent) color else inactiveCardBorder())
                         }
                         setTextColor(if (isCurrent) Color.WHITE else uiTheme().text)
@@ -432,6 +468,7 @@ class WarningsActivity : Activity() {
 
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(accent, active = false)
             val ruleBar = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
             val rules = listOf(
                 Triple("Arco", PhaseRuleMode.ARC, accent),
@@ -458,6 +495,7 @@ class WarningsActivity : Activity() {
 
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(accent, active = false)
             when (phaseRuleMode) {
                 PhaseRuleMode.ARC -> {
                     val leftPct = if (isFp) t.ppLeftTolerancePct else t.pppLeftTolerancePct
@@ -497,7 +535,7 @@ class WarningsActivity : Activity() {
                         onPlus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100)
-                            else prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct + 5).coerceAtMost(100)
+                            else prefs.warnPppRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100)
                             renderScreen()
                         },
                         onOff = {
@@ -626,6 +664,7 @@ class WarningsActivity : Activity() {
 
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(stateColor(SectionState.COMPLETE), active = false)
             val isDiff = phaseRuleMode == PhaseRuleMode.DIFF
             val beepEnabled = if (isDiff) t.beepPhaseImbalanceEnabled else if (isFp) t.beepArcPpEnabled else t.beepArcPppEnabled
             val tone = if (isDiff) t.beepPhaseImbalanceTone else t.beepArcTone
@@ -691,8 +730,11 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildPcoScreen(root: LinearLayout, t: WarningThresholds) {
+        val active = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
         addHeader(root, "Alerta PCO", "Salta si supera ±mm en Izq o Der")
         root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(stateColor(SectionState.COMPLETE), active = active)
             addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.PCO, t), heightPx = dpi(44))
             addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "Izq: Off" else "Izq: > ±${t.pcoLeftMaxMm} mm"))
             addFull(thresholdControls(
@@ -717,8 +759,11 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildBalanceScreen(root: LinearLayout, t: WarningThresholds) {
+        val active = t.balanceEnabled && t.balanceMaxImbalancePct > 0
         addHeader(root, "Alerta Balance", "Salta si el desvío supera %")
         root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(stateColor(SectionState.COMPLETE), active = active)
             addFull(AlertRangePreviewView(this@WarningsActivity, AlertScreen.BALANCE, t), heightPx = dpi(44))
             addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "Desvío: Off" else "Desvío: > ${t.balanceMaxImbalancePct} %"))
             addFull(thresholdControls(
@@ -737,8 +782,11 @@ class WarningsActivity : Activity() {
     }
 
     private fun buildCadenceScreen(root: LinearLayout, t: WarningThresholds) {
+        val active = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
         addHeader(root, "Alerta Cadencia", "Salta fuera del rango mín.–máx.")
         root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(stateColor(SectionState.COMPLETE), active = active)
             addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "Mínima: Off" else "Mínima: < ${t.cadenceMinRpm} rpm"))
             addFull(thresholdControls(
                 onMinus = { prefs.warnCadenceEnabled = true; prefs.warnCadenceMinRpm = (prefs.warnCadenceMinRpm - 1).coerceAtLeast(0); renderScreen() },
@@ -764,6 +812,8 @@ class WarningsActivity : Activity() {
     private fun buildPowerScreen(root: LinearLayout, t: WarningThresholds) {
         addHeader(root, "Alerta Potencia", "Salta al superar el tope de W")
         root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(dayPrimaryAccent(), active = t.powerAlertEnabled)
             addFull(thresholdTitle("Máximo: ${t.powerMaxWatts} W"))
             addFull(thresholdControls(
                 onMinus = { prefs.powerAlertEnabled = true; prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500); renderScreen() },
@@ -783,6 +833,8 @@ class WarningsActivity : Activity() {
     private fun buildHrScreen(root: LinearLayout, t: WarningThresholds) {
         addHeader(root, "Alerta FC", "Salta al superar el tope de ppm")
         root.addCard(cardContainer(accentBorder = true).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = submenuCardBackground(dayPrimaryAccent(), active = t.hrAlertEnabled)
             addFull(thresholdTitle("Máximo: ${t.hrMaxBpm} ppm"))
             addFull(thresholdControls(
                 onMinus = { prefs.hrAlertEnabled = true; prefs.hrMaxBpm = (prefs.hrMaxBpm - 1).coerceIn(80, 230); renderScreen() },

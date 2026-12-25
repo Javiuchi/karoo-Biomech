@@ -265,7 +265,8 @@ class SettingsActivity : Activity() {
 
     private fun rebuildUi(savedScrollY: Int) {
         val root = vertical()
-        val cyan = Color.rgb(21, 78, 138)
+        val night = isNight()
+        val cyan = if (night) Color.rgb(74, 188, 245) else Color.rgb(21, 78, 138)
         val amber = Color.rgb(166, 86, 12)
         val green = Color.rgb(15, 118, 110)
         val liveNow = AntController.live.value
@@ -273,6 +274,12 @@ class SettingsActivity : Activity() {
         val tracking = liveNow.status == AntLinkStatus.TRACKING
 
         val topCard = cardContainer(accentBorder = true).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
+                setStroke(max(3, dpi(3)), cyan)
+            }
             addFull(titleText("FILTRO DE POTENCIÓMETRO ANT+"))
             val tabRow = LinearLayout(this@SettingsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -472,7 +479,6 @@ class SettingsActivity : Activity() {
                     liveFieldView = lfv
                     box.addFull(lfv, heightPx = dpi(205))
 
-                    val night = isNight()
                     val diagBox = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         background = GradientDrawable().apply {
@@ -547,7 +553,7 @@ class SettingsActivity : Activity() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
                 setColor(if (isOpen) activeBlockBg(accent) else uiTheme().surface)
-                setStroke(max(2, dpi(2)), if (night) Color.rgb(122, 182, 232) else accent)
+                setStroke(max(1, dpi(1)), if (night) Color.rgb(108, 136, 172) else Color.rgb(142, 158, 180))
             }
         }
 
@@ -594,7 +600,7 @@ class SettingsActivity : Activity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8f)
             setColor(if (night) Color.rgb(18, 25, 38) else Color.rgb(220, 227, 236))
-            setStroke(max(1, dpi(2)), if (night) Color.rgb(104, 152, 204) else Color.rgb(138, 154, 176))
+            setStroke(max(1, dpi(1)), if (night) Color.rgb(104, 132, 168) else Color.rgb(138, 154, 176))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

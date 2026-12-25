@@ -22,7 +22,17 @@ class MainActivity : Activity() {
         val night = isNight()
         val root = vertical()
 
+        val titleBorderColor = if (night) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
+        val boxFillColor = if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249)
+        val boxBorderColor = if (night) Color.rgb(92, 118, 152) else Color.rgb(142, 158, 180)
+
         val headerCard = cardContainer(accentBorder = true).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10f)
+                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
+                setStroke(max(3, dpi(3)), titleBorderColor)
+            }
             addFull(titleText("KAROO BIOMECH"))
             status = bodyText("", quiet = true).apply {
                 setPadding(0, dpi(2), 0, 0)
@@ -47,15 +57,13 @@ class MainActivity : Activity() {
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
-                if (night) {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(9f)
-                        setColor(Color.rgb(20, 28, 42))
-                        setStroke(max(2, dpi(2)), Color.rgb(122, 182, 232))
-                    }
-                    setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8f)
+                    setColor(boxFillColor)
+                    setStroke(max(1, dpi(1)), boxBorderColor)
                 }
+                setTextColor(uiTheme().text)
             }
 
         val row1 = LinearLayout(this).apply {

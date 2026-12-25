@@ -52,15 +52,17 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
+    // FP: azul cobalto intenso en día / cian brillante en noche
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
-    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(206, 142, 0)
+    // PPP: fucsia/magenta oscuro en día (sin chocar con azul ni rojo) / amarillo neón en noche
+    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(186, 0, 150)
     val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
-    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(172, 110, 0)
+    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(142, 0, 114)
 
     val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
     val seated = phase
-    val warning = if (night) Color.rgb(255, 23, 68) else Color.rgb(213, 0, 0)
+    val warning = if (night) Color.rgb(255, 0, 55) else Color.rgb(213, 0, 0)
     val warningTint = if (night) Color.rgb(88, 16, 28) else Color.rgb(255, 218, 222)
 }
 
@@ -401,6 +403,7 @@ object DynamicsPainter {
     private fun drawArcTipLabel(
         c: Canvas, cx: Float, cy: Float, arcRadius: Float, crankDeg: Double,
         labelText: String, color: Int, fontSize: Float, isOuterArc: Boolean, isStartTip: Boolean,
+        theme: Theme,
     ) {
         val rad = Math.toRadians(crankDeg - 90.0)
         val cosA = cos(rad).toFloat()
@@ -419,8 +422,18 @@ object DynamicsPainter {
         val tangentShift = fontSize * 0.20f * (if (isStartTip) -1f else 1f)
         val px = cx + radialOffset * cosA - sinA * tangentShift
         val py = cy + radialOffset * sinA + cosA * tangentShift
+        val y = py + fontSize * 0.35f
+
+        val haloColor = if (theme.night) Color.BLACK else Color.WHITE
+        val pHalo = makeTextPaint(haloColor, fontSize, bold = true, condensed = true).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3.2f
+            strokeJoin = Paint.Join.ROUND
+        }
+        c.drawText(labelText, px, y, pHalo)
+
         val p = makeTextPaint(color, fontSize, bold = true, condensed = true)
-        c.drawText(labelText, px, py + p.textSize * 0.35f, p)
+        c.drawText(labelText, px, y, p)
     }
 
     fun drawCrank(
@@ -465,13 +478,13 @@ object DynamicsPainter {
                     arcTo(RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR), startDeg, sweepDeg, false)
                     close()
                 }
-                c.drawPath(path, makeFillPaint(ppColor, alpha = if (ppWarning) 105 else 72))
+                c.drawPath(path, makeFillPaint(ppColor, alpha = if (ppWarning) 105 else 68))
             }
             c.drawArc(RectF(cx - outerTrackR, cy - outerTrackR, cx + outerTrackR, cy + outerTrackR), startDeg, sweepDeg, false, makeStrokePaint(ppColor, outerRingW, alpha = 255))
             if (showPp) {
                 val degSz = max(18f, min(24f, safeR * 0.28f))
-                drawArcTipLabel(c, cx, cy, outerTrackR, pp.start, "${pp.start.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = true)
-                drawArcTipLabel(c, cx, cy, outerTrackR, pp.end, "${pp.end.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = false)
+                drawArcTipLabel(c, cx, cy, outerTrackR, pp.start, "${pp.start.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = true, theme = theme)
+                drawArcTipLabel(c, cx, cy, outerTrackR, pp.end, "${pp.end.roundToInt()}°", ppColor, degSz, isOuterArc = true, isStartTip = false, theme = theme)
             }
         }
 
@@ -485,13 +498,13 @@ object DynamicsPainter {
                     arcTo(RectF(cx - sectorR, cy - sectorR, cx + sectorR, cy + sectorR), startDeg, sweepDeg, false)
                     close()
                 }
-                c.drawPath(path, makeFillPaint(pppColor, alpha = if (pppWarning) 115 else 82))
+                c.drawPath(path, makeFillPaint(pppColor, alpha = if (pppWarning) 115 else 78))
             }
             c.drawArc(RectF(cx - innerRingR, cy - innerRingR, cx + innerRingR, cy + innerRingR), startDeg, sweepDeg, false, makeStrokePaint(pppColor, innerRingW, alpha = 255))
             if (showPpp) {
                 val degSz = max(16.5f, min(22f, safeR * 0.24f))
-                drawArcTipLabel(c, cx, cy, innerRingR, ppp.start, "${ppp.start.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = true)
-                drawArcTipLabel(c, cx, cy, innerRingR, ppp.end, "${ppp.end.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = false)
+                drawArcTipLabel(c, cx, cy, innerRingR, ppp.start, "${ppp.start.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = true, theme = theme)
+                drawArcTipLabel(c, cx, cy, innerRingR, ppp.end, "${ppp.end.roundToInt()}°", pppColor, degSz, isOuterArc = false, isStartTip = false, theme = theme)
             }
         }
 
@@ -723,7 +736,7 @@ object DynamicsPainter {
 
         val soundLabel = "SONIDO"
         val soundPaint = makeTextPaint(theme.text, 16.5f, bold = true, condensed = true, align = Paint.Align.RIGHT)
-        val dotRadius = 7.5f
+        val dotRadius = 8.5f
         val dotGap = 6.5f
         val badgeW = soundPaint.measureText(soundLabel) + dotGap + dotRadius * 2f + 10f
         val fittedSz = fitTextSize(26f, 17f, headerTitle, max(32f, bannerRect.width() - badgeW - 22f), bold = true, condensed = true)
@@ -733,13 +746,13 @@ object DynamicsPainter {
         val dotCx = bannerRect.right - 10f - dotRadius
         val dotCy = bannerRect.centerY()
         val dotColor = when (soundState) {
-            AlertChannelSoundState.SOUND_ON -> if (theme.night) Color.rgb(0, 230, 118) else Color.rgb(0, 168, 72)
-            AlertChannelSoundState.SOUND_OFF -> if (theme.night) Color.rgb(255, 23, 68) else Color.rgb(220, 0, 45)
+            AlertChannelSoundState.SOUND_ON -> if (theme.night) Color.rgb(0, 255, 102) else Color.rgb(0, 200, 55)
+            AlertChannelSoundState.SOUND_OFF -> if (theme.night) Color.rgb(255, 0, 55) else Color.rgb(225, 0, 35)
             AlertChannelSoundState.NO_RULE -> theme.grid
         }
         c.drawText(soundLabel, dotCx - dotRadius - dotGap, dotCy + soundPaint.textSize * 0.35f, soundPaint)
+        c.drawCircle(dotCx, dotCy, dotRadius + 1.6f, makeFillPaint(if (theme.night) Color.WHITE else Color.BLACK, alpha = 235))
         c.drawCircle(dotCx, dotCy, dotRadius, makeFillPaint(dotColor, alpha = 255))
-        c.drawCircle(dotCx, dotCy, dotRadius, makeStrokePaint(if (theme.night) Color.WHITE else Color.BLACK, 1.4f, alpha = 210))
 
         when (activePage) {
             PhasePageKind.BALANCE -> {
