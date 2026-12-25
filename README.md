@@ -26,7 +26,7 @@ Este repositorio incluye también una **utilidad web complementaria** para trans
 - **Hardware de referencia:** la aplicación ha sido probada y desarrollada inicialmente sobre todas las métricas que aportan los pedales con potenciómetro dual **Favero Assioma PRO** (dual-sided).
 - **Compatibilidad con otros potenciómetros ANT+:** previsiblemente funcionará también con otros potenciómetros que operen por el canal **ANT+** sin limitarse en exclusiva a los Favero Assioma PRO duales. No obstante, las métricas mostradas dependerán siempre de las tramas y páginas que el potenciómetro de referencia emita realmente: por ejemplo, un potenciómetro de **biela** o de **buje** no podrá mostrar **PCO** (ni otras dinámicas bilaterales/angulares que no transmita).
 - **Requisito clave de conexión (Bluetooth vs. ANT+):** para que Karoo Biomech pueda abrir su canal ANT+ sin colisiones ni bloqueos (`NO_CHANNEL`), es necesario **vincular el potenciómetro al Karoo por Bluetooth** y **dejar el puerto ANT+ libre** para que lo capture la extensión.
-- **Inspiración y mención especial a Karoo-KPower:** el planteamiento visual y de flujo se basa en el diseño de [**Karoo-KPower**](https://github.com/lockevod/Karoo-KPower). **Mención especial y agradecimiento** a su desarrollador, **lockevod**, por la idea y el referente que han servido de base para este proyecto.
+- **Inspiración y mención especial a Karoo-KPower:** el flujo de captación de datos por ANT+ se basa en el diseño de [**Karoo-KPower**](https://github.com/lockevod/Karoo-KPower). **Mención especial y agradecimiento** a su desarrollador, **lockevod**, por la idea y el referente que han servido de base para este proyecto.
 - **Origen e iteración con IA:** el desarrollo inicial partió de una base construida con **Claude** mediante programación iterativa; sobre ese punto de partida, aproximadamente un **2,5 % del desarrollo total** (refinamientos de UI/UX, contraste día/noche, arbitraje *round-robin* de alertas, integración de métricas y documentación) se ha llevado a cabo a través de **Gemini**.
 
 ---
@@ -67,6 +67,7 @@ Pantalla gráfica principal con dos diales independientes (**I** y **D**) enmarc
 - **Estilos gráficos del dial:**
   - **Arco minimal:** anillos limpios para FP y PPP.
   - **Sector relleno:** cuñas translúcidas sobre los tramos activos para mejorar la lectura rápida.
+  - **Halo concéntrico:** anillos concéntricos diferenciados para separar visualmente la fase de potencia y el pico de potencia sin solapar trazos.
   - *(Paleta ajustada para modo **Día** y **Noche** con halo de contraste en las cotas angulares `°`; en día se emplea azul cobalto para FP y magenta/fucsia oscuro para PPP para evitar confusiones con semántica de OK/alerta o con el azul de fondo; en noche se priorizan cian y amarillo neón.)*
 - **Modos de grados:** `Ambos (FP y PPP)`, `Solo FP`, `Solo PPP` o `Sin grados`.
 - **Métricas seleccionables por fila (4 huecos arriba / 4 abajo):**
