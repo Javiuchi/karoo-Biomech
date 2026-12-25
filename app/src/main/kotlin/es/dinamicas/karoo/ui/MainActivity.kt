@@ -22,16 +22,16 @@ class MainActivity : Activity() {
         val night = isNight()
         val root = vertical()
 
-        val titleBorderColor = if (night) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
+        val titleBorderColor = if (night) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
         val boxFillColor = if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249)
-        val boxBorderColor = if (night) Color.rgb(92, 118, 152) else Color.rgb(142, 158, 180)
+        val boxBorderColor = if (night) Color.rgb(84, 108, 140) else Color.rgb(148, 162, 184)
 
         val headerCard = cardContainer(accentBorder = true).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
-                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
-                setStroke(max(3, dpi(3)), titleBorderColor)
+                setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
+                setStroke(max(2, dpi(2)), titleBorderColor)
             }
             addFull(titleText("KAROO BIOMECH"))
             status = bodyText("", quiet = true).apply {

@@ -267,6 +267,7 @@ class SettingsActivity : Activity() {
         val root = vertical()
         val night = isNight()
         val cyan = if (night) Color.rgb(74, 188, 245) else Color.rgb(21, 78, 138)
+        val headerBorder = if (night) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
         val amber = Color.rgb(166, 86, 12)
         val green = Color.rgb(15, 118, 110)
         val liveNow = AntController.live.value
@@ -277,8 +278,8 @@ class SettingsActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
-                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
-                setStroke(max(3, dpi(3)), cyan)
+                setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
+                setStroke(max(2, dpi(2)), headerBorder)
             }
             addFull(titleText("FILTRO DE POTENCIÓMETRO ANT+"))
             val tabRow = LinearLayout(this@SettingsActivity).apply {

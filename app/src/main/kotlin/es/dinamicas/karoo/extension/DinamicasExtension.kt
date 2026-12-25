@@ -45,6 +45,12 @@ import kotlin.math.roundToInt
 /** Servicio principal de KAROO BIOMECH para Hammerhead Karoo. */
 class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME) {
 
+    private data class AlertCandidate(
+        val channel: AlertMuteChannel,
+        val tone: AlertToneProfile,
+        val tag: String,
+    )
+
     private lateinit var karooSystem: KarooSystemService
     private lateinit var prefs: Prefs
     private lateinit var store: RideStore
@@ -61,6 +67,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     private var lastPosition: RiderPosition? = null
     private var secondsSinceSession = 0
     private var lastBeepMs = 0L
+    private var roundRobinCursor = 0
     private val consumers = mutableListOf<String>()
 
     override val types: List<DataTypeImpl> by lazy { dinamicasTypes(applicationContext, EXTENSION_ID) }
@@ -153,6 +160,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         secondsSinceSession = 0
         RideMuteSession.resetForNewRide()
         AlertMuteState.clear()
+        roundRobinCursor = 0
         return rec
     }
 
@@ -199,6 +207,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 prefs.currentRideId = 0L
                 RideMuteSession.clear()
                 AlertMuteState.clear()
+                roundRobinCursor = 0
                 RideAlertNotificationHelper.cancel(applicationContext)
                 dropAnt()
             }
@@ -293,6 +302,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
 
         val ref = avg3 ?: snap
         val pedaling = (ref.powerW ?: snap.powerW ?: 0) > 0 && (ref.cadenceRpm ?: snap.cadenceRpm ?: 0) > 0
+        val activeCandidates = mutableListOf<AlertCandidate>()
 
         val pcoMuted = RideMuteSession.isMuted(DynamicFieldId.PCO) || AlertMuteState.isMuted(AlertMuteChannel.PCO)
         val pcoRuleConfigured = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
@@ -301,9 +311,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 (t.pcoRightMaxMm > 0 && snap.pcoRightMm != null && abs(snap.pcoRightMm.toDouble()) > t.pcoRightMaxMm)
             )
         if (pcoOut && !pcoMuted && canEmit(AlertMuteChannel.PCO, pcoRuleConfigured)) {
-            emitBeep(t.beepPcoTone, "PCO")
-            lastBeepMs = now
-            return
+            activeCandidates += AlertCandidate(AlertMuteChannel.PCO, t.beepPcoTone, "PCO")
         }
 
         val balMuted = RideMuteSession.isMuted(DynamicFieldId.BALANCE) || AlertMuteState.isMuted(AlertMuteChannel.BALANCE)
@@ -312,9 +320,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         val balOut = pedaling && t.balanceEnabled && t.balanceMaxImbalancePct > 0 && balRight != null &&
             (abs(balRight - 50) * 2) > t.balanceMaxImbalancePct
         if (balOut && !balMuted && canEmit(AlertMuteChannel.BALANCE, balRuleConfigured)) {
-            emitBeep(t.beepBalanceTone, "BALANCE")
-            lastBeepMs = now
-            return
+            activeCandidates += AlertCandidate(AlertMuteChannel.BALANCE, t.beepBalanceTone, "BALANCE")
         }
 
         val phaseImbMuted = RideMuteSession.isMuted(DynamicFieldId.POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PHASE_IMBALANCE)
@@ -327,9 +333,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             thresholds = t,
         )
         if (phaseImbOut && !phaseImbMuted && canEmit(AlertMuteChannel.PHASE_IMBALANCE, phaseImbRuleConfigured)) {
-            emitBeep(t.beepPhaseImbalanceTone, "DESCOMP_FP")
-            lastBeepMs = now
-            return
+            activeCandidates += AlertCandidate(AlertMuteChannel.PHASE_IMBALANCE, t.beepPhaseImbalanceTone, "DESCOMP_FP")
         }
 
         val ppRef = ref.ppLeft ?: snap.ppLeft
@@ -345,6 +349,9 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 angleOffsetOut(ppRef, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg) ||
                 angleOffsetOut(ppRefR, WarningThresholds.STANDARD_PP_MIN_DEG, t.ppStartMaxOffsetDeg, WarningThresholds.STANDARD_PP_MAX_DEG, t.ppEndMaxOffsetDeg)
             )
+        if (ppOut) {
+            activeCandidates += AlertCandidate(AlertMuteChannel.FP_ARC, t.beepArcTone, "ARCO_FP")
+        }
 
         val pppMuted = RideMuteSession.isMuted(DynamicFieldId.PEAK_POWER_PHASE) || AlertMuteState.isMuted(AlertMuteChannel.PPP_ARC)
         val pppRuleConfigured = t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
@@ -354,11 +361,8 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 angleOffsetOut(pppRef, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg) ||
                 angleOffsetOut(pppRefR, WarningThresholds.STANDARD_PPP_MIN_DEG, t.pppStartMaxOffsetDeg, WarningThresholds.STANDARD_PPP_MAX_DEG, t.pppEndMaxOffsetDeg)
             )
-
-        if ((ppOut || pppOut) && t.beepArcTone != AlertToneProfile.OFF) {
-            emitBeep(t.beepArcTone, "ARCO")
-            lastBeepMs = now
-            return
+        if (pppOut) {
+            activeCandidates += AlertCandidate(AlertMuteChannel.PPP_ARC, t.beepArcTone, "ARCO_PPP")
         }
 
         val cadRuleConfigured = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
@@ -368,24 +372,28 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
                 (t.cadenceMaxRpm > 0 && cad > t.cadenceMaxRpm)
             )
         if (cadOut && canEmit(AlertMuteChannel.CADENCE, cadRuleConfigured)) {
-            emitBeep(t.beepCadenceTone, "CADENCIA")
-            lastBeepMs = now
-            return
+            activeCandidates += AlertCandidate(AlertMuteChannel.CADENCE, t.beepCadenceTone, "CADENCIA")
         }
 
         val pwrRuleConfigured = t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
         val pwr = snap.powerW
         if (pwr != null && pwr > t.powerMaxWatts && canEmit(AlertMuteChannel.POWER, pwrRuleConfigured)) {
-            emitBeep(t.beepPowerTone, "POTENCIA")
-            lastBeepMs = now
-            return
+            activeCandidates += AlertCandidate(AlertMuteChannel.POWER, t.beepPowerTone, "POTENCIA")
         }
 
         val hrRuleConfigured = t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
         if (hrBpm != null && hrBpm > 0 && hrBpm > t.hrMaxBpm && canEmit(AlertMuteChannel.HR, hrRuleConfigured)) {
-            emitBeep(t.beepHrTone, "FC")
-            lastBeepMs = now
+            activeCandidates += AlertCandidate(AlertMuteChannel.HR, t.beepHrTone, "FC")
         }
+
+        if (activeCandidates.isEmpty()) return
+
+        val chosenIdx = ((roundRobinCursor % activeCandidates.size) + activeCandidates.size) % activeCandidates.size
+        val chosen = activeCandidates[chosenIdx]
+        roundRobinCursor = (chosenIdx + 1) % activeCandidates.size
+
+        emitBeep(chosen.tone, chosen.tag)
+        lastBeepMs = now
     }
 
     private fun outPct(arc: Double?, minDeg: Double, maxDeg: Double, tolPct: Int): Boolean {
@@ -425,7 +433,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         const val EXTENSION_ID = "dinamicas_v2"
         private const val HOLDER_RIDE = "ride"
         private const val SESSION_EVERY_S = 60
-        private const val BEEP_COOLDOWN_MS = 4_000L
+        private const val BEEP_COOLDOWN_MS = 1_500L
 
         fun patternForTone(tone: AlertToneProfile): List<PlayBeepPattern.Tone> = when (tone) {
             AlertToneProfile.OFF -> emptyList()

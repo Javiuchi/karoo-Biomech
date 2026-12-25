@@ -123,7 +123,7 @@ class PhaseFieldsActivity : Activity() {
         if (night) Color.rgb(108, 136, 172) else Color.rgb(142, 158, 180)
 
     private fun mutedHighlightBorder(night: Boolean): Int =
-        if (night) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
+        if (night) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
 
     private fun cycleStyleLabel(style: DynamicCycleStyle): String = when (style) {
         DynamicCycleStyle.MINIMAL_ARC -> "Arco minimal"
@@ -535,14 +535,14 @@ class PhaseFieldsActivity : Activity() {
                 cornerRadius = dp(if (highlight) 10f else 8f)
                 setColor(
                     when {
-                        highlight && night -> Color.rgb(14, 20, 30)
-                        highlight -> Color.rgb(232, 238, 246)
+                        highlight && night -> Color.rgb(16, 22, 34)
+                        highlight -> Color.rgb(234, 240, 247)
                         night -> Color.rgb(20, 28, 42)
                         else -> Color.rgb(240, 244, 249)
                     },
                 )
                 setStroke(
-                    if (highlight) max(3, dpi(3)) else max(1, dpi(1)),
+                    if (highlight) max(2, dpi(2)) else max(1, dpi(1)),
                     if (highlight) mutedHighlightBorder(night) else mutedCardBorder(night),
                 )
             }

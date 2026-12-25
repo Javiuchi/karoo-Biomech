@@ -154,7 +154,7 @@ class WarningsActivity : Activity() {
         if (isNight()) Color.rgb(108, 136, 172) else Color.rgb(142, 158, 180)
 
     private fun highlightCardBorder(): Int =
-        if (isNight()) Color.rgb(126, 204, 252) else Color.rgb(24, 96, 168)
+        if (isNight()) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
 
     private fun submenuCardBackground(accent: Int, active: Boolean = false): GradientDrawable {
         val night = isNight()
@@ -202,8 +202,8 @@ class WarningsActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
-                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
-                setStroke(max(3, dpi(3)), highlightCardBorder())
+                setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
+                setStroke(max(2, dpi(2)), highlightCardBorder())
             }
             addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(hintText(triggerLine))
@@ -224,8 +224,8 @@ class WarningsActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
-                setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(232, 238, 246))
-                setStroke(max(3, dpi(3)), highlightCardBorder())
+                setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
+                setStroke(max(2, dpi(2)), highlightCardBorder())
             }
             addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             addFull(hintText(triggerLine).apply { setPadding(0, dpi(1), 0, dpi(6)) })
@@ -535,7 +535,7 @@ class WarningsActivity : Activity() {
                         onPlus = {
                             prefs.warnArcsEnabled = true
                             if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100)
-                            else prefs.warnPppRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100)
+                            else prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct + 5).coerceAtMost(100)
                             renderScreen()
                         },
                         onOff = {
