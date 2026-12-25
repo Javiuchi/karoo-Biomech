@@ -22,7 +22,7 @@ android {
     }
 
     base {
-        archivesName.set("Karu-Biomec")
+        archivesName.set("Karoo-Biomech")
     }
 
     signingConfigs {
@@ -72,4 +72,26 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.jakewharton.timber:timber:5.0.1")
     testImplementation("junit:junit:4.13.2")
+}
+
+val copyDebugApk = tasks.register<Copy>("copyDebugApkAsKarooBiomech") {
+    from(layout.buildDirectory.dir("outputs/apk/debug"))
+    include("*.apk")
+    into(layout.buildDirectory.dir("outputs/apk/final"))
+    rename { "Karoo-Biomech.apk" }
+}
+
+val copyReleaseApk = tasks.register<Copy>("copyReleaseApkAsKarooBiomech") {
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("*.apk")
+    into(layout.buildDirectory.dir("outputs/apk/final"))
+    rename { "Karoo-Biomech.apk" }
+}
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    finalizedBy(copyDebugApk)
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy(copyReleaseApk)
 }

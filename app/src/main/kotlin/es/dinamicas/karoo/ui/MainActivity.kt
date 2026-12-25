@@ -3,6 +3,7 @@ package es.dinamicas.karoo.ui
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -10,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.Prefs
+import kotlin.math.max
 
 /** Pantalla principal de KAROO BIOMECH. */
 class MainActivity : Activity() {
@@ -17,6 +19,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val night = isNight()
         val root = vertical()
 
         val headerCard = cardContainer(accentBorder = true).apply {
@@ -44,6 +47,15 @@ class MainActivity : Activity() {
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+                if (night) {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(9f)
+                        setColor(Color.rgb(20, 28, 42))
+                        setStroke(max(2, dpi(2)), Color.rgb(122, 182, 232))
+                    }
+                    setTextColor(Color.WHITE)
+                }
             }
 
         val row1 = LinearLayout(this).apply {

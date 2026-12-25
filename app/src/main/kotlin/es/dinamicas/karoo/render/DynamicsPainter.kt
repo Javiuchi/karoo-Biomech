@@ -53,9 +53,9 @@ class Theme(val night: Boolean) {
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
-    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(204, 58, 0)
+    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(206, 142, 0)
     val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
-    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(168, 42, 0)
+    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(172, 110, 0)
 
     val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
@@ -722,9 +722,9 @@ object DynamicsPainter {
         c.drawRoundRect(bannerRect, 9f, 9f, makeStrokePaint(accent, 1.8f, alpha = 210))
 
         val soundLabel = "SONIDO"
-        val soundPaint = makeTextPaint(theme.quiet, 16f, bold = true, condensed = true, align = Paint.Align.RIGHT)
-        val dotRadius = 6f
-        val dotGap = 6f
+        val soundPaint = makeTextPaint(theme.text, 16.5f, bold = true, condensed = true, align = Paint.Align.RIGHT)
+        val dotRadius = 7.5f
+        val dotGap = 6.5f
         val badgeW = soundPaint.measureText(soundLabel) + dotGap + dotRadius * 2f + 10f
         val fittedSz = fitTextSize(26f, 17f, headerTitle, max(32f, bannerRect.width() - badgeW - 22f), bold = true, condensed = true)
         val tp = makeTextPaint(theme.text, fittedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
@@ -733,12 +733,13 @@ object DynamicsPainter {
         val dotCx = bannerRect.right - 10f - dotRadius
         val dotCy = bannerRect.centerY()
         val dotColor = when (soundState) {
-            AlertChannelSoundState.SOUND_ON -> if (theme.night) Color.rgb(76, 217, 132) else Color.rgb(20, 148, 74)
-            AlertChannelSoundState.SOUND_OFF -> theme.warning
+            AlertChannelSoundState.SOUND_ON -> if (theme.night) Color.rgb(0, 230, 118) else Color.rgb(0, 168, 72)
+            AlertChannelSoundState.SOUND_OFF -> if (theme.night) Color.rgb(255, 23, 68) else Color.rgb(220, 0, 45)
             AlertChannelSoundState.NO_RULE -> theme.grid
         }
         c.drawText(soundLabel, dotCx - dotRadius - dotGap, dotCy + soundPaint.textSize * 0.35f, soundPaint)
         c.drawCircle(dotCx, dotCy, dotRadius, makeFillPaint(dotColor, alpha = 255))
+        c.drawCircle(dotCx, dotCy, dotRadius, makeStrokePaint(if (theme.night) Color.WHITE else Color.BLACK, 1.4f, alpha = 210))
 
         when (activePage) {
             PhasePageKind.BALANCE -> {
@@ -772,11 +773,11 @@ object DynamicsPainter {
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
                 val lVal = nowSnap.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: state.avg10?.torqueEfficiencyLeftPct
-                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyLeftPct
+                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyRightPct
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
-                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyLeftPct
+                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
