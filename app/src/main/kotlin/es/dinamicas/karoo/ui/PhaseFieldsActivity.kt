@@ -65,16 +65,17 @@ class PhaseFieldsActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (focusMode != null) {
+            setResult(RESULT_OK)
+            finish()
+            return
+        }
         val parent = when (currentScreen) {
             PhaseScreen.ROOT -> null
-            PhaseScreen.FIELD_CONFIGS_HUB ->
-                if (focusMode == SECTION_DYNAMIC_FIELD) null else PhaseScreen.ROOT
-            PhaseScreen.FIELD_SELECTION, PhaseScreen.FIELD_ROTATION ->
-                if (focusMode == SECTION_DYNAMIC_FIELD) PhaseScreen.FIELD_CONFIGS_HUB else PhaseScreen.ROOT
-            PhaseScreen.CYCLE_STYLE ->
-                if (focusMode == SECTION_DYNAMIC_CYCLE) null else PhaseScreen.ROOT
-            PhaseScreen.CYCLE_ANGLES, PhaseScreen.CYCLE_STRIPS ->
-                if (focusMode == SECTION_DYNAMIC_CYCLE) PhaseScreen.CYCLE_STYLE else PhaseScreen.ROOT
+            PhaseScreen.FIELD_CONFIGS_HUB -> PhaseScreen.ROOT
+            PhaseScreen.FIELD_SELECTION, PhaseScreen.FIELD_ROTATION -> PhaseScreen.FIELD_CONFIGS_HUB
+            PhaseScreen.CYCLE_STYLE -> PhaseScreen.ROOT
+            PhaseScreen.CYCLE_ANGLES, PhaseScreen.CYCLE_STRIPS -> PhaseScreen.CYCLE_STYLE
         }
         if (parent != null) {
             currentScreen = parent
@@ -110,19 +111,19 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun accentNeutral(night: Boolean): Int =
-        if (night) Color.rgb(122, 166, 208) else Color.rgb(48, 92, 146)
+        if (night) Color.rgb(138, 186, 232) else Color.rgb(48, 92, 146)
 
     private fun accentActive(night: Boolean): Int =
-        if (night) Color.rgb(56, 166, 224) else Color.rgb(24, 96, 168)
+        if (night) Color.rgb(74, 188, 245) else Color.rgb(24, 96, 168)
 
     private fun skyBlueLabel(night: Boolean): Int =
-        if (night) Color.rgb(116, 198, 245) else Color.rgb(28, 118, 184)
+        if (night) Color.rgb(132, 210, 255) else Color.rgb(28, 118, 184)
 
     private fun mutedCardBorder(night: Boolean): Int =
-        if (night) Color.rgb(78, 98, 126) else Color.rgb(142, 158, 180)
+        if (night) Color.rgb(112, 144, 186) else Color.rgb(142, 158, 180)
 
     private fun mutedHighlightBorder(night: Boolean): Int =
-        if (night) Color.rgb(112, 174, 222) else Color.rgb(44, 108, 172)
+        if (night) Color.rgb(126, 204, 252) else Color.rgb(44, 108, 172)
 
     private fun cycleStyleLabel(style: DynamicCycleStyle): String = when (style) {
         DynamicCycleStyle.MINIMAL_ARC -> "Arco minimal"
@@ -156,9 +157,9 @@ class PhaseFieldsActivity : Activity() {
     private fun groupAccent(group: BottomStripMetricGroup, fallback: Int, night: Boolean): Int =
         if (night) {
             when (group) {
-                BottomStripMetricGroup.POWER -> Color.rgb(122, 184, 224)
-                BottomStripMetricGroup.POSITION -> Color.rgb(146, 206, 184)
-                BottomStripMetricGroup.HEART_RATE -> Color.rgb(218, 134, 148)
+                BottomStripMetricGroup.POWER -> Color.rgb(138, 202, 245)
+                BottomStripMetricGroup.POSITION -> Color.rgb(148, 224, 198)
+                BottomStripMetricGroup.HEART_RATE -> Color.rgb(238, 148, 164)
                 else -> fallback
             }
         } else {
@@ -500,8 +501,8 @@ class PhaseFieldsActivity : Activity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(7f)
-                    setColor(if (night) Color.rgb(12, 16, 24) else Color.rgb(228, 234, 242))
-                    setStroke(max(1, dpi(1)), mutedCardBorder(night))
+                    setColor(if (night) Color.rgb(14, 20, 30) else Color.rgb(228, 234, 242))
+                    setStroke(max(1, dpi(2)), mutedCardBorder(night))
                 }
             }
             tabs.forEachIndexed { idx, (label, target, _) ->
@@ -513,8 +514,8 @@ class PhaseFieldsActivity : Activity() {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dp(6f)
-                        setColor(if (isCurrent) activeColor else Color.TRANSPARENT)
-                        setStroke(max(1, dpi(1)), if (isCurrent) activeColor else mutedCardBorder(night))
+                        setColor(if (isCurrent) activeColor else if (night) Color.rgb(24, 34, 50) else Color.TRANSPARENT)
+                        setStroke(max(1, dpi(2)), if (isCurrent) activeColor else mutedCardBorder(night))
                     }
                     setTextColor(if (isCurrent) Color.WHITE else uiTheme().text)
                 }
@@ -532,9 +533,9 @@ class PhaseFieldsActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(8f)
-                setColor(if (night) Color.rgb(17, 22, 32) else Color.rgb(240, 244, 249))
+                setColor(if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249))
                 setStroke(
-                    if (highlight) max(1, dpi(2)) else max(1, dpi(1)),
+                    if (highlight) max(1, dpi(2)) else max(1, dpi(2)),
                     if (highlight) mutedHighlightBorder(night) else mutedCardBorder(night),
                 )
             }
@@ -650,7 +651,14 @@ class PhaseFieldsActivity : Activity() {
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = dp(7f)
-                            setColor(if (night) Color.rgb(16, 21, 30) else Color.rgb(240, 244, 249))
+                            setColor(
+                                when {
+                                    selected && night -> Color.rgb(24, 52, 82)
+                                    selected -> Color.rgb(220, 234, 248)
+                                    night -> Color.rgb(18, 25, 38)
+                                    else -> Color.rgb(240, 244, 249)
+                                },
+                            )
                             setStroke(
                                 if (selected) max(1, dpi(2)) else max(1, dpi(1)),
                                 if (selected) mutedHighlightBorder(night) else mutedCardBorder(night),

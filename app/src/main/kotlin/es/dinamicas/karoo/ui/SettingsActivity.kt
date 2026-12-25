@@ -51,7 +51,6 @@ class SettingsActivity : Activity() {
     private var scanErrorMsg: String? = null
 
     private var scanListContainer: LinearLayout? = null
-    private var liveStatusView: TextView? = null
     private var diagView: TextView? = null
     private var previewView: PedalLinkPreviewView? = null
     private var liveFieldView: LiveFieldView? = null
@@ -64,6 +63,13 @@ class SettingsActivity : Activity() {
         scrollView = ScrollView(this)
         rebuildUi(savedScrollY = 0)
         setContentView(scrollView)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        stopDeviceDiscovery(updateUi = false)
+        stopLiveScan(updateUi = false)
+        finish()
     }
 
     override fun onPause() {
@@ -214,11 +220,6 @@ class SettingsActivity : Activity() {
                 val n = st.now
                 val dn = prefs.deviceNumber
                 val stTxt = channelStatusLabel(st.status)
-                liveStatusView?.text =
-                    "Filtro: ${filterLabel(dn)} · Canal: $stTxt\n" +
-                        "Potencia: ${n.powerW ?: "—"} W\n" +
-                        "Cadencia: ${n.cadenceRpm ?: "—"} rpm\n" +
-                        "Dinámicas: ${if (n.hasDynamics) "Sí" else "No"}"
                 diagView?.text =
                     "ANT: $stTxt · din:${if (n.hasDynamics) "SI" else "NO"}\n" +
                         DynamicsHub.pageCountsSummary()
@@ -256,9 +257,9 @@ class SettingsActivity : Activity() {
             }
         }
         return when (accent) {
-            Color.rgb(0, 230, 118) -> Color.rgb(12, 48, 32)
-            Color.rgb(255, 145, 0) -> Color.rgb(56, 32, 8)
-            else -> Color.rgb(10, 40, 58)
+            Color.rgb(0, 230, 118) -> Color.rgb(18, 66, 46)
+            Color.rgb(255, 145, 0) -> Color.rgb(78, 46, 12)
+            else -> Color.rgb(18, 60, 88)
         }
     }
 
@@ -322,7 +323,7 @@ class SettingsActivity : Activity() {
             addSectionBlock(
                 root = root,
                 section = PedalSettingsSection.LINK_AND_ID,
-                title = "Paso 1 · Vinculación y filtro por ID",
+                title = "Paso 1 · Filtro ID",
                 summary = linkSummary,
                 accent = cyan,
                 hasActiveOption = prefs.deviceNumber > 0,
@@ -357,7 +358,7 @@ class SettingsActivity : Activity() {
 
                 box.addFull(
                     modernButton(
-                        text = if (scanningDevices) "Detener búsqueda de sensores" else "Buscar sensores ANT+ cercanos",
+                        text = if (scanningDevices) "Detener búsqueda" else "Buscar sensores ANT+",
                         selected = scanningDevices,
                         accent = if (scanningDevices) amber else cyan,
                     ) {
@@ -434,7 +435,7 @@ class SettingsActivity : Activity() {
                 )
                 box.addFull(
                     modernButton(
-                        text = if (scanActive) "Detener prueba (cerrar canal)" else "Iniciar prueba",
+                        text = if (scanActive) "Detener prueba\n(cerrar canal)" else "Iniciar prueba",
                         selected = scanActive,
                         accent = if (scanActive) amber else green,
                     ) {
@@ -444,6 +445,10 @@ class SettingsActivity : Activity() {
                             startLiveScan()
                             refreshKeepingScroll()
                         }
+                    }.apply {
+                        maxLines = 2
+                        gravity = Gravity.CENTER
+                        textAlignment = TextView.TEXT_ALIGNMENT_CENTER
                     },
                 )
 
@@ -458,24 +463,14 @@ class SettingsActivity : Activity() {
                     )
                 }
                 previewView = pv
-                box.addFull(pv, heightPx = dpi(108))
-
-                val infoTv = bodyText(
-                    if (scanActive) "Esperando tramas ANT+…" else "Sin prueba en curso.",
-                    quiet = true,
-                ).apply {
-                    textSize = 11.5f
-                    setPadding(0, dpi(12), 0, dpi(4))
-                }
-                liveStatusView = infoTv
-                box.addFull(infoTv)
+                box.addFull(pv, heightPx = dpi(64))
 
                 if (scanActive) {
                     val lfv = LiveFieldView(this).apply {
                         state = currentState
                     }
                     liveFieldView = lfv
-                    box.addFull(lfv, heightPx = dpi(300))
+                    box.addFull(lfv, heightPx = dpi(205))
 
                     val night = isNight()
                     val diagBox = LinearLayout(this).apply {
@@ -484,7 +479,7 @@ class SettingsActivity : Activity() {
                             shape = GradientDrawable.RECTANGLE
                             cornerRadius = dp(8f)
                             setColor(if (night) Color.rgb(10, 14, 22) else Color.rgb(20, 26, 36))
-                            setStroke(max(1, dpi(1)), Color.rgb(52, 68, 92))
+                            setStroke(max(1, dpi(1)), if (night) Color.rgb(110, 168, 224) else Color.rgb(52, 68, 92))
                         }
                         setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
                         layoutParams = LinearLayout.LayoutParams(
@@ -507,13 +502,20 @@ class SettingsActivity : Activity() {
 
                     box.addFull(
                         bodyText(
-                            "ANT: estado del enlace, potencia y cadencia.\n" +
-                                "din:SI / din:NO: recepción de páginas de dinámicas.\n" +
-                                "p10, E0, E1, E2, otr: contadores de tramas ANT+.",
+                            "ANT: enlace, W y rpm\n" +
+                                "din: páginas dinámicas\n" +
+                                "p10/E0/E1/E2/otr: tramas ANT+",
                             quiet = true,
                         ).apply {
                             textSize = 11.5f
                             setPadding(0, dpi(2), 0, dpi(2))
+                        },
+                    )
+                } else {
+                    box.addFull(
+                        bodyText("Sin prueba en curso.", quiet = true).apply {
+                            textSize = 11.5f
+                            setPadding(0, dpi(8), 0, dpi(4))
                         },
                     )
                 }
@@ -539,12 +541,13 @@ class SettingsActivity : Activity() {
         buildContent: (LinearLayout) -> Unit,
     ) {
         val isOpen = expandedSection == section
+        val night = isNight()
         val secCard = cardContainer(accentBorder = true).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
                 setColor(if (isOpen) activeBlockBg(accent) else uiTheme().surface)
-                setStroke(max(2, dpi(2)), accent)
+                setStroke(max(2, dpi(2)), if (night) Color.rgb(122, 182, 232) else accent)
             }
         }
 
@@ -590,8 +593,8 @@ class SettingsActivity : Activity() {
         val boxBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8f)
-            setColor(if (night) Color.rgb(13, 18, 26) else Color.rgb(220, 227, 236))
-            setStroke(max(1, dpi(1)), if (night) Color.rgb(38, 52, 74) else Color.rgb(138, 154, 176))
+            setColor(if (night) Color.rgb(18, 25, 38) else Color.rgb(220, 227, 236))
+            setStroke(max(1, dpi(2)), if (night) Color.rgb(104, 152, 204) else Color.rgb(138, 154, 176))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -692,20 +695,20 @@ class SettingsActivity : Activity() {
             val pad = max(4f, w * 0.02f)
             rectF.set(pad, pad, w - pad, h - pad)
             val r = dp(10f)
-            fillPaint.color = theme.surface
+            fillPaint.color = if (theme.night) Color.rgb(22, 30, 44) else theme.surface
             canvas.drawRoundRect(rectF, r, r, fillPaint)
 
             val accent = when (status) {
                 AntLinkStatus.TRACKING -> Color.rgb(15, 118, 110)
-                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> Color.rgb(21, 78, 138)
+                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> if (theme.night) Color.rgb(92, 176, 236) else Color.rgb(21, 78, 138)
                 AntLinkStatus.NO_CHANNEL, AntLinkStatus.NO_ANT_SERVICE -> theme.warning
-                AntLinkStatus.STOPPED -> theme.grid
+                AntLinkStatus.STOPPED -> if (theme.night) Color.rgb(138, 162, 194) else theme.grid
             }
             strokePaint.color = accent
-            strokePaint.strokeWidth = max(1.5f, dp(1.5f))
+            strokePaint.strokeWidth = max(1.5f, dp(1.8f))
             canvas.drawRoundRect(rectF, r, r, strokePaint)
 
-            val dotR = min(h * 0.13f, dp(6.5f))
+            val dotR = min(h * 0.14f, dp(6f))
             val dotCx = rectF.left + dp(14f)
             val cy = rectF.centerY()
             fillPaint.color = accent
@@ -729,18 +732,19 @@ class SettingsActivity : Activity() {
             val subLine = "${powerW?.let { "${it}W" } ?: "—W"} · ${cadenceRpm?.let { "${it}rpm" } ?: "—rpm"} · $dynTxt"
 
             textPaint.typeface = Typeface.DEFAULT_BOLD
-            val titleSz = fitTextSize(titleLine, availW, min(h * 0.22f, dp(14.5f)), dp(10f))
+            val titleSz = fitTextSize(titleLine, availW, min(h * 0.28f, dp(14f)), dp(10f))
             textPaint.textSize = titleSz
             textPaint.color = theme.text
             textPaint.textAlign = Paint.Align.LEFT
 
             textPaint.typeface = Typeface.DEFAULT
-            val subSz = fitTextSize(subLine, availW, min(h * 0.19f, dp(12.5f)), dp(9.5f))
+            val subSz = fitTextSize(subLine, availW, min(h * 0.23f, dp(12f)), dp(9.5f))
             textPaint.textSize = subSz
 
-            val totalTextH = titleSz + dp(5f) + subSz
+            val gap = dp(3f)
+            val totalTextH = titleSz + gap + subSz
             val topY = cy - totalTextH * 0.5f + titleSz * 0.85f
-            val bottomY = topY + dp(5f) + subSz
+            val bottomY = topY + gap + subSz
 
             textPaint.typeface = Typeface.DEFAULT_BOLD
             textPaint.textSize = titleSz

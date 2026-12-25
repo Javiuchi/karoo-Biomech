@@ -17,8 +17,12 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1 + (System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = System.getenv("RELEASE_VERSION") ?: "1.0.0-v2"
+        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    base {
+        archivesName.set("Karu-Biomec")
     }
 
     signingConfigs {

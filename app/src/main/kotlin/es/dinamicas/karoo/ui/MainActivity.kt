@@ -119,7 +119,10 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val p = Prefs(this)
         val dn = p.deviceNumber
-        val device = if (dn == 0) "sin vincular (elige medidor)" else "ID ANT+ #$dn"
-        status.text = "Pedales: $device"
+        status.text = if (dn == 0) {
+            "Pedales: sin vincular\n(elige medidor)"
+        } else {
+            "Pedales: ID ANT+ #$dn"
+        }
     }
 }

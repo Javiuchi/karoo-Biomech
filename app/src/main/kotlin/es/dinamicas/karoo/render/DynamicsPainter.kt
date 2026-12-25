@@ -765,7 +765,7 @@ object DynamicsPainter {
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct ?: nowSnap.smoothnessLeftPct
-                val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessLeftPct ?: nowSnap.smoothnessRightPct
+                val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: nowSnap.smoothnessRightPct
                 val lSub = if (config.showSecSmoothness) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecSmoothness) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
