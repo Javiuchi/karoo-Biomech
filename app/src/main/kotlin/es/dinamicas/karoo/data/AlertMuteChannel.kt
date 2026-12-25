@@ -6,6 +6,12 @@ enum class AlertNucleus(val label: String) {
     FASES("Fases"),
 }
 
+enum class AlertChannelSoundState {
+    NO_RULE,
+    SOUND_OFF,
+    SOUND_ON,
+}
+
 enum class AlertMuteChannel(
     val typeId: String,
     val label: String,
@@ -19,6 +25,37 @@ enum class AlertMuteChannel(
     FP_ARC("mute_fp_arc", "ARCO FP", AlertNucleus.FASES),
     PPP_ARC("mute_ppp_arc", "ARCO PPP", AlertNucleus.FASES),
     PHASE_IMBALANCE("mute_phase_imbalance", "DESFASE", AlertNucleus.FASES);
+
+    fun isRuleConfigured(t: WarningThresholds): Boolean = when (this) {
+        POWER ->
+            t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF
+        HR ->
+            t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF
+        CADENCE ->
+            t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF
+        BALANCE ->
+            t.balanceEnabled && t.balanceMaxImbalancePct > 0 && t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF
+        PCO ->
+            t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF
+        FP_ARC ->
+            t.arcsEnabled && t.beepArcPpEnabled && t.beepArcTone != AlertToneProfile.OFF
+        PPP_ARC ->
+            t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
+        PHASE_IMBALANCE ->
+            t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
+    }
+
+    fun soundState(t: WarningThresholds, sessionMuted: Boolean): AlertChannelSoundState {
+        if (!isRuleConfigured(t)) return AlertChannelSoundState.NO_RULE
+        if (sessionMuted || AlertMuteState.isMuted(this)) return AlertChannelSoundState.SOUND_OFF
+        return AlertChannelSoundState.SOUND_ON
+    }
+
+    fun shortHeaderTag(t: WarningThresholds, sessionMuted: Boolean): String = when (soundState(t, sessionMuted)) {
+        AlertChannelSoundState.NO_RULE -> "SIN REGLA"
+        AlertChannelSoundState.SOUND_OFF -> "SONIDO OFF"
+        AlertChannelSoundState.SOUND_ON -> "SONIDO ON"
+    }
 
     companion object {
         fun fromTypeId(typeId: String): AlertMuteChannel? = entries.firstOrNull { it.typeId == typeId }

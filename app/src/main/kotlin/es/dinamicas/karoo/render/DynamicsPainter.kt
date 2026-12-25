@@ -11,6 +11,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import es.dinamicas.karoo.ant.AntLinkStatus
+import es.dinamicas.karoo.data.AlertChannelSoundState
+import es.dinamicas.karoo.data.AlertMuteChannel
+import es.dinamicas.karoo.data.AlertMuteState
 import es.dinamicas.karoo.data.AngleDisplayMode
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.ArcSecondaryMode
@@ -50,9 +53,9 @@ class Theme(val night: Boolean) {
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
-    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(230, 184, 0)
+    val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(179, 107, 0)
     val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
-    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(184, 138, 0)
+    val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(138, 78, 0)
 
     val pcoNeg = if (night) Color.rgb(0, 210, 175) else Color.rgb(15, 106, 98)
     val standing = peak
@@ -161,6 +164,44 @@ object DynamicsPainter {
         DynamicFieldId.TORQUE_EFFICIENCY -> PhasePageKind.TORQUE_EFFICIENCY
         DynamicFieldId.POWER_PHASE -> PhasePageKind.FP
         DynamicFieldId.PEAK_POWER_PHASE -> PhasePageKind.PPP
+    }
+
+    private fun muteChannelForPage(page: PhasePageKind): AlertMuteChannel? = when (page) {
+        PhasePageKind.BALANCE -> AlertMuteChannel.BALANCE
+        PhasePageKind.PCO -> AlertMuteChannel.PCO
+        PhasePageKind.FP -> AlertMuteChannel.FP_ARC
+        PhasePageKind.PPP -> AlertMuteChannel.PPP_ARC
+        PhasePageKind.SMOOTHNESS, PhasePageKind.TORQUE_EFFICIENCY -> null
+    }
+
+    private fun isChannelRuleConfigured(channel: AlertMuteChannel, t: WarningThresholds): Boolean = when (channel) {
+        AlertMuteChannel.POWER ->
+            t.powerAlertEnabled && t.powerMaxWatts > 0 && t.beepPowerEnabled && t.beepPowerTone.name != "OFF"
+        AlertMuteChannel.HR ->
+            t.hrAlertEnabled && t.hrMaxBpm > 0 && t.beepHrEnabled && t.beepHrTone.name != "OFF"
+        AlertMuteChannel.CADENCE ->
+            t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0) && t.beepCadenceEnabled && t.beepCadenceTone.name != "OFF"
+        AlertMuteChannel.BALANCE ->
+            t.balanceEnabled && t.balanceMaxImbalancePct > 0 && t.beepBalanceEnabled && t.beepBalanceTone.name != "OFF"
+        AlertMuteChannel.PCO ->
+            t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0) && t.beepPcoEnabled && t.beepPcoTone.name != "OFF"
+        AlertMuteChannel.FP_ARC ->
+            t.arcsEnabled && t.beepArcPpEnabled && t.beepArcTone.name != "OFF"
+        AlertMuteChannel.PPP_ARC ->
+            t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone.name != "OFF"
+        AlertMuteChannel.PHASE_IMBALANCE ->
+            t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone.name != "OFF"
+    }
+
+    private fun resolvePageSoundState(
+        page: PhasePageKind,
+        thresholds: WarningThresholds,
+        sessionMuted: Boolean,
+    ): AlertChannelSoundState {
+        val channel = muteChannelForPage(page) ?: return AlertChannelSoundState.NO_RULE
+        if (!isChannelRuleConfigured(channel, thresholds)) return AlertChannelSoundState.NO_RULE
+        if (sessionMuted || AlertMuteState.isMuted(channel)) return AlertChannelSoundState.SOUND_OFF
+        return AlertChannelSoundState.SOUND_ON
     }
 
     private fun metricHeaderLabel(metric: BottomStripMetric): String = when (metric) {
@@ -631,7 +672,9 @@ object DynamicsPainter {
 
         val (activePage, pageIdx) = resolveActivePageAtIndex(config, activePageIndex ?: config.manualPageIndex)
         val totalPages = pageCount(config)
-        val isMuted = RideMuteSession.isSessionMuted() || RideMuteSession.isMuted(activePage.fieldId)
+        val sessionMuted = RideMuteSession.isSessionMuted()
+        val soundState = resolvePageSoundState(activePage, thresholds, sessionMuted)
+        val isMuted = soundState == AlertChannelSoundState.SOUND_OFF
 
         val w = right - left
         val h = bottom - top
@@ -678,8 +721,17 @@ object DynamicsPainter {
         c.drawRoundRect(bannerRect, 9f, 9f, makeFillPaint(accent, alpha = 52))
         c.drawRoundRect(bannerRect, 9f, 9f, makeStrokePaint(accent, 1.8f, alpha = 210))
 
-        val badgeText = if (isMuted) "SILENCIADA" else "SONIDO ON"
-        val badgePaint = makeTextPaint(if (isMuted) theme.warning else theme.quiet, 14f, bold = true, condensed = true, align = Paint.Align.RIGHT)
+        val badgeText = when (soundState) {
+            AlertChannelSoundState.NO_RULE -> "SIN REGLA"
+            AlertChannelSoundState.SOUND_OFF -> "SONIDO OFF"
+            AlertChannelSoundState.SOUND_ON -> "SONIDO ON"
+        }
+        val badgeColor = when (soundState) {
+            AlertChannelSoundState.NO_RULE -> theme.grid
+            AlertChannelSoundState.SOUND_OFF -> theme.warning
+            AlertChannelSoundState.SOUND_ON -> theme.quiet
+        }
+        val badgePaint = makeTextPaint(badgeColor, 14f, bold = true, condensed = true, align = Paint.Align.RIGHT)
         val badgeW = badgePaint.measureText(badgeText) + 12f
         val fittedSz = fitTextSize(26f, 17f, headerTitle, max(32f, bannerRect.width() - badgeW - 22f), bold = true, condensed = true)
         val tp = makeTextPaint(theme.text, fittedSz, bold = true, condensed = true, align = Paint.Align.LEFT)
@@ -722,7 +774,7 @@ object DynamicsPainter {
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
-                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyLeftPct
+                val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
                 val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
                 val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
