@@ -36,6 +36,10 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
     private val badgeView = TextView(context)
     private var isBindingSpinners = false
 
+    private val titleView = TextView(context)
+    private val topRowLabelView = TextView(context)
+    private val bottomRowLabelView = TextView(context)
+
     init {
         orientation = VERTICAL
         val pad = dp(10)
@@ -58,16 +62,12 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
         this.isNightMode = isNightMode
         this.isEnglish = isEnglish
         this.onProfileChangedListener = onProfileChanged
-        this.selectedTab = repository.activeProfile.value
+        this.selectedTab = repository.activeProfileValue()
         applyTheme()
         refreshTexts()
         refreshTabs()
         refreshSlots()
     }
-
-    private val titleView = TextView(context)
-    private val topRowLabelView = TextView(context)
-    private val bottomRowLabelView = TextView(context)
 
     private fun buildHeaderRow(): LinearLayout = LinearLayout(context).apply {
         orientation = HORIZONTAL
