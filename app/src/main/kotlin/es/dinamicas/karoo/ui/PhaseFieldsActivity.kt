@@ -46,8 +46,8 @@ private enum class PhaseScreen {
 private data class ProfileCycleConfig(
     val style: DynamicCycleStyle,
     val angleMode: AngleDisplayMode,
-    val topMetrics: List<BottomStripMetric>,
-    val bottomMetrics: List<BottomStripMetric>,
+    val topMetrics: List<BottomStripMetric?>,
+    val bottomMetrics: List<BottomStripMetric?>,
 )
 
 class PhaseFieldsActivity : Activity() {
@@ -140,6 +140,9 @@ class PhaseFieldsActivity : Activity() {
         }
     }
 
+    private fun emptySlotRow(): List<BottomStripMetric?> =
+        List(BottomStripMetric.MAX_STRIP_METRICS) { null }
+
     private fun loadProfileCycleConfig(profile: RideProfile): ProfileCycleConfig {
         val cfg = prefs.phaseDisplayConfig()
         val style = runCatching {
@@ -153,14 +156,14 @@ class PhaseFieldsActivity : Activity() {
         val topKey = "top_${profile.key}"
         val bottomKey = "bottom_${profile.key}"
         val top = if (profilePrefs.contains(topKey)) {
-            decodeMetrics(profilePrefs.getString(topKey, null), cfg.topStripMetrics)
+            decodeMetricsNullable(profilePrefs.getString(topKey, null))
         } else {
-            cfg.topStripMetrics.take(BottomStripMetric.MAX_STRIP_METRICS)
+            emptySlotRow()
         }
         val bottom = if (profilePrefs.contains(bottomKey)) {
-            decodeMetrics(profilePrefs.getString(bottomKey, null), cfg.bottomStripMetrics)
+            decodeMetricsNullable(profilePrefs.getString(bottomKey, null))
         } else {
-            cfg.bottomStripMetrics.take(BottomStripMetric.MAX_STRIP_METRICS)
+            emptySlotRow()
         }
 
         return ProfileCycleConfig(
@@ -175,32 +178,39 @@ class PhaseFieldsActivity : Activity() {
         profilePrefs.edit()
             .putString("style_${profile.key}", config.style.name)
             .putString("angles_${profile.key}", config.angleMode.name)
-            .putString("top_${profile.key}", config.topMetrics.joinToString(",") { it.name })
-            .putString("bottom_${profile.key}", config.bottomMetrics.joinToString(",") { it.name })
+            .putString("top_${profile.key}", config.topMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
+            .putString("bottom_${profile.key}", config.bottomMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
             .apply()
     }
 
-    private fun syncProfileToPrefs(profile: RideProfile, config: ProfileCycleConfig) {
+    private fun syncProfileToPrefs(config: ProfileCycleConfig) {
         prefs.dynamicCycleStyle = config.style
         prefs.angleDisplayMode = config.angleMode
         config.topMetrics.forEachIndexed { idx, metric ->
-            prefs.setStripSlotMetric(isTopRow = true, slotIndex = idx, metric = metric)
+            if (metric != null) {
+                prefs.setStripSlotMetric(isTopRow = true, slotIndex = idx, metric = metric)
+            }
         }
         config.bottomMetrics.forEachIndexed { idx, metric ->
-            prefs.setStripSlotMetric(isTopRow = false, slotIndex = idx, metric = metric)
+            if (metric != null) {
+                prefs.setStripSlotMetric(isTopRow = false, slotIndex = idx, metric = metric)
+            }
         }
     }
 
-    private fun decodeMetrics(raw: String?, fallback: List<BottomStripMetric>): List<BottomStripMetric> {
-        if (raw.isNullOrBlank()) return fallback.take(BottomStripMetric.MAX_STRIP_METRICS)
-        val parsed = raw.split(",").mapNotNull { token ->
-            runCatching { BottomStripMetric.valueOf(token.trim()) }.getOrNull()
+    private fun decodeMetricsNullable(raw: String?): List<BottomStripMetric?> {
+        if (raw.isNullOrBlank()) return emptySlotRow()
+        val tokens = raw.split(",").map { it.trim() }
+        val result = MutableList<BottomStripMetric?>(BottomStripMetric.MAX_STRIP_METRICS) { null }
+        for (i in 0 until BottomStripMetric.MAX_STRIP_METRICS) {
+            val token = tokens.getOrNull(i) ?: EMPTY_TOKEN
+            result[i] = if (token.isEmpty() || token == EMPTY_TOKEN) {
+                null
+            } else {
+                runCatching { BottomStripMetric.valueOf(token) }.getOrNull()
+            }
         }
-        return if (parsed.isNotEmpty()) {
-            parsed.distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
-        } else {
-            fallback.take(BottomStripMetric.MAX_STRIP_METRICS)
-        }
+        return result
     }
 
     private fun selectProfileDebounced(profile: RideProfile) {
@@ -209,7 +219,7 @@ class PhaseFieldsActivity : Activity() {
         val action = Runnable {
             profilePrefs.edit().putString("active_profile", profile.key).apply()
             val config = loadProfileCycleConfig(profile)
-            syncProfileToPrefs(profile, config)
+            syncProfileToPrefs(config)
         }
         pendingProfileApply = action
         debounceHandler.postDelayed(action, 500L)
@@ -562,8 +572,8 @@ class PhaseFieldsActivity : Activity() {
                 val profileCfg = loadProfileCycleConfig(activeProfile)
                 addHeaderWithCycleTabs(
                     root = root,
-                    title = if (es) "Gráfico" else "Chart",
-                    subtitle = "${activeProfile.label(es)} · ${if (es) "Estilo del ciclo I/D" else "L/R cycle style"}",
+                    title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
+                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, active),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, neutral),
@@ -607,8 +617,8 @@ class PhaseFieldsActivity : Activity() {
                 val profileCfg = loadProfileCycleConfig(activeProfile)
                 addHeaderWithCycleTabs(
                     root = root,
-                    title = if (es) "Grados" else "Degrees",
-                    subtitle = "${activeProfile.label(es)} · ${if (es) "Arcos y cotas del perfil" else "Arcs and labels for profile"}",
+                    title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
+                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, neutral),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, active),
@@ -652,8 +662,8 @@ class PhaseFieldsActivity : Activity() {
                 val profileCfg = loadProfileCycleConfig(activeProfile)
                 addHeaderWithCycleTabs(
                     root = root,
-                    title = if (es) "Filas" else "Rows",
-                    subtitle = "${activeProfile.label(es)} · ${if (es) "Arriba y abajo" else "Top and bottom"}",
+                    title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
+                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, neutral),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, neutral),
@@ -721,10 +731,23 @@ class PhaseFieldsActivity : Activity() {
 
             addFull(bodyText(subtitle, quiet = true).apply {
                 textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, 0, 0, dpi(3))
+            })
+
+            addFull(bodyText(
+                if (es) {
+                    "1. Selecciona cada perfil que vayas a utilizar.\n2. Asigna gráfico, grados y campos para cada fila."
+                } else {
+                    "1. Select each profile you plan to use.\n2. Assign chart, degrees, and fields for each row."
+                },
+                quiet = true,
+            ).apply {
+                textSize = 10.5f
+                maxLines = 2
+                setLineSpacing(dp(1f), 1f)
                 setPadding(0, 0, 0, dpi(6))
             })
 
-            // 1. Selector de perfil arriba del todo (Rodillo / Carretera / Gravel / MTB)
             val rowA = LinearLayout(this@PhaseFieldsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, 0, 0, dpi(4))
@@ -736,13 +759,13 @@ class PhaseFieldsActivity : Activity() {
             RideProfile.entries.forEachIndexed { idx, profile ->
                 val selected = profile == activeProfile
                 val btn = modernButton(
-                    text = profile.label(es),
+                    text = "${profile.label(es)} [${profile.badge(es)}]",
                     selected = selected,
                     accent = accent,
                 ) {
                     selectProfileDebounced(profile)
                 }.apply {
-                    textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                     minWidth = 0; minimumWidth = 0; minimumHeight = 0
                     setPadding(dpi(4), dpi(3), dpi(4), dpi(3))
                     setTextColor(if (selected) Color.WHITE else labelColor)
@@ -755,7 +778,6 @@ class PhaseFieldsActivity : Activity() {
             addFull(rowA)
             addFull(rowB)
 
-            // 2. Sub-pestañas del perfil seleccionado: Gráfico · Grados · Filas
             val barFrame = LinearLayout(this@PhaseFieldsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
@@ -992,7 +1014,7 @@ class PhaseFieldsActivity : Activity() {
                             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                         })
                         addView(TextView(this@PhaseFieldsActivity).apply {
-                            text = metric?.let { metricLabel(it, es) } ?: (if (es) "Sin asignar" else "Unassigned")
+                            text = metric?.let { metricLabel(it, es) } ?: "—"
                             textSize = 11.5f
                             typeface = Typeface.DEFAULT
                             setTextColor(labelColor)
@@ -1022,10 +1044,33 @@ class PhaseFieldsActivity : Activity() {
         val safeSlot = (if (editingTopStrip) activeTopSlot else activeBottomSlot)
             .coerceIn(0, BottomStripMetric.MAX_STRIP_METRICS - 1)
         val currentSlotMetric = activeRow.getOrNull(safeSlot)
-        val usedElsewhere = buildSet {
-            activeRow.forEachIndexed { idx, m -> if (idx != safeSlot) add(m) }
-            addAll(otherRow)
+        val usedElsewhere: Set<BottomStripMetric> = buildSet {
+            activeRow.forEachIndexed { idx, m -> if (idx != safeSlot && m != null) add(m) }
+            otherRow.filterNotNull().forEach { add(it) }
         }
+
+        // Opción para dejar la casilla vacía ("—")
+        root.addCard(flatCard(highlight = false, night = night).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            addFull(
+                compactOptionRow(
+                    label = if (es) "— · Sin asignar" else "— · Unassigned",
+                    selected = currentSlotMetric == null,
+                    accent = accent,
+                    labelColor = labelColor,
+                ) {
+                    val updatedActive = activeRow.toMutableList().apply {
+                        while (size < BottomStripMetric.MAX_STRIP_METRICS) add(null)
+                        set(safeSlot, null)
+                    }
+                    val newTop = if (editingTopStrip) updatedActive else cfgTop
+                    val newBottom = if (editingTopStrip) cfgBottom else updatedActive
+                    val updatedCfg = profileCfg.copy(topMetrics = newTop, bottomMetrics = newBottom)
+                    saveProfileCycleConfig(activeProfile, updatedCfg)
+                    renderScreen()
+                },
+            )
+        }, bottomMarginDp = 4)
 
         BottomStripMetric.grouped().forEach { (group, metrics) ->
             val available = metrics.filter { it == currentSlotMetric || it !in usedElsewhere }
@@ -1047,7 +1092,7 @@ class PhaseFieldsActivity : Activity() {
                             labelColor = labelColor,
                         ) {
                             val updatedActive = activeRow.toMutableList().apply {
-                                while (size < BottomStripMetric.MAX_STRIP_METRICS) add(metric)
+                                while (size < BottomStripMetric.MAX_STRIP_METRICS) add(null)
                                 set(safeSlot, metric)
                             }
                             val newTop = if (editingTopStrip) updatedActive else cfgTop
@@ -1165,5 +1210,6 @@ class PhaseFieldsActivity : Activity() {
         const val EXTRA_FOCUS_SECTION = "extra_focus_section"
         const val SECTION_DYNAMIC_CYCLE = "section_dynamic_cycle"
         const val SECTION_DYNAMIC_FIELD = "section_dynamic_field"
+        private const val EMPTY_TOKEN = "NONE"
     }
 }
