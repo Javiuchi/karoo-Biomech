@@ -701,6 +701,8 @@ class PhaseFieldsActivity : Activity() {
         es: Boolean,
     ) {
         val activeColor = accentActive(night)
+        val profileHighlightBorder = mutedHighlightBorder(night)
+        val configuredDotColor = skyBlueLabel(night)
 
         // Recuadro 1: Título, badge y 2 líneas guía
         root.addCard(flatCard(highlight = true, night = night).apply {
@@ -749,7 +751,7 @@ class PhaseFieldsActivity : Activity() {
             )
         }, bottomMarginDp = 4)
 
-        // Recuadro 2: Selector de perfiles
+        // Recuadro 2: Selector de perfiles (Nivel 1: marco limpio en activo, punto discreto si tiene campos)
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             val rowA = LinearLayout(this@PhaseFieldsActivity).apply {
@@ -761,11 +763,12 @@ class PhaseFieldsActivity : Activity() {
             }
             RideProfile.entries.forEachIndexed { idx, profile ->
                 val selected = profile == activeProfile
-                val hasFields = !selected && profileHasAssignedFields(profile)
+                val hasFields = profileHasAssignedFields(profile)
+                val marker = if (hasFields) " •" else ""
                 val btn = modernButton(
-                    text = "${profile.label(es)} [${profile.badge(es)}]",
-                    selected = selected,
-                    accent = accent,
+                    text = "${profile.label(es)} [${profile.badge(es)}]$marker",
+                    selected = false,
+                    accent = profileHighlightBorder,
                 ) {
                     selectProfileDebounced(profile)
                 }.apply {
@@ -777,26 +780,21 @@ class PhaseFieldsActivity : Activity() {
                         cornerRadius = dp(6f)
                         setColor(
                             when {
-                                selected -> accent
-                                hasFields && night -> Color.rgb(24, 42, 64)
-                                hasFields -> Color.rgb(228, 238, 248)
-                                night -> Color.rgb(20, 28, 42)
-                                else -> Color.rgb(240, 244, 249)
+                                selected && night -> Color.rgb(22, 36, 54)
+                                selected -> Color.rgb(224, 236, 248)
+                                night -> Color.rgb(17, 23, 35)
+                                else -> Color.rgb(242, 245, 250)
                             },
                         )
                         setStroke(
-                            if (selected || hasFields) max(2, dpi(2)) else max(1, dpi(1)),
-                            when {
-                                selected -> accent
-                                hasFields -> mutedHighlightBorder(night)
-                                else -> mutedCardBorder(night)
-                            },
+                            if (selected) max(2, dpi(2)) else max(1, dpi(1)),
+                            if (selected) profileHighlightBorder else mutedCardBorder(night),
                         )
                     }
                     setTextColor(
                         when {
-                            selected -> Color.WHITE
-                            hasFields -> skyBlueLabel(night)
+                            selected -> configuredDotColor
+                            hasFields -> configuredDotColor
                             else -> labelColor
                         },
                     )
@@ -810,7 +808,7 @@ class PhaseFieldsActivity : Activity() {
             addFull(rowB)
         }, bottomMarginDp = 4)
 
-        // Recuadro 3: Sub-pestañas del perfil seleccionado
+        // Recuadro 3: Sub-pestañas subordinadas (Nivel 2: aquí manda el relleno sólido en la activa)
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(6), dpi(5), dpi(6), dpi(5))
             val barFrame = LinearLayout(this@PhaseFieldsActivity).apply {
