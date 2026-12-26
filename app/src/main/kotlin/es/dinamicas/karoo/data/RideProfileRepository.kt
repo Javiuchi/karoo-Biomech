@@ -129,8 +129,10 @@ class RideProfileRepository(
             .putString("cycle_top_${profile.key}", config.topSlots.joinToString(","))
             .putString("cycle_bottom_${profile.key}", config.bottomSlots.joinToString(","))
             .apply()
-        val updated = _configs.value.toMutableMap().apply { put(profile, config) }
-        _configs.value = updated
+        val updated: MutableMap<RideProfile, CycleSlotsConfig> =
+            _configs.value.toMutableMap()
+        updated[profile] = config
+        _configs.value = updated.toMap()
     }
 
     fun setActiveProfileImmediate(profile: RideProfile) {
