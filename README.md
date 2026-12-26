@@ -182,6 +182,14 @@ Junto con la extensión, el repositorio incluye una **página web de transformac
 
 ---
 
+## Apoyo al proyecto
+
+**Karoo Biomech** es gratuita y de uso libre. Si te resulta útil en ruta o te ahorra tiempo con el flujo de Garmin Connect, puedes invitarme a un café de forma totalmente voluntaria:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-inv%C3%ADtame%20a%20un%20caf%C3%A9-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/javiuchi)
+
+---
+
 ## Compilación
 
 - **Requisitos:** JDK 17, Android SDK (`compileSdk 34`, `minSdk 26`), `io.hammerhead:karoo-ext:1.1.9` y `libs/android_antlib_4-16-0.aar`.
