@@ -56,7 +56,11 @@ class MainActivity : Activity() {
         val btnH = dpi(68)
         val gap = dpi(6)
 
-        fun equalMenuButton(label: String, accent: Int = Color.rgb(0, 229, 255), onClick: () -> Unit): Button =
+        fun equalMenuButton(
+            label: String,
+            accent: Int = Color.rgb(0, 229, 255),
+            onClick: () -> Unit,
+        ): Button =
             modernButton(text = label, selected = false, accent = accent, onClick = onClick).apply {
                 minWidth = 0
                 minimumWidth = 0
@@ -75,33 +79,44 @@ class MainActivity : Activity() {
                 setTextColor(uiTheme().text)
             }
 
+        // Fila 1: 1. Idioma / Language | 2. Vinculación dispositivo / Device pairing
         val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, gap)
         }
         row1.addView(
-            equalMenuButton(languageButtonLabel(Prefs(this).appLanguage, es), accent = Color.rgb(138, 186, 232)) {
+            equalMenuButton(
+                languageButtonLabel(Prefs(this).appLanguage, es),
+                accent = Color.rgb(138, 186, 232),
+            ) {
                 showLanguageDialog(es)
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
+            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+        )
+        menuCard.addFull(row1)
+
+        // Fila 2: Dinámica bilateral | Ciclo Dinámico
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, gap)
+        }
+        row2.addView(
             equalMenuButton(if (es) "Dinámica bilateral" else "Bilateral dynamics") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_FIELD),
                 )
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
-        menuCard.addFull(row1)
-
-        val row2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, gap)
-        }
         row2.addView(
             equalMenuButton(if (es) "Ciclo Dinámico" else "Dynamic Cycle") {
                 startActivity(
@@ -109,29 +124,24 @@ class MainActivity : Activity() {
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_CYCLE),
                 )
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
-        )
-        row2.addView(
-            equalMenuButton(if (es) "Alertas" else "Alerts", accent = Color.rgb(255, 145, 0)) {
-                startActivity(Intent(this, WarningsActivity::class.java))
-            },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
         menuCard.addFull(row2)
 
+        // Fila 3: Alertas | Actividades
         val row3 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         row3.addView(
-            equalMenuButton(if (es) "Actividades" else "Rides", accent = Color.rgb(0, 230, 118)) {
-                startActivity(Intent(this, ActivitiesActivity::class.java))
+            equalMenuButton(if (es) "Alertas" else "Alerts", accent = Color.rgb(255, 145, 0)) {
+                startActivity(Intent(this, WarningsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row3.addView(
-            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
-                startActivity(Intent(this, SettingsActivity::class.java))
+            equalMenuButton(if (es) "Actividades" else "Rides", accent = Color.rgb(0, 230, 118)) {
+                startActivity(Intent(this, ActivitiesActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )

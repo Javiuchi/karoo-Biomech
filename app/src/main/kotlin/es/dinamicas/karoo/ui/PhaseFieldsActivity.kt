@@ -10,6 +10,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -41,6 +43,33 @@ private enum class PhaseScreen {
     CYCLE_STRIPS,
 }
 
+private enum class RideProfileMode(
+    val key: String,
+    val badgeEs: String,
+    val badgeEn: String,
+) {
+    INDOOR("indoor", "ROD", "ROLL"),
+    ROAD("road", "CAR", "ROAD"),
+    GRAVEL("gravel", "GRV", "GRVL"),
+    MTB("mtb", "MTB", "MTB");
+
+    fun label(es: Boolean): String = when (this) {
+        INDOOR -> if (es) "Rodillo" else "Indoor"
+        ROAD -> if (es) "Carretera" else "Road"
+        GRAVEL -> "Gravel"
+        MTB -> "MTB"
+    }
+
+    fun badge(es: Boolean): String = if (es) badgeEs else badgeEn
+
+    fun next(): RideProfileMode = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromKey(raw: String?): RideProfileMode =
+            entries.firstOrNull { it.key == raw } ?: ROAD
+    }
+}
+
 class PhaseFieldsActivity : Activity() {
     private lateinit var prefs: Prefs
     private var currentScreen: PhaseScreen = PhaseScreen.ROOT
@@ -48,8 +77,16 @@ class PhaseFieldsActivity : Activity() {
     private var editingTopStrip: Boolean = true
     private var activeTopSlot: Int = 0
     private var activeBottomSlot: Int = 0
+    private var activeProfile: RideProfileMode = RideProfileMode.ROAD
     private var scrollView: ScrollView? = null
     private var pendingScrollY: Int = 0
+
+    private val debounceHandler = Handler(Looper.getMainLooper())
+    private var pendingProfileApply: Runnable? = null
+
+    private val profilePrefs by lazy {
+        getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Prefs.wrapContext(newBase))
@@ -61,6 +98,7 @@ class PhaseFieldsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        activeProfile = RideProfileMode.fromKey(profilePrefs.getString("active_profile", null))
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
         currentScreen = when (focusMode) {
             SECTION_DYNAMIC_FIELD -> PhaseScreen.FIELD_CONFIGS_HUB
@@ -68,6 +106,11 @@ class PhaseFieldsActivity : Activity() {
             else -> PhaseScreen.ROOT
         }
         renderScreen(resetScroll = true)
+    }
+
+    override fun onDestroy() {
+        pendingProfileApply?.let { debounceHandler.removeCallbacks(it) }
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
@@ -115,6 +158,66 @@ class PhaseFieldsActivity : Activity() {
                 scroll.scrollTo(0, min(prevY, maxY))
             }
         }
+    }
+
+    private fun loadProfileStrips(
+        profile: RideProfileMode,
+        fallbackTop: List<BottomStripMetric>,
+        fallbackBottom: List<BottomStripMetric>,
+    ): Pair<List<BottomStripMetric>, List<BottomStripMetric>> {
+        val topKey = "top_${profile.key}"
+        val bottomKey = "bottom_${profile.key}"
+        if (!profilePrefs.contains(topKey) && !profilePrefs.contains(bottomKey)) {
+            val safeTop = fallbackTop.take(BottomStripMetric.MAX_STRIP_METRICS)
+            val safeBottom = fallbackBottom.take(BottomStripMetric.MAX_STRIP_METRICS)
+            saveProfileStrips(profile, safeTop, safeBottom)
+            return safeTop to safeBottom
+        }
+        val top = decodeMetrics(profilePrefs.getString(topKey, null), fallbackTop)
+        val bottom = decodeMetrics(profilePrefs.getString(bottomKey, null), fallbackBottom)
+        return top to bottom
+    }
+
+    private fun saveProfileStrips(
+        profile: RideProfileMode,
+        top: List<BottomStripMetric>,
+        bottom: List<BottomStripMetric>,
+    ) {
+        profilePrefs.edit()
+            .putString("top_${profile.key}", top.joinToString(",") { it.name })
+            .putString("bottom_${profile.key}", bottom.joinToString(",") { it.name })
+            .apply()
+    }
+
+    private fun decodeMetrics(raw: String?, fallback: List<BottomStripMetric>): List<BottomStripMetric> {
+        if (raw.isNullOrBlank()) return fallback.take(BottomStripMetric.MAX_STRIP_METRICS)
+        val parsed = raw.split(",").mapNotNull { token ->
+            runCatching { BottomStripMetric.valueOf(token.trim()) }.getOrNull()
+        }
+        return if (parsed.size == BottomStripMetric.MAX_STRIP_METRICS) {
+            parsed
+        } else {
+            fallback.take(BottomStripMetric.MAX_STRIP_METRICS)
+        }
+    }
+
+    private fun selectProfileDebounced(profile: RideProfileMode) {
+        activeProfile = profile
+        pendingProfileApply?.let { debounceHandler.removeCallbacks(it) }
+        val action = Runnable {
+            profilePrefs.edit().putString("active_profile", profile.key).apply()
+            val currentCfg = prefs.phaseDisplayConfig()
+            val (top, bottom) = loadProfileStrips(profile, currentCfg.topStripMetrics, currentCfg.bottomStripMetrics)
+            top.forEachIndexed { idx, metric ->
+                prefs.setStripSlotMetric(isTopRow = true, slotIndex = idx, metric = metric)
+            }
+            bottom.forEachIndexed { idx, metric ->
+                prefs.setStripSlotMetric(isTopRow = false, slotIndex = idx, metric = metric)
+            }
+        }
+        pendingProfileApply = action
+        debounceHandler.postDelayed(action, 500L)
+        renderScreen()
     }
 
     private fun accentNeutral(night: Boolean): Int =
@@ -237,7 +340,7 @@ class PhaseFieldsActivity : Activity() {
                 addNavCard(
                     root = root,
                     title = if (es) "Ciclo dinámico" else "Dynamic cycle",
-                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
+                    subtitle = if (es) "Gráfico · Grados · Filas (${activeProfile.badge(es)})" else "Chart · Degrees · Rows (${activeProfile.badge(es)})",
                     accent = neutral,
                     es = es,
                 ) { navigate(PhaseScreen.CYCLE_STYLE) }
@@ -472,6 +575,7 @@ class PhaseFieldsActivity : Activity() {
                     active = PhaseScreen.CYCLE_STYLE,
                     night = night,
                 )
+                addProfileTabsCard(root, active, labelColor, night, es)
                 root.addCard(flatCard(highlight = false, night = night).apply {
                     setPadding(dpi(8), dpi(5), dpi(8), dpi(5))
                     DynamicCycleStyle.entries.forEach { st ->
@@ -510,6 +614,7 @@ class PhaseFieldsActivity : Activity() {
                     active = PhaseScreen.CYCLE_ANGLES,
                     night = night,
                 )
+                addProfileTabsCard(root, active, labelColor, night, es)
                 root.addCard(flatCard(highlight = false, night = night).apply {
                     setPadding(dpi(8), dpi(5), dpi(8), dpi(5))
                     AngleDisplayMode.entries.forEach { mode ->
@@ -548,10 +653,16 @@ class PhaseFieldsActivity : Activity() {
                     active = PhaseScreen.CYCLE_STRIPS,
                     night = night,
                 )
+                addProfileTabsCard(root, active, labelColor, night, es)
+                val (profileTop, profileBottom) = loadProfileStrips(
+                    profile = activeProfile,
+                    fallbackTop = cfg.topStripMetrics,
+                    fallbackBottom = cfg.bottomStripMetrics,
+                )
                 buildStripSwitcherAndList(
                     root = root,
-                    cfgTop = cfg.topStripMetrics,
-                    cfgBottom = cfg.bottomStripMetrics,
+                    cfgTop = profileTop,
+                    cfgBottom = profileBottom,
                     accent = active,
                     labelColor = labelColor,
                     night = night,
@@ -560,6 +671,72 @@ class PhaseFieldsActivity : Activity() {
             }
         }
         return root
+    }
+
+    private fun addProfileTabsCard(
+        root: LinearLayout,
+        accent: Int,
+        labelColor: Int,
+        night: Boolean,
+        es: Boolean,
+    ) {
+        root.addCard(flatCard(highlight = false, night = night).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            val header = LinearLayout(this@PhaseFieldsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dpi(6))
+            }
+            header.addView(
+                bodyText(if (es) "Perfiles · Rotatorio (500 ms)" else "Profiles · Rotary (500 ms)", quiet = true).apply {
+                    textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            header.addView(
+                TextView(this@PhaseFieldsActivity).apply {
+                    text = activeProfile.badge(es)
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(if (night) Color.rgb(132, 210, 255) else Color.rgb(24, 96, 168))
+                    setPadding(dpi(7), dpi(2), dpi(7), dpi(2))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(if (night) Color.rgb(24, 52, 82) else Color.rgb(220, 234, 248))
+                    }
+                },
+            )
+            addFull(header)
+
+            val rowA = LinearLayout(this@PhaseFieldsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, dpi(4))
+            }
+            val rowB = LinearLayout(this@PhaseFieldsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            RideProfileMode.entries.forEachIndexed { idx, profile ->
+                val btn = modernButton(
+                    text = profile.label(es),
+                    selected = profile == activeProfile,
+                    accent = accent,
+                ) {
+                    selectProfileDebounced(profile)
+                }.apply {
+                    textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    minWidth = 0; minimumWidth = 0; minimumHeight = 0
+                    setPadding(dpi(4), dpi(3), dpi(4), dpi(3))
+                    setTextColor(if (profile == activeProfile) Color.WHITE else labelColor)
+                }
+                val lp = LinearLayout.LayoutParams(0, dpi(32), 1f).apply {
+                    if (idx % 2 == 0) rightMargin = dpi(3) else leftMargin = dpi(3)
+                }
+                if (idx < 2) rowA.addView(btn, lp) else rowB.addView(btn, lp)
+            }
+            addFull(rowA)
+            addFull(rowB)
+        }, bottomMarginDp = 4)
     }
 
     private fun addHeaderWithTabs(
@@ -818,6 +995,13 @@ class PhaseFieldsActivity : Activity() {
                             accent = accent,
                             labelColor = labelColor,
                         ) {
+                            val updatedActive = activeRow.toMutableList().apply {
+                                while (size < BottomStripMetric.MAX_STRIP_METRICS) add(metric)
+                                set(safeSlot, metric)
+                            }
+                            val newTop = if (editingTopStrip) updatedActive else cfgTop
+                            val newBottom = if (editingTopStrip) cfgBottom else updatedActive
+                            saveProfileStrips(activeProfile, newTop, newBottom)
                             prefs.setStripSlotMetric(
                                 isTopRow = editingTopStrip,
                                 slotIndex = safeSlot,

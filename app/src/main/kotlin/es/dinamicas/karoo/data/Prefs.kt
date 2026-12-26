@@ -15,6 +15,33 @@ enum class PageRotationMode { MANUAL_TAP, AUTO_LOOP }
 
 enum class DynamicCycleStyle { MINIMAL_ARC, FILLED_SECTOR, CONCENTRIC_HALO }
 
+enum class RideProfile(
+    val key: String,
+    val badgeEs: String,
+    val badgeEn: String,
+) {
+    INDOOR("indoor", "ROD", "ROLL"),
+    ROAD("road", "CAR", "ROAD"),
+    GRAVEL("gravel", "GRV", "GRVL"),
+    MTB("mtb", "MTB", "MTB");
+
+    fun label(es: Boolean): String = when (this) {
+        INDOOR -> if (es) "Rodillo" else "Indoor"
+        ROAD -> if (es) "Carretera" else "Road"
+        GRAVEL -> "Gravel"
+        MTB -> "MTB"
+    }
+
+    fun badge(es: Boolean): String = if (es) badgeEs else badgeEn
+
+    fun next(): RideProfile = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromKey(raw: String?): RideProfile =
+            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: ROAD
+    }
+}
+
 enum class AlertToneProfile(val label: String) {
     OFF("Sin tono"),
     TONE_A("Tono A · Doble agudo"),
@@ -181,6 +208,7 @@ data class PhaseDisplayConfig(
     val dynamicCycleStyle: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
     val dynamicFieldOrder: List<DynamicFieldId> = DynamicFieldId.DEFAULT_ORDER,
     val enabledDynamicFields: Set<DynamicFieldId> = DynamicFieldId.DEFAULT_ENABLED,
+    val activeRideProfile: RideProfile = RideProfile.ROAD,
     val topStripMetrics: List<BottomStripMetric> = emptyList(),
     val bottomStripMetrics: List<BottomStripMetric> = emptyList(),
     val powerAlertEnabled: Boolean = false,
@@ -192,6 +220,10 @@ data class PhaseDisplayConfig(
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
+
+    init {
+        migrateLegacyStripsIfNeeded()
+    }
 
     private fun toneFromKey(key: String, default: AlertToneProfile): AlertToneProfile =
         runCatching {
@@ -220,6 +252,13 @@ class Prefs(context: Context) {
     var currentRideId: Long
         get() = sp.getLong("current_ride_id", 0L)
         set(v) = sp.edit().putLong("current_ride_id", v).apply()
+
+    var activeRideProfile: RideProfile
+        get() = RideProfile.fromKey(sp.getString("active_ride_profile", RideProfile.ROAD.key))
+        set(v) {
+            sp.edit().putString("active_ride_profile", v.key).apply()
+            syncActiveProfileToLegacyStrips(v)
+        }
 
     var showNowPpRange: Boolean
         get() = sp.getBoolean("show_now_pp_range", true)
@@ -570,12 +609,58 @@ class Prefs(context: Context) {
         }
 
     var topStripMetrics: List<BottomStripMetric>
-        get() = stripMetricsFromKey("top_strip_metrics")
-        set(v) = saveStripMetrics("top_strip_metrics", v)
+        get() = stripMetricsForProfile(activeRideProfile, isTopRow = true)
+        set(v) = saveProfileStripMetrics(activeRideProfile, isTopRow = true, list = v)
 
     var bottomStripMetrics: List<BottomStripMetric>
-        get() = stripMetricsFromKey("bottom_strip_metrics")
-        set(v) = saveStripMetrics("bottom_strip_metrics", v)
+        get() = stripMetricsForProfile(activeRideProfile, isTopRow = false)
+        set(v) = saveProfileStripMetrics(activeRideProfile, isTopRow = false, list = v)
+
+    fun stripMetricsForProfile(profile: RideProfile, isTopRow: Boolean): List<BottomStripMetric> {
+        val key = profileStripKey(profile, isTopRow)
+        if (!sp.contains(key)) {
+            val fallback = if (isTopRow) defaultTopStrip(profile) else defaultBottomStrip(profile)
+            return fallback.distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
+        }
+        return stripMetricsFromKey(key)
+    }
+
+    fun saveProfileStripMetrics(profile: RideProfile, isTopRow: Boolean, list: List<BottomStripMetric>) {
+        val key = profileStripKey(profile, isTopRow)
+        saveStripMetrics(key, list)
+        if (profile == activeRideProfile) {
+            sp.edit().putString(if (isTopRow) "top_strip_metrics" else "bottom_strip_metrics", sp.getString(key, "")).apply()
+        }
+    }
+
+    private fun profileStripKey(profile: RideProfile, isTopRow: Boolean): String =
+        if (isTopRow) "top_strip_${profile.key}" else "bottom_strip_${profile.key}"
+
+    private fun syncActiveProfileToLegacyStrips(profile: RideProfile) {
+        val top = stripMetricsForProfile(profile, isTopRow = true)
+        val bottom = stripMetricsForProfile(profile, isTopRow = false)
+        sp.edit()
+            .putString("top_strip_metrics", top.joinToString(",") { it.name })
+            .putString("bottom_strip_metrics", bottom.joinToString(",") { it.name })
+            .apply()
+    }
+
+    private fun migrateLegacyStripsIfNeeded() {
+        val roadTopKey = profileStripKey(RideProfile.ROAD, isTopRow = true)
+        val roadBottomKey = profileStripKey(RideProfile.ROAD, isTopRow = false)
+        val editor = sp.edit()
+        var changed = false
+
+        if (!sp.contains(roadTopKey) && sp.contains("top_strip_metrics")) {
+            editor.putString(roadTopKey, sp.getString("top_strip_metrics", "") ?: "")
+            changed = true
+        }
+        if (!sp.contains(roadBottomKey) && sp.contains("bottom_strip_metrics")) {
+            editor.putString(roadBottomKey, sp.getString("bottom_strip_metrics", "") ?: "")
+            changed = true
+        }
+        if (changed) editor.apply()
+    }
 
     private fun stripMetricsFromKey(key: String): List<BottomStripMetric> {
         if (!sp.contains(key)) return emptyList()
@@ -593,8 +678,17 @@ class Prefs(context: Context) {
     }
 
     fun setStripSlotMetric(isTopRow: Boolean, slotIndex: Int, metric: BottomStripMetric) {
-        val key = if (isTopRow) "top_strip_metrics" else "bottom_strip_metrics"
-        val current = stripMetricsFromKey(key).toMutableList()
+        setProfileStripSlotMetric(activeRideProfile, isTopRow, slotIndex, metric)
+    }
+
+    fun setProfileStripSlotMetric(
+        profile: RideProfile,
+        isTopRow: Boolean,
+        slotIndex: Int,
+        metric: BottomStripMetric,
+    ) {
+        val key = profileStripKey(profile, isTopRow)
+        val current = stripMetricsForProfile(profile, isTopRow).toMutableList()
         while (current.size <= slotIndex && current.size < BottomStripMetric.MAX_STRIP_METRICS) {
             current.add(metric)
         }
@@ -608,7 +702,7 @@ class Prefs(context: Context) {
         } else {
             current.add(metric)
         }
-        saveStripMetrics(key, current)
+        saveProfileStripMetrics(profile, isTopRow, current)
     }
 
     fun setFieldEnabled(fieldId: DynamicFieldId, enabled: Boolean) {
@@ -648,6 +742,7 @@ class Prefs(context: Context) {
         dynamicCycleStyle = dynamicCycleStyle,
         dynamicFieldOrder = dynamicFieldOrder,
         enabledDynamicFields = enabledDynamicFields,
+        activeRideProfile = activeRideProfile,
         topStripMetrics = topStripMetrics,
         bottomStripMetrics = bottomStripMetrics,
         powerAlertEnabled = powerAlertEnabled,
@@ -660,6 +755,60 @@ class Prefs(context: Context) {
         const val LANG_SYSTEM = "system"
         const val LANG_EN = "en"
         const val LANG_ES = "es"
+
+        private fun defaultTopStrip(profile: RideProfile): List<BottomStripMetric> = when (profile) {
+            RideProfile.INDOOR -> listOf(
+                BottomStripMetric.POWER,
+                BottomStripMetric.POWER_3S,
+                BottomStripMetric.FTP_PCT,
+                BottomStripMetric.CADENCE,
+            )
+            RideProfile.ROAD -> listOf(
+                BottomStripMetric.POWER,
+                BottomStripMetric.POWER_3S,
+                BottomStripMetric.SPEED,
+                BottomStripMetric.DISTANCE,
+            )
+            RideProfile.GRAVEL -> listOf(
+                BottomStripMetric.POWER_3S,
+                BottomStripMetric.SPEED,
+                BottomStripMetric.ELEVATION,
+                BottomStripMetric.HEART_RATE,
+            )
+            RideProfile.MTB -> listOf(
+                BottomStripMetric.POWER_3S,
+                BottomStripMetric.HEART_RATE,
+                BottomStripMetric.ELEVATION,
+                BottomStripMetric.STAND_COUNT,
+            )
+        }
+
+        private fun defaultBottomStrip(profile: RideProfile): List<BottomStripMetric> = when (profile) {
+            RideProfile.INDOOR -> listOf(
+                BottomStripMetric.AVG_CADENCE,
+                BottomStripMetric.POSITION_PCT,
+                BottomStripMetric.HEART_RATE,
+                BottomStripMetric.TIME,
+            )
+            RideProfile.ROAD -> listOf(
+                BottomStripMetric.AVG_CADENCE,
+                BottomStripMetric.ELEVATION,
+                BottomStripMetric.GRADE,
+                BottomStripMetric.HEART_RATE,
+            )
+            RideProfile.GRAVEL -> listOf(
+                BottomStripMetric.AVG_CADENCE,
+                BottomStripMetric.GRADE,
+                BottomStripMetric.POSITION_PCT,
+                BottomStripMetric.TIME,
+            )
+            RideProfile.MTB -> listOf(
+                BottomStripMetric.AVG_CADENCE,
+                BottomStripMetric.POSITION_PCT,
+                BottomStripMetric.CADENCE,
+                BottomStripMetric.TIME,
+            )
+        }
 
         fun wrapContext(context: Context): Context {
             val lang = Prefs(context).appLanguage
