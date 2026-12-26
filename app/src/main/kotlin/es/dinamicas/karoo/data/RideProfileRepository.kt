@@ -58,16 +58,15 @@ class RideProfileRepository(
     private val legacyPrefs: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
 
-    private val _activeProfile: MutableStateFlow<RideProfile> =
-        MutableStateFlow(loadInitialActiveProfile())
+    private val _activeProfile = MutableStateFlow(loadInitialActiveProfile())
     val activeProfile: StateFlow<RideProfile> = _activeProfile.asStateFlow()
 
-    private val _configs: MutableStateFlow> =
-        MutableStateFlow(loadAllConfigs())
+    private val _configs = MutableStateFlow(loadAllConfigs())
     val configs: StateFlow> = _configs.asStateFlow()
 
-    private val _rotaryState: MutableStateFlow<ProfileRotaryState> =
-        MutableStateFlow(buildRotaryState(_activeProfile.value, _activeProfile.value, false))
+    private val _rotaryState = MutableStateFlow(
+        buildRotaryState(_activeProfile.value, _activeProfile.value, false),
+    )
     val rotaryState: StateFlow<ProfileRotaryState> = _rotaryState.asStateFlow()
 
     private var debounceJob: Job? = null
@@ -93,7 +92,8 @@ class RideProfileRepository(
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
 
-        return RideProfile.values().associateWith { profile ->
+        val map = LinkedHashMap<RideProfile, CycleSlotsConfig>()
+        for (profile in RideProfile.values()) {
             val defaultTop = if (profile == RideProfile.ROAD && legacyTop != null && legacyTop.size == 4) {
                 legacyTop
             } else {
@@ -117,22 +117,24 @@ class RideProfileRepository(
                 ?.takeIf { it.size == 4 }
                 ?: defaultBottom
 
-            CycleSlotsConfig(topSlots = top, bottomSlots = bottom)
+            map[profile] = CycleSlotsConfig(topSlots = top, bottomSlots = bottom)
         }
+        return map
     }
 
-    fun getConfig(profile: RideProfile): CycleSlotsConfig =
-        _configs.value[profile] ?: CycleSlotsConfig(defaultTopFor(profile), defaultBottomFor(profile))
+    fun getConfig(profile: RideProfile): CycleSlotsConfig {
+        val currentMap: Map<RideProfile, CycleSlotsConfig> = _configs.value
+        return currentMap[profile] ?: CycleSlotsConfig(defaultTopFor(profile), defaultBottomFor(profile))
+    }
 
     fun saveSlots(profile: RideProfile, config: CycleSlotsConfig) {
         prefs.edit()
             .putString("cycle_top_${profile.key}", config.topSlots.joinToString(","))
             .putString("cycle_bottom_${profile.key}", config.bottomSlots.joinToString(","))
             .apply()
-        val updated: MutableMap<RideProfile, CycleSlotsConfig> =
-            _configs.value.toMutableMap()
-        updated[profile] = config
-        _configs.value = updated.toMap()
+        val nextMap = LinkedHashMap<RideProfile, CycleSlotsConfig>(_configs.value)
+        nextMap[profile] = config
+        _configs.value = nextMap
     }
 
     fun setActiveProfileImmediate(profile: RideProfile) {
