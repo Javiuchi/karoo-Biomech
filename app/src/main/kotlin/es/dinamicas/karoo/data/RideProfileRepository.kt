@@ -1,4 +1,4 @@
-package es.dinamicas.karoo.v2.data
+package es.dinamicas.karoo.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -10,29 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class RideProfile(
-    val id: String,
-    val badgeEs: String,
-    val badgeEn: String
-) {
-    INDOOR("indoor", "ROD", "ROLL"),
-    ROAD("road", "CAR", "ROAD"),
-    GRAVEL("gravel", "GRV", "GRVL"),
-    MTB("mtb", "MTB", "MTB");
-
-    fun next(): RideProfile = entries[(ordinal + 1) % entries.size]
-
-    fun badge(isEnglish: Boolean): String = if (isEnglish) badgeEn else badgeEs
-
-    companion object {
-        fun fromId(id: String?): RideProfile =
-            entries.firstOrNull { it.id == id } ?: ROAD
-    }
-}
-
 data class CycleSlotsConfig(
     val topSlots: List<String>,
-    val bottomSlots: List<String>
+    val bottomSlots: List<String>,
 ) {
     fun withTopSlot(index: Int, metricKey: String): CycleSlotsConfig {
         val top = topSlots.toMutableList()
@@ -65,12 +45,12 @@ data class ProfileRotaryState(
     val activeProfile: RideProfile,
     val candidateProfile: RideProfile,
     val isDebouncing: Boolean,
-    val positionLabel: String
+    val positionLabel: String,
 )
 
 class RideProfileRepository(
     context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
 ) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_profiles", Context.MODE_PRIVATE)
@@ -78,34 +58,42 @@ class RideProfileRepository(
     private val legacyPrefs: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
 
-    private val _activeProfile = MutableStateFlow(loadInitialActiveProfile())
+    private val _activeProfile: MutableStateFlow<RideProfile> =
+        MutableStateFlow(loadInitialActiveProfile())
     val activeProfile: StateFlow<RideProfile> = _activeProfile.asStateFlow()
 
-    private val _configs = MutableStateFlow(loadAllConfigs())
+    private val _configs: MutableStateFlow> =
+        MutableStateFlow(loadAllConfigs())
     val configs: StateFlow> = _configs.asStateFlow()
 
-    private val _rotaryState = MutableStateFlow(buildRotaryState(_activeProfile.value, _activeProfile.value, false))
+    private val _rotaryState: MutableStateFlow<ProfileRotaryState> =
+        MutableStateFlow(buildRotaryState(_activeProfile.value, _activeProfile.value, false))
     val rotaryState: StateFlow<ProfileRotaryState> = _rotaryState.asStateFlow()
 
     private var debounceJob: Job? = null
 
     private fun loadInitialActiveProfile(): RideProfile {
         val saved = prefs.getString(KEY_ACTIVE_PROFILE, null)
+            ?: legacyPrefs.getString(KEY_ACTIVE_PROFILE, null)
         return if (saved != null) {
-            RideProfile.fromId(saved)
+            RideProfile.fromKey(saved)
         } else {
-            prefs.edit().putString(KEY_ACTIVE_PROFILE, RideProfile.ROAD.id).apply()
+            prefs.edit().putString(KEY_ACTIVE_PROFILE, RideProfile.ROAD.key).apply()
             RideProfile.ROAD
         }
     }
 
     private fun loadAllConfigs(): Map<RideProfile, CycleSlotsConfig> {
         val legacyTop = legacyPrefs.getString(KEY_LEGACY_TOP, null)
-            ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
         val legacyBottom = legacyPrefs.getString(KEY_LEGACY_BOTTOM, null)
-            ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
 
-        return RideProfile.entries.associateWith { profile ->
+        return RideProfile.values().associateWith { profile ->
             val defaultTop = if (profile == RideProfile.ROAD && legacyTop != null && legacyTop.size == 4) {
                 legacyTop
             } else {
@@ -117,12 +105,16 @@ class RideProfileRepository(
                 defaultBottomFor(profile)
             }
 
-            val top = prefs.getString("cycle_top_${profile.id}", null)
-                ?.split(",")?.map { it.trim() }?.takeIf { it.size == 4 }
+            val top = prefs.getString("cycle_top_${profile.key}", null)
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.takeIf { it.size == 4 }
                 ?: defaultTop
 
-            val bottom = prefs.getString("cycle_bottom_${profile.id}", null)
-                ?.split(",")?.map { it.trim() }?.takeIf { it.size == 4 }
+            val bottom = prefs.getString("cycle_bottom_${profile.key}", null)
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.takeIf { it.size == 4 }
                 ?: defaultBottom
 
             CycleSlotsConfig(topSlots = top, bottomSlots = bottom)
@@ -134,8 +126,8 @@ class RideProfileRepository(
 
     fun saveSlots(profile: RideProfile, config: CycleSlotsConfig) {
         prefs.edit()
-            .putString("cycle_top_${profile.id}", config.topSlots.joinToString(","))
-            .putString("cycle_bottom_${profile.id}", config.bottomSlots.joinToString(","))
+            .putString("cycle_top_${profile.key}", config.topSlots.joinToString(","))
+            .putString("cycle_bottom_${profile.key}", config.bottomSlots.joinToString(","))
             .apply()
         val updated = _configs.value.toMutableMap().apply { put(profile, config) }
         _configs.value = updated
@@ -143,7 +135,8 @@ class RideProfileRepository(
 
     fun setActiveProfileImmediate(profile: RideProfile) {
         debounceJob?.cancel()
-        prefs.edit().putString(KEY_ACTIVE_PROFILE, profile.id).apply()
+        prefs.edit().putString(KEY_ACTIVE_PROFILE, profile.key).apply()
+        legacyPrefs.edit().putString(KEY_ACTIVE_PROFILE, profile.key).apply()
         _activeProfile.value = profile
         _rotaryState.value = buildRotaryState(profile, profile, false)
     }
@@ -161,7 +154,8 @@ class RideProfileRepository(
         debounceJob = scope.launch {
             delay(debounceMs)
             val chosen = _rotaryState.value.candidateProfile
-            prefs.edit().putString(KEY_ACTIVE_PROFILE, chosen.id).apply()
+            prefs.edit().putString(KEY_ACTIVE_PROFILE, chosen.key).apply()
+            legacyPrefs.edit().putString(KEY_ACTIVE_PROFILE, chosen.key).apply()
             _activeProfile.value = chosen
             _rotaryState.value = buildRotaryState(chosen, chosen, false)
         }
@@ -170,35 +164,35 @@ class RideProfileRepository(
     private fun buildRotaryState(
         active: RideProfile,
         candidate: RideProfile,
-        debouncing: Boolean
+        debouncing: Boolean,
     ): ProfileRotaryState {
+        val all = RideProfile.values()
         val index = candidate.ordinal + 1
-        val total = RideProfile.entries.size
         return ProfileRotaryState(
             activeProfile = active,
             candidateProfile = candidate,
             isDebouncing = debouncing,
-            positionLabel = "$index/$total"
+            positionLabel = "$index/${all.size}",
         )
     }
 
     private fun defaultTopFor(profile: RideProfile): List<String> = when (profile) {
-        RideProfile.INDOOR -> listOf("PWR", "P3S", "FTP", "CAD")
-        RideProfile.ROAD -> listOf("PWR", "P3S", "SPD", "DIST")
-        RideProfile.GRAVEL -> listOf("P3S", "SPD", "ELEV", "HR")
-        RideProfile.MTB -> listOf("P3S", "HR", "ELEV", "STANDS")
+        RideProfile.INDOOR -> listOf("POWER", "POWER_3S", "FTP_PCT", "CADENCE")
+        RideProfile.ROAD -> listOf("POWER", "POWER_3S", "SPEED", "DISTANCE")
+        RideProfile.GRAVEL -> listOf("POWER_3S", "SPEED", "ELEVATION", "HEART_RATE")
+        RideProfile.MTB -> listOf("POWER_3S", "HEART_RATE", "ELEVATION", "STAND_COUNT")
     }
 
     private fun defaultBottomFor(profile: RideProfile): List<String> = when (profile) {
-        RideProfile.INDOOR -> listOf("CAVG", "STD_SIT", "HR", "TIME")
-        RideProfile.ROAD -> listOf("CAVG", "ELEV", "GRD", "HR")
-        RideProfile.GRAVEL -> listOf("CAVG", "GRD", "STD_SIT", "TIME")
-        RideProfile.MTB -> listOf("CAVG", "STD_SIT", "CAD", "TIME")
+        RideProfile.INDOOR -> listOf("AVG_CADENCE", "POSITION_PCT", "HEART_RATE", "TIME")
+        RideProfile.ROAD -> listOf("AVG_CADENCE", "ELEVATION", "GRADE", "HEART_RATE")
+        RideProfile.GRAVEL -> listOf("AVG_CADENCE", "GRADE", "POSITION_PCT", "TIME")
+        RideProfile.MTB -> listOf("AVG_CADENCE", "POSITION_PCT", "CADENCE", "TIME")
     }
 
     companion object {
         private const val KEY_ACTIVE_PROFILE = "active_ride_profile"
-        private const val KEY_LEGACY_TOP = "top_row"
-        private const val KEY_LEGACY_BOTTOM = "bottom_row"
+        private const val KEY_LEGACY_TOP = "top_strip_metrics"
+        private const val KEY_LEGACY_BOTTOM = "bottom_strip_metrics"
     }
 }
