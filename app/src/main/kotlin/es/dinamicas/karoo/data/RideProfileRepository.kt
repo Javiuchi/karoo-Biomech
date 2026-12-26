@@ -2,13 +2,8 @@ package es.dinamicas.karoo.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import android.os.Handler
+import android.os.Looper
 
 data class CycleSlotsConfig(
     val topSlots: List<String>,
@@ -50,7 +45,6 @@ data class ProfileRotaryState(
 
 class RideProfileRepository(
     context: Context,
-    private val scope: CoroutineScope,
 ) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_profiles", Context.MODE_PRIVATE)
@@ -58,18 +52,33 @@ class RideProfileRepository(
     private val legacyPrefs: SharedPreferences =
         context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
 
-    private val _activeProfile = MutableStateFlow(loadInitialActiveProfile())
-    val activeProfile: StateFlow<RideProfile> = _activeProfile.asStateFlow()
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingDebounceRunnable: Runnable? = null
 
-    private val _configs = MutableStateFlow(loadAllConfigs())
-    val configs: StateFlow> = _configs.asStateFlow()
+    private var currentActiveProfile: RideProfile = loadInitialActiveProfile()
+    private var currentConfigs: LinkedHashMap<RideProfile, CycleSlotsConfig> = loadAllConfigs()
+    private var currentRotaryState: ProfileRotaryState =
+        buildRotaryState(currentActiveProfile, currentActiveProfile, false)
 
-    private val _rotaryState = MutableStateFlow(
-        buildRotaryState(_activeProfile.value, _activeProfile.value, false),
-    )
-    val rotaryState: StateFlow<ProfileRotaryState> = _rotaryState.asStateFlow()
+    private val listeners = mutableSetOf<(ProfileRotaryState) -> Unit>()
 
-    private var debounceJob: Job? = null
+    fun addListener(listener: (ProfileRotaryState) -> Unit) {
+        listeners.add(listener)
+        listener(currentRotaryState)
+    }
+
+    fun removeListener(listener: (ProfileRotaryState) -> Unit) {
+        listeners.remove(listener)
+    }
+
+    fun activeProfileValue(): RideProfile = currentActiveProfile
+
+    fun rotaryStateValue(): ProfileRotaryState = currentRotaryState
+
+    private fun notifyListeners() {
+        val snapshot = currentRotaryState
+        listeners.toList().forEach { it(snapshot) }
+    }
 
     private fun loadInitialActiveProfile(): RideProfile {
         val saved = prefs.getString(KEY_ACTIVE_PROFILE, null)
@@ -82,7 +91,7 @@ class RideProfileRepository(
         }
     }
 
-    private fun loadAllConfigs(): Map<RideProfile, CycleSlotsConfig> {
+    private fun loadAllConfigs(): LinkedHashMap<RideProfile, CycleSlotsConfig> {
         val legacyTop = legacyPrefs.getString(KEY_LEGACY_TOP, null)
             ?.split(",")
             ?.map { it.trim() }
@@ -122,27 +131,25 @@ class RideProfileRepository(
         return map
     }
 
-    fun getConfig(profile: RideProfile): CycleSlotsConfig {
-        val currentMap: Map<RideProfile, CycleSlotsConfig> = _configs.value
-        return currentMap[profile] ?: CycleSlotsConfig(defaultTopFor(profile), defaultBottomFor(profile))
-    }
+    fun getConfig(profile: RideProfile): CycleSlotsConfig =
+        currentConfigs[profile] ?: CycleSlotsConfig(defaultTopFor(profile), defaultBottomFor(profile))
 
     fun saveSlots(profile: RideProfile, config: CycleSlotsConfig) {
         prefs.edit()
             .putString("cycle_top_${profile.key}", config.topSlots.joinToString(","))
             .putString("cycle_bottom_${profile.key}", config.bottomSlots.joinToString(","))
             .apply()
-        val nextMap = LinkedHashMap<RideProfile, CycleSlotsConfig>(_configs.value)
-        nextMap[profile] = config
-        _configs.value = nextMap
+        currentConfigs[profile] = config
     }
 
     fun setActiveProfileImmediate(profile: RideProfile) {
-        debounceJob?.cancel()
+        pendingDebounceRunnable?.let { handler.removeCallbacks(it) }
+        pendingDebounceRunnable = null
         prefs.edit().putString(KEY_ACTIVE_PROFILE, profile.key).apply()
         legacyPrefs.edit().putString(KEY_ACTIVE_PROFILE, profile.key).apply()
-        _activeProfile.value = profile
-        _rotaryState.value = buildRotaryState(profile, profile, false)
+        currentActiveProfile = profile
+        currentRotaryState = buildRotaryState(profile, profile, false)
+        notifyListeners()
     }
 
     /**
@@ -150,19 +157,21 @@ class RideProfileRepository(
      * No reinicia ANT+ ni toca grabaciones activas.
      */
     fun spinRotaryProfile(debounceMs: Long = 500L) {
-        val currentCandidate = _rotaryState.value.candidateProfile
-        val next = currentCandidate.next()
-        _rotaryState.value = buildRotaryState(_activeProfile.value, next, true)
+        val next = currentRotaryState.candidateProfile.next()
+        currentRotaryState = buildRotaryState(currentActiveProfile, next, true)
+        notifyListeners()
 
-        debounceJob?.cancel()
-        debounceJob = scope.launch {
-            delay(debounceMs)
-            val chosen = _rotaryState.value.candidateProfile
+        pendingDebounceRunnable?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable {
+            val chosen = currentRotaryState.candidateProfile
             prefs.edit().putString(KEY_ACTIVE_PROFILE, chosen.key).apply()
             legacyPrefs.edit().putString(KEY_ACTIVE_PROFILE, chosen.key).apply()
-            _activeProfile.value = chosen
-            _rotaryState.value = buildRotaryState(chosen, chosen, false)
+            currentActiveProfile = chosen
+            currentRotaryState = buildRotaryState(chosen, chosen, false)
+            notifyListeners()
         }
+        pendingDebounceRunnable = runnable
+        handler.postDelayed(runnable, debounceMs)
     }
 
     private fun buildRotaryState(
