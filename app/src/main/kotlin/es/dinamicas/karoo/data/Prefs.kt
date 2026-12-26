@@ -2,6 +2,8 @@ package es.dinamicas.karoo.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
+import java.util.Locale
 
 enum class PowerSecondaryMode { NONE, ONE_FTP_PCT, ONE_ZONE, TWO_BOTH }
 
@@ -195,6 +197,21 @@ class Prefs(context: Context) {
         runCatching {
             AlertToneProfile.valueOf(sp.getString(key, default.name)!!)
         }.getOrDefault(default)
+
+    var appLanguage: String
+        get() = when (sp.getString("app_language", LANG_SYSTEM)?.lowercase(Locale.US)) {
+            LANG_EN -> LANG_EN
+            LANG_ES -> LANG_ES
+            else -> LANG_SYSTEM
+        }
+        set(v) {
+            val normalized = when (v.lowercase(Locale.US)) {
+                LANG_EN -> LANG_EN
+                LANG_ES -> LANG_ES
+                else -> LANG_SYSTEM
+            }
+            sp.edit().putString("app_language", normalized).apply()
+        }
 
     var deviceNumber: Int
         get() = sp.getInt("ant_device_number", 0).coerceIn(0, 65535)
@@ -640,6 +657,21 @@ class Prefs(context: Context) {
     )
 
     companion object {
+        const val LANG_SYSTEM = "system"
+        const val LANG_EN = "en"
+        const val LANG_ES = "es"
+
+        fun wrapContext(context: Context): Context {
+            val lang = Prefs(context).appLanguage
+            if (lang == LANG_SYSTEM) return context
+            val locale = Locale.forLanguageTag(lang)
+            Locale.setDefault(locale)
+            val cfg = Configuration(context.resources.configuration)
+            cfg.setLocale(locale)
+            cfg.setLayoutDirection(locale)
+            return context.createConfigurationContext(cfg)
+        }
+
         private fun normalizeFieldOrder(items: List<DynamicFieldId>): List<DynamicFieldId> {
             val out = mutableListOf<DynamicFieldId>()
             items.forEach { if (!out.contains(it)) out.add(it) }

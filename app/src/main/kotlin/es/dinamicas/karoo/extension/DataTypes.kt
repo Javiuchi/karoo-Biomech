@@ -53,6 +53,9 @@ const val EXTRA_ROTATE_DIR = "rotate_dir"
 const val ACTION_TOGGLE_ALERT_MUTE = "es.dinamicas.karoo.action.TOGGLE_ALERT_MUTE"
 const val EXTRA_MUTE_CHANNEL_TYPE_ID = "mute_channel_type_id"
 
+private fun isSpanish(context: Context): Boolean =
+    Prefs.wrapContext(context).resources.configuration.locales[0]?.language == "es"
+
 class CycleRotaryPageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_CYCLE_ROTARY_PAGE) return
@@ -135,12 +138,14 @@ class MuteToggleDynamicsType(
             mutex.withLock {
                 val (w, h) = config.viewSize
                 if (w <= 8 || h <= 8) return
-                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                val localized = Prefs.wrapContext(context)
+                val es = isSpanish(localized)
+                val night = (localized.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                     Configuration.UI_MODE_NIGHT_YES
                 val t = Prefs(context).warningThresholds()
                 val configured = isRuleConfigured(channel, t)
                 val muted = AlertMuteState.isMuted(channel) || RideMuteSession.isSessionMuted()
-                val sig = "$w|$h|$night|$configured|$muted"
+                val sig = "$w|$h|$night|$configured|$muted|$es"
                 if (!force && sig == lastSig) return
 
                 val bmp = drawMuteBitmap(
@@ -149,6 +154,7 @@ class MuteToggleDynamicsType(
                     night = night,
                     configured = configured,
                     muted = muted,
+                    es = es,
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
@@ -190,6 +196,7 @@ class MuteToggleDynamicsType(
         night: Boolean,
         configured: Boolean,
         muted: Boolean,
+        es: Boolean,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -222,11 +229,11 @@ class MuteToggleDynamicsType(
         canvas.drawText(headerText, padX, headerBottomY, headerPaint)
 
         val lines = if (!configured) {
-            listOf("SIN REGLA", "SONORA")
+            if (es) listOf("SIN REGLA", "SONORA") else listOf("NO AUDIO", "RULE")
         } else if (muted) {
-            listOf("SONIDO", "OFF")
+            if (es) listOf("SONIDO", "OFF") else listOf("AUDIO", "OFF")
         } else {
-            listOf("SONIDO", "ON")
+            if (es) listOf("SONIDO", "ON") else listOf("AUDIO", "ON")
         }
 
         val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -234,7 +241,7 @@ class MuteToggleDynamicsType(
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val longestLine = lines.maxByOrNull { statusPaint.apply { textSize = heightPx * 0.28f }.measureText(it) } ?: "SONIDO"
+        val longestLine = lines.maxByOrNull { statusPaint.apply { textSize = heightPx * 0.28f }.measureText(it) } ?: "AUDIO"
         val sharedSize = fitTextSize(
             statusPaint,
             longestLine,
@@ -285,10 +292,12 @@ class SingleMetricDynamicsType(
             mutex.withLock {
                 val (w, h) = config.viewSize
                 if (w <= 8 || h <= 8) return
-                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                val localized = Prefs.wrapContext(context)
+                val es = isSpanish(localized)
+                val night = (localized.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                     Configuration.UI_MODE_NIGHT_YES
                 val metric = formatter(state)
-                val sig = "$w|$h|$night|${state.status}|${metric?.header}|${metric?.value}|${metric?.unit}"
+                val sig = "$w|$h|$night|${state.status}|${metric?.header}|${metric?.value}|${metric?.unit}|$es"
                 if (!force && sig == lastSig) return
 
                 val bmp = drawMetricBitmap(
@@ -297,6 +306,7 @@ class SingleMetricDynamicsType(
                     night = night,
                     status = state.status,
                     metric = metric,
+                    es = es,
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
@@ -343,6 +353,7 @@ class SingleMetricDynamicsType(
         night: Boolean,
         status: AntLinkStatus,
         metric: MetricText?,
+        es: Boolean,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -366,8 +377,8 @@ class SingleMetricDynamicsType(
         if (metric == null) {
             val statusText = when (status) {
                 AntLinkStatus.TRACKING -> "—"
-                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> "Buscando"
-                else -> "Inactivo"
+                AntLinkStatus.SEARCHING, AntLinkStatus.STARTING -> if (es) "Buscando" else "Searching"
+                else -> if (es) "Inactivo" else "Inactive"
             }
             val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = muted
@@ -549,10 +560,11 @@ class GraphicDynamicsType(
                 latestState = rawState
                 val nowMs = System.currentTimeMillis()
                 val stableState = if (config.preview) rawState else cache.stabilize(rawState, nowMs)
-                val density = context.resources.displayMetrics.scaledDensity
+                val localized = Prefs.wrapContext(context)
+                val density = localized.resources.displayMetrics.scaledDensity
                 val textPx = config.textSize * density
                 val (w, h) = config.viewSize
-                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                val night = (localized.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
                 val prefs = Prefs(context)
                 val cfg = prefs.phaseDisplayConfig()
                 val targetPageIndex = if (cfg.pageRotationMode == PageRotationMode.AUTO_LOOP) {
@@ -575,7 +587,7 @@ class GraphicDynamicsType(
                     botStripSig = botStripSig,
                     hrAlertEnabled = cfg.hrAlertEnabled,
                     hrMaxBpm = cfg.hrMaxBpm,
-                )
+                ) + "|" + prefs.appLanguage
 
                 if (!force && sig == lastRenderedSig) return
 
@@ -590,6 +602,7 @@ class GraphicDynamicsType(
                         phaseConfig = cfg,
                         thresholds = prefs.warningThresholds(),
                         activePageIndex = pageIdx,
+                        spanish = isSpanish(localized),
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bmp)
@@ -692,28 +705,43 @@ private fun formatDurationHm(seconds: Int?): String {
 }
 
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
+    val es = isSpanish(context)
     fun metric(id: String, header: String, f: (LiveState) -> MetricText?) =
         SingleMetricDynamicsType(extension, id, header, f)
+
+    val pcoL = if (es) "PCO I (mm)" else "PCO L (mm)"
+    val pcoR = if (es) "PCO D (mm)" else "PCO R (mm)"
+    val ppL = if (es) "FP I (ini/fin)" else "PP L (start/end)"
+    val ppR = if (es) "FP D (ini/fin)" else "PP R (start/end)"
+    val ppArcL = if (es) "ARCO FP I (°)" else "PP ARC L (°)"
+    val ppArcR = if (es) "ARCO FP D (°)" else "PP ARC R (°)"
+    val pppL = if (es) "PPP I (ini/fin)" else "PPP L (start/end)"
+    val pppR = if (es) "PPP D (ini/fin)" else "PPP R (start/end)"
+    val pppArcL = if (es) "ARCO PPP I (°)" else "PPP ARC L (°)"
+    val pppArcR = if (es) "ARCO PPP D (°)" else "PPP ARC R (°)"
+    val standTime = if (es) "TIEMPO DE PIE" else "STANDING TIME"
+    val standPct = if (es) "% DE PIE" else "% STANDING"
+
     return listOf(
         GraphicDynamicsType(extension, "dyn_bilateral_carousel", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "dyn_cycle_main", FieldKind.PHASE),
-        metric("dyn_pco_left", "PCO I (mm)") { formatPco("PCO I (mm)", it.avg3?.pcoLeftMm) },
-        metric("dyn_pco_right", "PCO D (mm)") { formatPco("PCO D (mm)", it.avg3?.pcoRightMm) },
-        metric("dyn_power_phase_left", "FP I (ini/fin)") { formatRange("FP I (ini/fin)", it.avg3?.ppLeft) },
-        metric("dyn_power_phase_right", "FP D (ini/fin)") { formatRange("FP D (ini/fin)", it.avg3?.ppRight) },
-        metric("dyn_power_phase_arc_left", "ARCO FP I (°)") { formatArc("ARCO FP I (°)", it.avg3?.ppLeft?.arc) },
-        metric("dyn_power_phase_arc_right", "ARCO FP D (°)") { formatArc("ARCO FP D (°)", it.avg3?.ppRight?.arc) },
-        metric("dyn_ppp_left", "PPP I (ini/fin)") { formatRange("PPP I (ini/fin)", it.avg3?.pppLeft) },
-        metric("dyn_ppp_right", "PPP D (ini/fin)") { formatRange("PPP D (ini/fin)", it.avg3?.pppRight) },
-        metric("dyn_ppp_arc_left", "ARCO PPP I (°)") { formatArc("ARCO PPP I (°)", it.avg3?.pppLeft?.arc) },
-        metric("dyn_ppp_arc_right", "ARCO PPP D (°)") { formatArc("ARCO PPP D (°)", it.avg3?.pppRight?.arc) },
-        metric("dyn_standing_time", "TIEMPO DE PIE") {
+        metric("dyn_pco_left", pcoL) { formatPco(pcoL, it.avg3?.pcoLeftMm) },
+        metric("dyn_pco_right", pcoR) { formatPco(pcoR, it.avg3?.pcoRightMm) },
+        metric("dyn_power_phase_left", ppL) { formatRange(ppL, it.avg3?.ppLeft) },
+        metric("dyn_power_phase_right", ppR) { formatRange(ppR, it.avg3?.ppRight) },
+        metric("dyn_power_phase_arc_left", ppArcL) { formatArc(ppArcL, it.avg3?.ppLeft?.arc) },
+        metric("dyn_power_phase_arc_right", ppArcR) { formatArc(ppArcR, it.avg3?.ppRight?.arc) },
+        metric("dyn_ppp_left", pppL) { formatRange(pppL, it.avg3?.pppLeft) },
+        metric("dyn_ppp_right", pppR) { formatRange(pppR, it.avg3?.pppRight) },
+        metric("dyn_ppp_arc_left", pppArcL) { formatArc(pppArcL, it.avg3?.pppLeft?.arc) },
+        metric("dyn_ppp_arc_right", pppArcR) { formatArc(pppArcR, it.avg3?.pppRight?.arc) },
+        metric("dyn_standing_time", standTime) {
             val s = it.ride?.standingS ?: return@metric null
-            MetricText(header = "TIEMPO DE PIE", value = formatDurationHm(s), unit = "h")
+            MetricText(header = standTime, value = formatDurationHm(s), unit = "h")
         },
-        metric("dyn_standing_time_pct", "% DE PIE") {
+        metric("dyn_standing_time_pct", standPct) {
             val pct = it.ride?.standingPct ?: return@metric null
-            MetricText(header = "% DE PIE", value = String.format(Locale.US, "%.1f", pct), unit = "%")
+            MetricText(header = standPct, value = String.format(Locale.US, "%.1f", pct), unit = "%")
         },
         MuteToggleDynamicsType(extension, AlertMuteChannel.POWER),
         MuteToggleDynamicsType(extension, AlertMuteChannel.HR),

@@ -5,11 +5,15 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
 import es.dinamicas.karoo.data.DynamicFieldId
+import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideMuteSession
 import timber.log.Timber
 
 @RequiresApi(Build.VERSION_CODES.N)
 class AlertasQuickTileService : TileService() {
+
+    private fun isSpanish(): Boolean =
+        Prefs.wrapContext(applicationContext).resources.configuration.locales[0]?.language == "es"
 
     override fun onStartListening() {
         super.onStartListening()
@@ -34,10 +38,15 @@ class AlertasQuickTileService : TileService() {
 
     private fun syncTileState() {
         val tile = qsTile ?: return
+        val es = isSpanish()
         val muted = isAnyDynamicMuted()
-        tile.label = "Alertas APK"
+        tile.label = if (es) "Alertas APK" else "APK Alerts"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (muted) "Silenciadas (sesión)" else "Activas"
+            tile.subtitle = if (muted) {
+                if (es) "Silenciadas (sesión)" else "Muted (session)"
+            } else {
+                if (es) "Activas" else "Active"
+            }
         }
         tile.state = if (muted) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
         tile.updateTile()

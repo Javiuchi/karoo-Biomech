@@ -1,6 +1,7 @@
 package es.dinamicas.karoo.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -17,9 +18,17 @@ import kotlin.math.max
 class MainActivity : Activity() {
     private lateinit var status: TextView
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Prefs.wrapContext(newBase))
+    }
+
+    private fun isSpanish(): Boolean =
+        resources.configuration.locales[0]?.language == "es"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val night = isNight()
+        val es = isSpanish()
         val root = vertical()
 
         val titleBorderColor = if (night) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
@@ -42,7 +51,7 @@ class MainActivity : Activity() {
         root.addCard(headerCard, bottomMarginDp = 10)
 
         val menuCard = cardContainer(accentBorder = false)
-        menuCard.addFull(sectionText("AJUSTES Y CAMPOS"))
+        menuCard.addFull(sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS"))
 
         val btnH = dpi(68)
         val gap = dpi(6)
@@ -72,13 +81,13 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row1.addView(
-            equalMenuButton("Vinculación dispositivo") {
+            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton("Dinámica bilateral") {
+            equalMenuButton(if (es) "Dinámica bilateral" else "Bilateral dynamics") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_FIELD),
@@ -94,7 +103,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row2.addView(
-            equalMenuButton("Ciclo Dinámico") {
+            equalMenuButton(if (es) "Ciclo Dinámico" else "Dynamic Cycle") {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_CYCLE),
@@ -103,7 +112,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row2.addView(
-            equalMenuButton("Alertas", accent = Color.rgb(255, 145, 0)) {
+            equalMenuButton(if (es) "Alertas" else "Alerts", accent = Color.rgb(255, 145, 0)) {
                 startActivity(Intent(this, WarningsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
@@ -115,10 +124,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         row3.addView(
-            equalMenuButton("Actividades", accent = Color.rgb(0, 230, 118)) {
+            equalMenuButton(if (es) "Actividades" else "Rides", accent = Color.rgb(0, 230, 118)) {
                 startActivity(Intent(this, ActivitiesActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f),
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
+        )
+        row3.addView(
+            equalMenuButton(languageButtonLabel(Prefs(this).appLanguage, es), accent = Color.rgb(138, 186, 232)) {
+                showLanguageDialog(es)
+            },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
         menuCard.addFull(row3)
 
@@ -131,6 +146,38 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun languageButtonLabel(lang: String, es: Boolean): String = when (lang) {
+        Prefs.LANG_EN -> if (es) "Idioma:\nEnglish" else "Language:\nEnglish"
+        Prefs.LANG_ES -> if (es) "Idioma:\nEspañol" else "Language:\nEspañol"
+        else -> if (es) "Idioma:\nAuto" else "Language:\nAuto"
+    }
+
+    private fun showLanguageDialog(es: Boolean) {
+        val prefs = Prefs(this)
+        val options = arrayOf(
+            if (es) "Automático (dispositivo)" else "Auto (device)",
+            "English",
+            "Español",
+        )
+        val values = arrayOf(Prefs.LANG_SYSTEM, Prefs.LANG_EN, Prefs.LANG_ES)
+        val checked = values.indexOf(prefs.appLanguage).coerceAtLeast(0)
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (es) "Idioma" else "Language")
+            .setSingleChoiceItems(options, checked) { dialog, which ->
+                val selected = values.getOrElse(which) { Prefs.LANG_SYSTEM }
+                if (selected != prefs.appLanguage) {
+                    prefs.appLanguage = selected
+                    dialog.dismiss()
+                    recreate()
+                } else {
+                    dialog.dismiss()
+                }
+            }
+            .setNegativeButton(if (es) "Cancelar" else "Cancel", null)
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
         refreshStatus()
@@ -139,10 +186,11 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val p = Prefs(this)
         val dn = p.deviceNumber
+        val es = isSpanish()
         status.text = if (dn == 0) {
-            "Pedales: sin vincular\n(elige medidor)"
+            if (es) "Pedales: sin vincular\n(elige medidor)" else "Pedals: unpaired\n(select meter)"
         } else {
-            "Pedales: ID ANT+ #$dn"
+            if (es) "Pedales: ID ANT+ #$dn" else "Pedals: ANT+ ID #$dn"
         }
     }
 }

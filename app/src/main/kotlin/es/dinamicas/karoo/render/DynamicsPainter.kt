@@ -52,12 +52,9 @@ class Theme(val night: Boolean) {
     val quiet = if (night) Color.rgb(186, 195, 208) else Color.rgb(52, 62, 76)
     val grid = if (night) Color.rgb(64, 82, 110) else Color.rgb(148, 160, 176)
 
-    // Marco exterior de los 4 campos de arriba y 4 de abajo (día y noche)
     val stripCardBorder = if (night) Color.rgb(114, 164, 214) else Color.rgb(58, 108, 162)
 
-    // FP: azul cobalto intenso en día / cian brillante en noche
     val phase = if (night) Color.rgb(0, 176, 255) else Color.rgb(0, 82, 204)
-    // PPP: fucsia/magenta oscuro en día (sin chocar con azul ni rojo) / amarillo neón en noche
     val peak = if (night) Color.rgb(255, 234, 0) else Color.rgb(186, 0, 150)
     val avgPhase = if (night) Color.rgb(41, 121, 255) else Color.rgb(13, 59, 140)
     val avgPeak = if (night) Color.rgb(255, 214, 0) else Color.rgb(142, 0, 114)
@@ -151,8 +148,9 @@ object DynamicsPainter {
         avgArc: Angles?,
         mode: ArcSecondaryMode,
         lengthPrefix: String,
+        avgPrefix: String,
     ): Pair<String, String> {
-        val avgStr = avgArc?.let { "MED: ${deg(it.arc)}" } ?: "MED: —"
+        val avgStr = avgArc?.let { "$avgPrefix: ${deg(it.arc)}" } ?: "$avgPrefix: —"
         val lenStr = currentArc?.let { "$lengthPrefix: ${deg(it.arc)}" } ?: "$lengthPrefix: —"
         return when (mode) {
             ArcSecondaryMode.NONE -> "" to ""
@@ -169,6 +167,15 @@ object DynamicsPainter {
         DynamicFieldId.TORQUE_EFFICIENCY -> PhasePageKind.TORQUE_EFFICIENCY
         DynamicFieldId.POWER_PHASE -> PhasePageKind.FP
         DynamicFieldId.PEAK_POWER_PHASE -> PhasePageKind.PPP
+    }
+
+    private fun pageHeader(page: PhasePageKind, spanish: Boolean): String = when (page) {
+        PhasePageKind.BALANCE -> if (spanish) "BALANCE (IZQ / DER)" else "BALANCE (L / R)"
+        PhasePageKind.PCO -> if (spanish) "PCO (IZQ / DER)" else "PCO (L / R)"
+        PhasePageKind.SMOOTHNESS -> if (spanish) "SUAVIDAD (IZQ / DER)" else "SMOOTHNESS (L / R)"
+        PhasePageKind.TORQUE_EFFICIENCY -> if (spanish) "EFICIENCIA PAR (IZQ / DER)" else "TORQUE EFF. (L / R)"
+        PhasePageKind.FP -> if (spanish) "FASE POTENCIA (IZQ / DER)" else "POWER PHASE (L / R)"
+        PhasePageKind.PPP -> if (spanish) "PICO POTENCIA (IZQ / DER)" else "PEAK PHASE (L / R)"
     }
 
     private fun muteChannelForPage(page: PhasePageKind): AlertMuteChannel? = when (page) {
@@ -209,10 +216,11 @@ object DynamicsPainter {
         return AlertChannelSoundState.SOUND_ON
     }
 
-    private fun metricHeaderLabel(metric: BottomStripMetric): String = when (metric) {
+    private fun metricHeaderLabel(metric: BottomStripMetric, spanish: Boolean): String = when (metric) {
         BottomStripMetric.FTP_PCT -> "FTP (%)"
-        BottomStripMetric.POSITION_PCT -> "PIE/SEN (%)"
-        BottomStripMetric.STAND_COUNT -> "DE PIE"
+        BottomStripMetric.POSITION_PCT -> if (spanish) "PIE/SEN (%)" else "STD/SIT (%)"
+        BottomStripMetric.STAND_COUNT -> if (spanish) "DE PIE" else "STANDS"
+        BottomStripMetric.TIME -> if (spanish) "TIEMPO (t)" else "TIME (t)"
         else -> if (metric.unit.isNotEmpty()) "${metric.tag} (${metric.unit})" else metric.tag
     }
 
@@ -360,13 +368,13 @@ object DynamicsPainter {
         else String.format(Locale.US, "%d:%02d", m, sec)
     }
 
-    fun statusMessage(status: AntLinkStatus): String? = when (status) {
+    fun statusMessage(status: AntLinkStatus, spanish: Boolean = true): String? = when (status) {
         AntLinkStatus.TRACKING -> null
-        AntLinkStatus.SEARCHING -> "Buscando pedales por ANT+…"
-        AntLinkStatus.STARTING -> "Conectando con ANT+…"
-        AntLinkStatus.NO_CHANNEL -> "ANT+ ocupado. Vincula los pedales al Karoo por Bluetooth"
-        AntLinkStatus.NO_ANT_SERVICE -> "Este dispositivo no tiene ANT+"
-        AntLinkStatus.STOPPED -> "Dinámicas en pausa"
+        AntLinkStatus.SEARCHING -> if (spanish) "Buscando pedales por ANT+…" else "Searching ANT+ pedals…"
+        AntLinkStatus.STARTING -> if (spanish) "Conectando con ANT+…" else "Connecting to ANT+…"
+        AntLinkStatus.NO_CHANNEL -> if (spanish) "ANT+ ocupado. Vincula los pedales al Karoo por Bluetooth" else "ANT+ busy. Pair pedals to Karoo via Bluetooth"
+        AntLinkStatus.NO_ANT_SERVICE -> if (spanish) "Este dispositivo no tiene ANT+" else "This device has no ANT+"
+        AntLinkStatus.STOPPED -> if (spanish) "Dinámicas en pausa" else "Dynamics paused"
     }
 
     private fun fitTextSize(
@@ -530,13 +538,15 @@ object DynamicsPainter {
         theme: Theme, textPx: Float, angleDisplayMode: AngleDisplayMode = AngleDisplayMode.BOTH,
         ppLeftWarn: Boolean = false, pppLeftWarn: Boolean = false, ppRightWarn: Boolean = false, pppRightWarn: Boolean = false,
         style: DynamicCycleStyle = DynamicCycleStyle.MINIMAL_ARC,
+        leftLabel: String = "L",
+        rightLabel: String = "R",
     ) {
         val halfW = rect.width() * 0.5f
         val cy = rect.centerY()
         val r = max(28f, min(halfW * 0.44f, rect.height() * 0.45f))
         val inwardShift = min(max(4f, halfW * 0.5f - r - 6f), halfW * 0.08f)
-        drawSingleCrankSlot(c, rect.left, rect.top, halfW, rect.height(), rect.left + halfW * 0.5f + inwardShift, cy, r, ppLeft, pppLeft, "I", theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, "I", style)
-        drawSingleCrankSlot(c, rect.left + halfW, rect.top, halfW, rect.height(), rect.left + halfW * 1.5f - inwardShift, cy, r, ppRight, pppRight, "D", theme, textPx, angleDisplayMode, ppRightWarn, pppRightWarn, "D", style)
+        drawSingleCrankSlot(c, rect.left, rect.top, halfW, rect.height(), rect.left + halfW * 0.5f + inwardShift, cy, r, ppLeft, pppLeft, leftLabel, theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, leftLabel, style)
+        drawSingleCrankSlot(c, rect.left + halfW, rect.top, halfW, rect.height(), rect.left + halfW * 1.5f - inwardShift, cy, r, ppRight, pppRight, rightLabel, theme, textPx, angleDisplayMode, ppRightWarn, pppRightWarn, rightLabel, style)
     }
 
     fun drawCrankPair(
@@ -575,6 +585,7 @@ object DynamicsPainter {
     private fun drawMetricCardsRow(
         c: Canvas, rect: RectF, metrics: List<BottomStripMetric>,
         state: LiveState, config: PhaseDisplayConfig, thresholds: WarningThresholds, theme: Theme,
+        spanish: Boolean,
     ) {
         if (rect.width() < 40f || rect.height() < 28f || metrics.isEmpty()) return
         val count = metrics.size
@@ -589,7 +600,7 @@ object DynamicsPainter {
         val headerY = rect.top + headerSz * 0.94f + 2f
         val valY = rect.bottom - max(3f, h * 0.06f)
 
-        val headers = metrics.map { metricHeaderLabel(it) }
+        val headers = metrics.map { metricHeaderLabel(it, spanish) }
         val values = metrics.map { formatMetricValue(it, state, config) }
 
         var sharedHeaderSz = headerSz
@@ -636,6 +647,7 @@ object DynamicsPainter {
     fun drawPhaseField(
         c: Canvas, area: RectF, state: LiveState, theme: Theme, textPx: Float,
         config: PhaseDisplayConfig = PhaseDisplayConfig(), thresholds: WarningThresholds = WarningThresholds(),
+        spanish: Boolean = true,
     ) {
         val nowSnap = state.now
         val ppLeftWarn = isArcOutOfStandardRange(nowSnap.ppLeft, WarningThresholds.STANDARD_PP_MIN_DEG, WarningThresholds.STANDARD_PP_MAX_DEG, thresholds.ppLeftTolerancePct, thresholds.arcsEnabled)
@@ -661,18 +673,35 @@ object DynamicsPainter {
         val dialsBottom = botRowTop - stripGap - 2f
 
         if (topStrip.isNotEmpty()) {
-            drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme)
+            drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme, spanish)
         }
-        drawCrankPair(c, RectF(area.left, dialsTop, area.right, dialsBottom), nowSnap.ppLeft, nowSnap.pppLeft, nowSnap.ppRight, nowSnap.pppRight, theme, textPx, config.angleDisplayMode, ppLeftWarn, pppLeftWarn, ppRightWarn, pppRightWarn, config.dynamicCycleStyle)
+        drawCrankPair(
+            c = c,
+            rect = RectF(area.left, dialsTop, area.right, dialsBottom),
+            ppLeft = nowSnap.ppLeft,
+            pppLeft = nowSnap.pppLeft,
+            ppRight = nowSnap.ppRight,
+            pppRight = nowSnap.pppRight,
+            theme = theme,
+            textPx = textPx,
+            angleDisplayMode = config.angleDisplayMode,
+            ppLeftWarn = ppLeftWarn,
+            pppLeftWarn = pppLeftWarn,
+            ppRightWarn = ppRightWarn,
+            pppRightWarn = pppRightWarn,
+            style = config.dynamicCycleStyle,
+            leftLabel = if (spanish) "I" else "L",
+            rightLabel = if (spanish) "D" else "R",
+        )
         if (botStrip.isNotEmpty()) {
-            drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme)
+            drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme, spanish)
         }
     }
 
     fun drawRotaryBlock(
         c: Canvas, left: Float, top: Float, right: Float, bottom: Float,
         state: LiveState, config: PhaseDisplayConfig, thresholds: WarningThresholds,
-        theme: Theme, textPx: Float, activePageIndex: Int? = null,
+        theme: Theme, textPx: Float, activePageIndex: Int? = null, spanish: Boolean = true,
     ) {
         val nowSnap = state.now
         val ride = state.ride
@@ -737,12 +766,12 @@ object DynamicsPainter {
         val cardsTop = bannerTop + bannerH + 3f + max(0f, (availBoxH - compactBoxH) * 0.42f)
         val cardsBottom = cardsTop + compactBoxH
 
-        val headerTitle = activePage.fieldId.boxHeader
+        val headerTitle = pageHeader(activePage, spanish)
         val bannerRect = RectF(left + sideInset, bannerTop, right - sideInset, bannerTop + bannerH)
         c.drawRoundRect(bannerRect, 9f, 9f, makeFillPaint(accent, alpha = 52))
         c.drawRoundRect(bannerRect, 9f, 9f, makeStrokePaint(accent, 1.8f, alpha = 210))
 
-        val soundLabel = "SONIDO"
+        val soundLabel = if (spanish) "SONIDO" else "AUDIO"
         val soundPaint = makeTextPaint(theme.text, 16.5f, bold = true, condensed = true, align = Paint.Align.RIGHT)
         val dotRadius = 8.5f
         val dotGap = 6.5f
@@ -762,21 +791,22 @@ object DynamicsPainter {
         c.drawCircle(dotCx, dotCy, dotRadius + 1.6f, makeFillPaint(if (theme.night) Color.WHITE else Color.BLACK, alpha = 235))
         c.drawCircle(dotCx, dotCy, dotRadius, makeFillPaint(dotColor, alpha = 255))
 
+        val avgPrefix = if (spanish) "MED" else "AVG"
         when (activePage) {
             PhasePageKind.BALANCE -> {
                 val lMain = balLeft?.let { "$it%" } ?: "—"
                 val rMain = balRight?.let { "$it%" } ?: "—"
                 val avgBalR = state.avg3?.balanceRightPct ?: state.avg10?.balanceRightPct
                 val avgBalL = avgBalR?.let { 100 - it }
-                val lSub = if (config.showSecBalance) (avgBalL?.let { "MED: $it%" } ?: "MED: —") else ""
-                val rSub = if (config.showSecBalance) (avgBalR?.let { "MED: $it%" } ?: "MED: —") else ""
+                val lSub = if (config.showSecBalance) (avgBalL?.let { "$avgPrefix: $it%" } ?: "$avgPrefix: —") else ""
+                val rSub = if (config.showSecBalance) (avgBalR?.let { "$avgPrefix: $it%" } ?: "$avgPrefix: —") else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, balWarn, balWarn, theme.quiet, theme)
             }
             PhasePageKind.PCO -> {
                 val lMain = pcoDirectionalText(pcoL)
                 val rMain = pcoDirectionalText(pcoR)
-                val lSub = if (config.showSecPosition) (ride?.pcoLeft?.let { "MED: ${pcoDirectionalText(it)}" } ?: "") else ""
-                val rSub = if (config.showSecPosition) (ride?.pcoRight?.let { "MED: ${pcoDirectionalText(it)}" } ?: "") else ""
+                val lSub = if (config.showSecPosition) (ride?.pcoLeft?.let { "$avgPrefix: ${pcoDirectionalText(it)}" } ?: "") else ""
+                val rSub = if (config.showSecPosition) (ride?.pcoRight?.let { "$avgPrefix: ${pcoDirectionalText(it)}" } ?: "") else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, pcoLeftWarn, pcoRightWarn, theme.quiet, theme, bottomReservePx = 20f)
                 drawPcoBar(c, RectF(leftCardLeft, cardsTop, leftCardRight, cardsBottom), pcoL, true, pcoLeftWarn, theme)
                 drawPcoBar(c, RectF(rightCardLeft, cardsTop, rightCardRight, cardsBottom), pcoR, false, pcoRightWarn, theme)
@@ -788,8 +818,8 @@ object DynamicsPainter {
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.smoothnessLeftPct ?: state.avg3?.smoothnessLeftPct ?: nowSnap.smoothnessLeftPct
                 val avgR = state.avg10?.smoothnessRightPct ?: state.avg3?.smoothnessRightPct ?: nowSnap.smoothnessRightPct
-                val lSub = if (config.showSecSmoothness) "MED: ${formatPct(avgL)}" else ""
-                val rSub = if (config.showSecSmoothness) "MED: ${formatPct(avgR)}" else ""
+                val lSub = if (config.showSecSmoothness) "$avgPrefix: ${formatPct(avgL)}" else ""
+                val rSub = if (config.showSecSmoothness) "$avgPrefix: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
@@ -799,15 +829,16 @@ object DynamicsPainter {
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
                 val avgR = state.avg10?.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: nowSnap.torqueEfficiencyRightPct
-                val lSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgL)}" else ""
-                val rSub = if (config.showSecTorqueEfficiency) "MED: ${formatPct(avgR)}" else ""
+                val lSub = if (config.showSecTorqueEfficiency) "$avgPrefix: ${formatPct(avgL)}" else ""
+                val rSub = if (config.showSecTorqueEfficiency) "$avgPrefix: ${formatPct(avgR)}" else ""
                 drawDualColumnValues(c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW, cardsTop, cardsBottom, lMain, rMain, lSub, rSub, false, false, theme.pcoNeg, theme)
             }
             PhasePageKind.FP -> {
                 val lMain = anglesText(nowSnap.ppLeft)
                 val rMain = anglesText(nowSnap.ppRight)
-                val (lSub, _) = arcSecondaryLines(nowSnap.ppLeft, ride?.ppLeft, config.fpSecondaryMode, "ARCO")
-                val (rSub, _) = arcSecondaryLines(nowSnap.ppRight, ride?.ppRight, config.fpSecondaryMode, "ARCO")
+                val arcPrefix = if (spanish) "ARCO" else "ARC"
+                val (lSub, _) = arcSecondaryLines(nowSnap.ppLeft, ride?.ppLeft, config.fpSecondaryMode, arcPrefix, avgPrefix)
+                val (rSub, _) = arcSecondaryLines(nowSnap.ppRight, ride?.ppRight, config.fpSecondaryMode, arcPrefix, avgPrefix)
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW,
                     cardsTop, cardsBottom, lMain, rMain, lSub, rSub, ppLeftWarn, ppRightWarn,
@@ -817,8 +848,9 @@ object DynamicsPainter {
             PhasePageKind.PPP -> {
                 val lMain = anglesText(nowSnap.pppLeft)
                 val rMain = anglesText(nowSnap.pppRight)
-                val (lSub, _) = arcSecondaryLines(nowSnap.pppLeft, ride?.pppLeft, config.pppSecondaryMode, "PICO")
-                val (rSub, _) = arcSecondaryLines(nowSnap.pppRight, ride?.pppRight, config.pppSecondaryMode, "PICO")
+                val peakPrefix = if (spanish) "PICO" else "PEAK"
+                val (lSub, _) = arcSecondaryLines(nowSnap.pppLeft, ride?.pppLeft, config.pppSecondaryMode, peakPrefix, avgPrefix)
+                val (rSub, _) = arcSecondaryLines(nowSnap.pppRight, ride?.pppRight, config.pppSecondaryMode, peakPrefix, avgPrefix)
                 drawDualColumnValues(
                     c, leftCardLeft, leftCardRight, rightCardLeft, rightCardRight, leftCx, rightCx, colW,
                     cardsTop, cardsBottom, lMain, rMain, lSub, rSub, pppLeftWarn, pppRightWarn,
@@ -828,7 +860,8 @@ object DynamicsPainter {
         }
 
         val modeLabel = if (config.pageRotationMode == PageRotationMode.AUTO_LOOP) "AUTO" else "MANUAL"
-        val footerText = "PAG ${pageIdx + 1}/$totalPages · $modeLabel"
+        val pagLabel = if (spanish) "PAG" else "PAGE"
+        val footerText = "$pagLabel ${pageIdx + 1}/$totalPages · $modeLabel"
         val footerPaint = makeTextPaint(if (isMuted) theme.warning else theme.quiet, 12.5f, bold = true, condensed = true)
         c.drawText(footerText, (left + right) * 0.5f, footerBottom - 1f, footerPaint)
     }
@@ -950,6 +983,7 @@ object DynamicsPainter {
         kind: FieldKind, state: LiveState, widthPx: Int, heightPx: Int, textPx: Float,
         night: Boolean, phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
         thresholds: WarningThresholds = WarningThresholds(), activePageIndex: Int? = null,
+        spanish: Boolean = true,
     ): Bitmap {
         val w0 = max(40, widthPx)
         val h0 = max(30, heightPx)
@@ -959,7 +993,7 @@ object DynamicsPainter {
         val theme = Theme(night)
         c.drawColor(theme.background)
         c.scale(s, s)
-        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig, thresholds, activePageIndex)
+        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig, thresholds, activePageIndex, spanish)
         return bmp
     }
 
@@ -967,21 +1001,22 @@ object DynamicsPainter {
         c: Canvas, kind: FieldKind, state: LiveState, w: Float, h: Float, textPx: Float,
         theme: Theme, phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
         thresholds: WarningThresholds = WarningThresholds(), activePageIndex: Int? = null,
+        spanish: Boolean = true,
     ) {
         val area = RectF(0f, 0f, w, h)
-        val msg = statusMessage(state.status)
+        val msg = statusMessage(state.status, spanish)
         if (msg != null) {
             drawMessage(c, area, msg, theme, textPx, if (state.status == AntLinkStatus.NO_CHANNEL) theme.warning else theme.quiet)
             return
         }
         when (kind) {
-            FieldKind.PHASE, FieldKind.FULL -> drawPhaseField(c, area, state, theme, textPx, phaseConfig, thresholds)
+            FieldKind.PHASE, FieldKind.FULL -> drawPhaseField(c, area, state, theme, textPx, phaseConfig, thresholds, spanish)
             FieldKind.ROTARY -> {
                 val padX = max(6f, w * 0.02f)
-                drawRotaryBlock(c, area.left + padX, area.top + 2f, area.right - padX, area.bottom - max(4f, h * 0.02f), state, phaseConfig, thresholds, theme, textPx, activePageIndex)
+                drawRotaryBlock(c, area.left + padX, area.top + 2f, area.right - padX, area.bottom - max(4f, h * 0.02f), state, phaseConfig, thresholds, theme, textPx, activePageIndex, spanish)
             }
-            FieldKind.PCO -> drawRotaryBlock(c, area.left + 6f, area.top + 2f, area.right - 6f, area.bottom - 4f, state, phaseConfig.copy(manualPageIndex = phaseConfig.dynamicFieldOrder.indexOf(DynamicFieldId.PCO).coerceAtLeast(0)), thresholds, theme, textPx, activePageIndex)
-            FieldKind.POSITION -> drawRotaryBlock(c, area.left + 6f, area.top + 2f, area.right - 6f, area.bottom - 4f, state, phaseConfig, thresholds, theme, textPx, activePageIndex)
+            FieldKind.PCO -> drawRotaryBlock(c, area.left + 6f, area.top + 2f, area.right - 6f, area.bottom - 4f, state, phaseConfig.copy(manualPageIndex = phaseConfig.dynamicFieldOrder.indexOf(DynamicFieldId.PCO).coerceAtLeast(0)), thresholds, theme, textPx, activePageIndex, spanish)
+            FieldKind.POSITION -> drawRotaryBlock(c, area.left + 6f, area.top + 2f, area.right - 6f, area.bottom - 4f, state, phaseConfig, thresholds, theme, textPx, activePageIndex, spanish)
         }
     }
 

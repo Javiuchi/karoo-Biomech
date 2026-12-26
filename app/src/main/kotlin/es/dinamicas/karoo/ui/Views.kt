@@ -39,6 +39,8 @@ fun Context.isNight(): Boolean =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 fun Context.uiTheme(): Theme = Theme(isNight())
 fun Context.bodyTextPx(): Float = 19f * resources.displayMetrics.scaledDensity
+fun Context.isSpanishLocale(): Boolean =
+    Prefs.wrapContext(this).resources.configuration.locales[0]?.language == "es"
 
 private val accentCyan = Color.rgb(0, 229, 255)
 private val accentDayPrimary = Color.rgb(21, 78, 138)
@@ -342,12 +344,18 @@ class CranksView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val d = data ?: return
+        val es = context.isSpanishLocale()
         DynamicsPainter.drawCrankPair(
-            canvas,
-            RectF(0f, 0f, width.toFloat(), height.toFloat()),
-            d,
-            context.uiTheme(),
-            context.bodyTextPx(),
+            c = canvas,
+            rect = RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            ppLeft = d.ppLeft,
+            pppLeft = d.pppLeft,
+            ppRight = d.ppRight,
+            pppRight = d.pppRight,
+            theme = context.uiTheme(),
+            textPx = context.bodyTextPx(),
+            leftLabel = if (es) "I" else "L",
+            rightLabel = if (es) "D" else "R",
         )
     }
 }
@@ -380,6 +388,7 @@ class LiveFieldView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val t = context.uiTheme()
+        val es = context.isSpanishLocale()
         val w = width.toFloat()
         val h = height.toFloat()
         canvas.drawColor(t.background)
@@ -392,15 +401,16 @@ class LiveFieldView(context: Context) : View(context) {
             canvas.drawLine(0f, headerH, w, headerH, bgPaint)
 
             val stLabel = when (state.status) {
-                AntLinkStatus.STARTING -> "ANT: iniciando"
-                AntLinkStatus.SEARCHING -> "ANT: buscando medidor"
-                AntLinkStatus.TRACKING -> "ANT: enganchado"
-                AntLinkStatus.NO_CHANNEL -> "ANT: sin canales libres"
-                AntLinkStatus.NO_ANT_SERVICE -> "ANT: sin servicio ANT+"
-                AntLinkStatus.STOPPED -> "ANT: parado"
+                AntLinkStatus.STARTING -> if (es) "ANT: iniciando" else "ANT: starting"
+                AntLinkStatus.SEARCHING -> if (es) "ANT: buscando medidor" else "ANT: searching meter"
+                AntLinkStatus.TRACKING -> if (es) "ANT: enganchado" else "ANT: locked"
+                AntLinkStatus.NO_CHANNEL -> if (es) "ANT: sin canales libres" else "ANT: no free channels"
+                AntLinkStatus.NO_ANT_SERVICE -> if (es) "ANT: sin servicio ANT+" else "ANT: no ANT+ service"
+                AntLinkStatus.STOPPED -> if (es) "ANT: parado" else "ANT: stopped"
             }
             val n = state.now
-            val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
+            val dynTag = if (n.hasDynamics) (if (es) "SI" else "YES") else "NO"
+            val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · ${if (es) "din" else "dyn"}:$dynTag"
             val info2 = DynamicsHub.pageCountsSummary()
             diagPaint.textSize = context.dp(11f)
             diagPaint.color = t.quiet
@@ -419,6 +429,7 @@ class LiveFieldView(context: Context) : View(context) {
                 t,
                 prefs.phaseDisplayConfig(),
                 prefs.warningThresholds(),
+                spanish = es,
             )
             canvas.restore()
         } else {
@@ -432,6 +443,7 @@ class LiveFieldView(context: Context) : View(context) {
                 t,
                 prefs.phaseDisplayConfig(),
                 prefs.warningThresholds(),
+                spanish = es,
             )
         }
     }
@@ -476,6 +488,7 @@ class TimeSeriesView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val t = context.uiTheme()
+        val es = context.isSpanishLocale()
         val px = context.bodyTextPx()
         text.textSize = px * 0.7f
         text.color = t.text
@@ -502,7 +515,7 @@ class TimeSeriesView(context: Context) : View(context) {
         val all = series.flatMap { s -> s.values.filter { !it.isNaN() } }
         if (all.isEmpty() && positions == null) {
             text.color = t.quiet
-            canvas.drawText("Sin datos", 0f, (top + bottom) / 2f, text)
+            canvas.drawText(if (es) "Sin datos" else "No data", 0f, (top + bottom) / 2f, text)
             return
         }
 
