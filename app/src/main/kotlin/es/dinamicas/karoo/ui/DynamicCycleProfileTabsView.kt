@@ -1,4 +1,4 @@
-package es.dinamicas.karoo.v2.ui
+package es.dinamicas.karoo.ui
 
 import android.content.Context
 import android.graphics.Color
@@ -13,14 +13,14 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import es.dinamicas.karoo.v2.R
-import es.dinamicas.karoo.v2.data.CycleSlotsConfig
-import es.dinamicas.karoo.v2.data.RideProfile
-import es.dinamicas.karoo.v2.data.RideProfileRepository
+import es.dinamicas.karoo.R
+import es.dinamicas.karoo.data.CycleSlotsConfig
+import es.dinamicas.karoo.data.RideProfile
+import es.dinamicas.karoo.data.RideProfileRepository
 
 class DynamicCycleProfileTabsView @JvmOverloads constructor(
     context: Context,
-    attrs: AttributeSet? = null
+    attrs: AttributeSet? = null,
 ) : LinearLayout(context, attrs) {
 
     private var repository: RideProfileRepository? = null
@@ -51,7 +51,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
         metrics: List<Pair<String, String>> = defaultMetrics(),
         isNightMode: Boolean = false,
         isEnglish: Boolean = false,
-        onProfileChanged: ((RideProfile, CycleSlotsConfig) -> Unit)? = null
+        onProfileChanged: ((RideProfile, CycleSlotsConfig) -> Unit)? = null,
     ) {
         this.repository = repository
         this.availableMetrics = metrics
@@ -94,7 +94,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
             orientation = HORIZONTAL
         }
 
-        RideProfile.entries.forEach { profile ->
+        RideProfile.values().forEach { profile ->
             val btn = Button(context).apply {
                 isAllCaps = false
                 textSize = 13f
@@ -150,7 +150,6 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
                 }
             }
             for (col in 0..1) {
-                val slotIndex = row * 2 + col
                 val spinner = Spinner(context).apply {
                     layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (col == 0) marginEnd = dp(6)
@@ -169,7 +168,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
         val activeText = Color.WHITE
         val inactiveText = if (isNightMode) Color.parseColor("#CBD5E1") else Color.parseColor("#111827")
 
-        RideProfile.entries.forEach { profile ->
+        RideProfile.values().forEach { profile ->
             val btn = tabButtons[profile] ?: return@forEach
             val selected = profile == selectedTab
             btn.text = profileLabel(profile)
@@ -180,7 +179,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
             }
         }
 
-        badgeView.text = selectedTab.badge(isEnglish)
+        badgeView.text = selectedTab.badge(!isEnglish.not())
         badgeView.setTextColor(if (isNightMode) Color.parseColor("#67E8F9") else Color.parseColor("#1E3A8A"))
         badgeView.background = GradientDrawable().apply {
             cornerRadius = dp(6).toFloat()
@@ -262,7 +261,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
             "HR" to "HR",
             "STD_SIT" to "STD/SIT",
             "STANDS" to "STANDS",
-            "TIME" to "TIME"
+            "TIME" to "TIME",
         )
     }
 }
