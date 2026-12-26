@@ -15,6 +15,8 @@ This repository also includes a **companion web utility** (**Karoo Biomech Web**
 
 > **Package:** `es.dinamicas.karoo.v2` · **Min / Target SDK:** Android 8.0 (API 26) / API 34
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/Javiuchi)
+
 ---
 
 ## Downloads, Web Utility & Support
@@ -24,18 +26,17 @@ This repository also includes a **companion web utility** (**Karoo Biomech Web**
   - **Repository folder:** [`web-karoo-garmin-converter/`](web-karoo-garmin-converter/)
   - **Direct link (`main` branch):** `https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter`
   - **How to download:** open the folder on GitHub or download the full repository via **Code → Download ZIP** and open the files inside `web-karoo-garmin-converter/`.
-- **Support the project:** if this extension or converter saves you time on your rides, you can support development on [**Buy Me a Coffee**](https://buymeacoffee.com/Javiuchi).
+- **Support the project:** if this extension or converter saves you time on your rides, you can support development via the badge above or on [**Buy Me a Coffee**](https://buymeacoffee.com/Javiuchi).
 
 ---
 
 ## Home Screen & Day / Night Modes
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche-en.png" width="46%" alt="Karoo Biomech main menu in night mode" />
-  <img src="docs/images/menu-principal-dia-en.png" width="46%" alt="Karoo Biomech main menu in day mode" />
+  <img src="docs/images/menu-principal-noche-en.png" width="52%" alt="Karoo Biomech main menu in night mode" />
 </p>
 
-*Left: home screen in **night mode** · Right: home screen in **day mode** (`Language: English`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`, `Device pairing`).*
+*Karoo Biomech main menu in **night mode** (`Language: English`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`, `Device pairing`).*
 
 ---
 
@@ -213,6 +214,8 @@ Este repositorio incluye también una **utilidad web complementaria** (**Karoo B
 
 > **Paquete:** `es.dinamicas.karoo.v2` · **SDK mínimo / objetivo:** Android 8.0 (API 26) / API 34
 
+[![Invítame a un café](https://img.shields.io/badge/Inv%C3%ADtame%20a%20un%20caf%C3%A9-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/Javiuchi)
+
 ---
 
 ## Descargas, utilidad web y apoyo
@@ -222,18 +225,17 @@ Este repositorio incluye también una **utilidad web complementaria** (**Karoo B
   - **Carpeta en el repositorio:** [`web-karoo-garmin-converter/`](web-karoo-garmin-converter/)
   - **Enlace directo (rama `main`):** `https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter`
   - **Cómo descargarla:** abre la carpeta en GitHub o descarga el repositorio completo desde **Code → Download ZIP** y ejecuta/abre los archivos de `web-karoo-garmin-converter/`.
-- **Apoyo al proyecto:** si la extensión o el conversor te resultan útiles en tus salidas, puedes invitarme a un café en [**Buy Me a Coffee**](https://buymeacoffee.com/Javiuchi).
+- **Apoyo al proyecto:** si la extensión o el conversor te resultan útiles en tus salidas, puedes invitarme a un café con el botón de arriba o en [**Buy Me a Coffee**](https://buymeacoffee.com/Javiuchi).
 
 ---
 
 ## Portada y modos día / noche
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche.png" width="46%" alt="Menú principal de Karoo Biomech en modo noche" />
-  <img src="docs/images/menu-principal-dia.png" width="46%" alt="Menú principal de Karoo Biomech en modo día" />
+  <img src="docs/images/menu-principal-noche.png" width="52%" alt="Menú principal de Karoo Biomech en modo noche" />
 </p>
 
-*Izquierda: portada en **modo noche** · Derecha: portada en **modo día** (`Idioma: Auto`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`, `Vinculación dispositivo`).*
+*Menú principal de Karoo Biomech en **modo noche** (`Idioma: Auto`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`, `Vinculación dispositivo`).*
 
 ---
 
