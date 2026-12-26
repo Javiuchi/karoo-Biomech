@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIT Converter · Cycling Dynamics (Karoo → Garmin Connect)</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #14171a;
+    --muted: #555e6d;
+    --line: #dfe3ea;
+    --accent: #006cb0;
+    --accent-hover: #00548a;
+    --accent-ink: #ffffff;
+    --ok: #0c8a30;
+    --warn: #b86b00;
+    --err: #da0010;
+    --card: #f5f7fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --fg: #f2f5f8;
+      --muted: #a4aebc;
+      --line: #282e38;
+      --accent: #00c3ff;
+      --accent-hover: #38d2ff;
+      --accent-ink: #07131a;
+      --ok: #18da60;
+      --warn: #ffb020;
+      --err: #ff2828;
+      --card: #171b22;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 20px 56px;
+  }
+  h1 { font-size: 1.55rem; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 22px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  label.drop {
+    display: block;
+    border: 2px dashed var(--line);
+    border-radius: 10px;
+    padding: 22px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  label.drop:hover, label.drop.over { border-color: var(--accent); }
+  input[type=file] { display: none; }
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .opt label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .opt input[type=number], .opt select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.95rem;
+  }
+  .opt-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 0.9rem;
+    color: var(--fg);
+  }
+  .opt-check input { width: auto; }
+  button, a.button {
+    appearance: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 18px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: var(--accent-ink);
+    text-decoration: none;
+    display: inline-block;
+  }
+  button:hover:not(:disabled), a.button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .msg { margin-top: 14px; font-weight: 500; word-break: break-word; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .err { color: var(--err); }
+  ol { padding-left: 1.25em; margin: 8px 0 0; }
+  li { margin: 5px 0; }
+  .small { font-size: 0.88rem; color: var(--muted); }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .audit-box {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    font-size: 0.88rem;
+  }
+  .audit-box h3 {
+    margin: 0 0 6px;
+    font-size: 0.92rem;
+  }
+  .audit-list {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  .audit-list li { margin: 3px 0; }
+  footer {
+    margin-top: 24px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>FIT Converter · Cycling Dynamics for Garmin Connect</h1>
+  <p class="lead">Converts power phase and session/lap summaries recorded by the Karoo <strong>Dynamics</strong> extension (Karoo Biomech) into native FIT fields for importing into Garmin Connect, with gap and skipped-message auditing. All processing runs locally in your browser.</p>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".fit,.FIT">
+      <strong>Select your activity .fit file</strong><br>
+      <span class="small">or drag and drop it here</span>
+    </label>
+
+    <div class="options">
+      <div class="opt">
+        <label for="subSport">Sub-sport (Garmin Connect profile)</label>
+        <select id="subSport">
+          <option value="keep">Keep from original FIT</option>
+          <option value="road" selected>Force Road Cycling (road)</option>
+          <option value="generic">Generic (generic)</option>
+          <option value="indoor_cycling">Indoor Cycling (indoor_cycling)</option>
+          <option value="gravel_cycling">Gravel Cycling (gravel_cycling)</option>
+        </select>
+      </div>
+      <div class="opt">
+        <label for="ftpOverride">Reference FTP in W (optional)</label>
+        <input type="number" id="ftpOverride" min="80" max="600" placeholder="Leave blank = keep from FIT">
+        <span class="small" id="ftpDetected"></span>
+      </div>
+    </div>
+
+    <div class="opt-check">
+      <input type="checkbox" id="keepDevFields">
+      <label for="keepDevFields">Also keep power phase developer fields after converting them</label>
+    </div>
+
+    <div class="row">
+      <button id="convert" disabled>Convert to Garmin FIT</button>
+      <a class="button" id="download" hidden>Download converted FIT</a>
+    </div>
+
+    <div class="msg" id="msg" aria-live="polite">Loading FIT library…</div>
+    <dl id="report" hidden></dl>
+    <div id="audit" class="audit-box" hidden></div>
+  </div>
+
+  <div class="card">
+    <strong>Recommended workflow</strong>
+    <ol>
+      <li>Download the original <code>.fit</code> file for your ride (from the Hammerhead Dashboard or your activities folder).</li>
+      <li>Adjust the sub-sport or FTP if needed, convert it, and download the new <code>*-garmin.fit</code> file.</li>
+      <li>In Garmin Connect web, go to <em>Import Data</em> and upload the converted file.</li>
+    </ol>
+    <p class="small">Note: The converter maps power phase and peak power phase angles to native fields in <code>record</code>, <code>lap</code>, and <code>session</code> messages, and audits any time gaps (&gt; 10 s), which balance/effectiveness/smoothness fields were present in the original file, and any messages skipped while re-encoding.</p>
+  </div>
+
+  <footer>
+    Karoo Biomech Extension (JaviUchi) · Version v2 with gap and message auditing
+  </footer>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let fitSdk = null;
+let selectedFile = null;
+let outputFile = null;
+
+try {
+  fitSdk = await import("https://esm.sh/@garmin/fitsdk@21.223.0");
+  $("msg").textContent = "Ready. Select or drag and drop a .fit file.";
+  $("msg").className = "msg small";
+} catch (err) {
+  $("msg").textContent = "Could not load FIT library from the internet: " + (err?.message || err);
+  $("msg").className = "msg err";
+}
+
+const STANDING_CODES = new Set([1, 3]);
+const MAX_STEP_SEC = 5;
+const GAP_ALERT_SEC = 10;
+
+const DEV_FIELDS = {
+  lpps: "left_power_phase_start",
+  lppe: "left_power_phase_end",
+  lppps: "left_power_phase_peak_start",
+  lpppe: "left_power_phase_peak_end",
+  rpps: "right_power_phase_start",
+  rppe: "right_power_phase_end",
+  rppps: "right_power_phase_peak_start",
+  rpppe: "right_power_phase_peak_end",
+  pos: "rider_position",
+};
+
+const CONVERTED_DEV_NAMES = new Set([
+  DEV_FIELDS.lpps, DEV_FIELDS.lppe,
+  DEV_FIELDS.lppps, DEV_FIELDS.lpppe,
+  DEV_FIELDS.rpps, DEV_FIELDS.rppe,
+  DEV_FIELDS.rppps, DEV_FIELDS.rpppe,
+]);
+
+function circularMeanDeg(values) {
+  let sinSum = 0;
+  let cosSum = 0;
+  let count = 0;
+  for (const v of values) {
+    if (v == null || Number.isNaN(v)) continue;
+    const rad = (v * Math.PI) / 180;
+    sinSum += Math.sin(rad);
+    cosSum += Math.cos(rad);
+    count++;
+  }
+  if (count === 0) return null;
+  const deg = (Math.atan2(sinSum, cosSum) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+function arithmeticMean(values) {
+  const valid = values.filter((x) => x != null && !Number.isNaN(x));
+  if (!valid.length) return null;
+  return valid.reduce((acc, cur) => acc + cur, 0) / valid.length;
+}
+
+function normalizeAngleDeg(deg) {
+  if (deg == null || Number.isNaN(deg)) return null;
+  const wrapped = ((deg % 360) + 360) % 360;
+  return wrapped >= 359.5 ? 0 : wrapped;
+}
+
+function buildAnglePair(startDeg, endDeg) {
+  const s = normalizeAngleDeg(startDeg);
+  const e = normalizeAngleDeg(endDeg);
+  return s == null || e == null ? null : [s, e];
+}
+
+function fmtRelTime(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${m}:${pad(rem)}`;
+}
+
+function estimateRowDurationsSec(rows) {
+  return rows.map((row, idx) => {
+    if (idx === 0 || row.t == null || rows[idx - 1].t == null) return 1;
+    const diffSec = (row.t - rows[idx - 1].t) / 1000;
+    if (diffSec <= 0 || diffSec > MAX_STEP_SEC) return 1;
+    return diffSec;
+  });
+}
+
+function detectTimeGaps(rows, thresholdSec = GAP_ALERT_SEC) {
+  const gaps = [];
+  const t0 = rows.find((r) => r.t != null)?.t ?? null;
+  for (let i = 1; i < rows.length; i++) {
+    const prev = rows[i - 1].t;
+    const cur = rows[i].t;
+    if (prev == null || cur == null) continue;
+    const diffSec = (cur - prev) / 1000;
+    if (diffSec > thresholdSec) {
+      gaps.push({
+        fromSec: t0 != null ? (prev - t0) / 1000 : null,
+        toSec: t0 != null ? (cur - t0) / 1000 : null,
+        durationSec: diffSec,
+      });
+    }
+  }
+  return gaps;
+}
+
+function computeSegmentStats(rows) {
+  const durations = estimateRowDurationsSec(rows);
+  const pedIndices = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if ((r.power ?? 0) > 0 || (r.cadence ?? 0) > 0) pedIndices.push(i);
+  }
+
+  const col = (key) => pedIndices.map((i) => rows[i][key]);
+  const avgArc = (startKey, endKey) => {
+    const a = circularMeanDeg(col(startKey));
+    const b = circularMeanDeg(col(endKey));
+    return a == null || b == null ? null : buildAnglePair(a, b);
+  };
+
+  const posIndices = pedIndices.filter((i) => rows[i].pos != null);
+  let standingSec = 0;
+  let standCount = 0;
+  let prevStanding = null;
+
+  const seatedPowers = [];
+  const standingPowers = [];
+  const seatedCadences = [];
+  const standingCadences = [];
+  let maxSeatedPower = 0;
+  let maxStandingPower = 0;
+
+  for (const i of posIndices) {
+    const r = rows[i];
+    const dt = durations[i] ?? 1;
+    const isStand = STANDING_CODES.has(r.pos);
+    if (isStand) {
+      standingSec += dt;
+      if (prevStanding !== true) standCount++;
+      if (r.power != null && !Number.isNaN(r.power)) {
+        standingPowers.push(r.power);
+        if (r.power > maxStandingPower) maxStandingPower = r.power;
+      }
+      if (r.cadence != null && !Number.isNaN(r.cadence)) standingCadences.push(r.cadence);
+    } else {
+      if (r.power != null && !Number.isNaN(r.power)) {
+        seatedPowers.push(r.power);
+        if (r.power > maxSeatedPower) maxSeatedPower = r.power;
+      }
+      if (r.cadence != null && !Number.isNaN(r.cadence)) seatedCadences.push(r.cadence);
+    }
+    prevStanding = isStand;
+  }
+
+  const roundOrNull = (v) => (v == null ? null : Math.round(v));
+
+  return {
+    leftPP: avgArc("lpps", "lppe"),
+    leftPPP: avgArc("lppps", "lpppe"),
+    rightPP: avgArc("rpps", "rppe"),
+    rightPPP: avgArc("rppps", "rpppe"),
+    leftPco: roundOrNull(arithmeticMean(col("lpco"))),
+    rightPco: roundOrNull(arithmeticMean(col("rpco"))),
+    hasPosition: posIndices.length > 0,
+    timeStanding: Math.round(standingSec),
+    standCount,
+    avgPowerPosition: [
+      roundOrNull(arithmeticMean(seatedPowers)) ?? 0,
+      roundOrNull(arithmeticMean(standingPowers)) ?? 0,
+    ],
+    maxPowerPosition: [
+      seatedPowers.length ? Math.round(maxSeatedPower) : 0,
+      standingPowers.length ? Math.round(maxStandingPower) : 0,
+    ],
+    avgCadencePosition: [
+      roundOrNull(arithmeticMean(seatedCadences)) ?? 0,
+      roundOrNull(arithmeticMean(standingCadences)) ?? 0,
+    ],
+  };
+}
+
+function applySummaryFields(msg, s) {
+  let changed = 0;
+  const setIfPresent = (key, val) => {
+    if (val == null) return;
+    msg[key] = val;
+    changed++;
+  };
+  const setIfMissing = (key, val) => {
+    if (val == null || msg[key] != null) return;
+    msg[key] = val;
+    changed++;
+  };
+
+  setIfPresent("avgLeftPowerPhase", s.leftPP);
+  setIfPresent("avgLeftPowerPhasePeak", s.leftPPP);
+  setIfPresent("avgRightPowerPhase", s.rightPP);
+  setIfPresent("avgRightPowerPhasePeak", s.rightPPP);
+
+  setIfMissing("avgLeftPco", s.leftPco);
+  setIfMissing("avgRightPco", s.rightPco);
+
+  if (s.hasPosition) {
+    setIfMissing("timeStanding", s.timeStanding);
+    setIfMissing("standCount", s.standCount);
+    setIfMissing("avgPowerPosition", s.avgPowerPosition);
+    setIfMissing("maxPowerPosition", s.maxPowerPosition);
+    setIfMissing("avgCadencePosition", s.avgCadencePosition);
+  }
+  return changed;
+}
+
+function mesgNameByNum(Profile, num) {
+  const entries = Object.entries(Profile.MesgNum);
+  const found = entries.find(([, v]) => v === num);
+  return found ? found[0] : `mesg_${num}`;
+}
+
+function convertFit(sdkObj, bytes, { keepDeveloperFields = false, subSportOverride = "keep", ftpOverride = null } = {}) {
+  const { Decoder, Encoder, Stream, Profile } = sdkObj;
+  const stream = Stream.fromByteArray(bytes);
+  const decoder = new Decoder(stream);
+
+  if (!decoder.isFIT()) throw new Error("The selected file is not a valid FIT file.");
+  if (!decoder.checkIntegrity()) throw new Error("The FIT file failed the integrity check.");
+
+  const messages = [];
+  const fieldDescriptions = {};
+  const { errors } = decoder.read({
+    mesgListener: (mesgNum, message) => {
+      messages.push([mesgNum, message]);
+    },
+    fieldDescriptionListener: (key, developerDataIdMesg, fieldDescriptionMesg) => {
+      fieldDescriptions[key] = { developerDataIdMesg, fieldDescriptionMesg };
+    },
+    mergeHeartRates: false,
+  });
+
+  if (errors && errors.length) {
+    throw new Error("Error reading FIT file: " + errors[0].message);
+  }
+
+  const devNameByKey = {};
+  for (const [key, { fieldDescriptionMesg }] of Object.entries(fieldDescriptions)) {
+    devNameByKey[key] = fieldDescriptionMesg.fieldName;
+  }
+
+  const MesgNum = Profile.MesgNum;
+  const rows = [];
+  let recordsConverted = 0;
+  let balanceRecords = 0;
+  let torqueRecords = 0;
+  let smoothRecords = 0;
+  let detectedFtp = null;
+
+  for (const [mesgNum, msg] of messages) {
+    if (mesgNum === MesgNum.SESSION && msg.thresholdPower != null) {
+      detectedFtp = msg.thresholdPower;
+    }
+    if (mesgNum === MesgNum.RECORD) {
+      if (msg.leftRightBalance != null) balanceRecords++;
+      if (msg.leftTorqueEffectiveness != null || msg.rightTorqueEffectiveness != null) torqueRecords++;
+      if (msg.leftPedalSmoothness != null || msg.rightPedalSmoothness != null) smoothRecords++;
+
+      const dev = {};
+      for (const [k, v] of Object.entries(msg.developerFields ?? {})) {
+        const fName = devNameByKey[k];
+        if (fName) dev[fName] = v;
+      }
+
+      const tsMs = msg.timestamp instanceof Date ? msg.timestamp.getTime() : msg.timestamp;
+      const row = {
+        t: tsMs,
+        power: msg.power,
+        cadence: msg.cadence,
+        lpco: msg.leftPco,
+        rpco: msg.rightPco,
+        lpps: dev[DEV_FIELDS.lpps],
+        lppe: dev[DEV_FIELDS.lppe],
+        lppps: dev[DEV_FIELDS.lppps],
+        lpppe: dev[DEV_FIELDS.lpppe],
+        rpps: dev[DEV_FIELDS.rpps],
+        rppe: dev[DEV_FIELDS.rppe],
+        rppps: dev[DEV_FIELDS.rppps],
+        rpppe: dev[DEV_FIELDS.rpppe],
+        pos: dev[DEV_FIELDS.pos],
+      };
+      rows.push(row);
+
+      let convertedInRecord = false;
+      const writeNative = (field, pairVal) => {
+        if (pairVal != null) {
+          msg[field] = pairVal;
+          convertedInRecord = true;
+        }
+      };
+
+      writeNative("leftPowerPhase", buildAnglePair(row.lpps, row.lppe));
+      writeNative("leftPowerPhasePeak", buildAnglePair(row.lppps, row.lpppe));
+      writeNative("rightPowerPhase", buildAnglePair(row.rpps, row.rppe));
+      writeNative("rightPowerPhasePeak", buildAnglePair(row.rppps, row.rpppe));
+
+      if (convertedInRecord) recordsConverted++;
+
+      if (!keepDeveloperFields && msg.developerFields) {
+        for (const k of Object.keys(msg.developerFields)) {
+          if (CONVERTED_DEV_NAMES.has(devNameByKey[k])) {
+            delete msg.developerFields[k];
+          }
+        }
+      }
+    }
+  }
+
+  let sessionsUpdated = 0;
+  let lapsUpdated = 0;
+  const toMs = (d) => (d instanceof Date ? d.getTime() : d);
+
+  for (const [mesgNum, msg] of messages) {
+    if (mesgNum === MesgNum.SPORT && subSportOverride !== "keep") {
+      msg.subSport = subSportOverride;
+    }
+    if (mesgNum !== MesgNum.SESSION && mesgNum !== MesgNum.LAP) continue;
+
+    if (mesgNum === MesgNum.SESSION) {
+      if (subSportOverride !== "keep") msg.subSport = subSportOverride;
+      if (ftpOverride != null && !Number.isNaN(ftpOverride)) {
+        msg.thresholdPower = Math.round(ftpOverride);
+      }
+    }
+
+    const startMs = toMs(msg.startTime);
+    const endMs = toMs(msg.timestamp);
+    const slice = (startMs != null && endMs != null)
+      ? rows.filter((r) => r.t != null && r.t >= startMs && r.t <= endMs)
+      : rows;
+
+    const segStats = computeSegmentStats(slice);
+    const changed = applySummaryFields(msg, segStats);
+
+    if (!keepDeveloperFields && msg.developerFields) {
+      for (const k of Object.keys(msg.developerFields)) {
+        const fName = devNameByKey[k] ?? "";
+        if (fName.startsWith("avg_left_power_phase") || fName.startsWith("avg_right_power_phase")) {
+          delete msg.developerFields[k];
+        }
+      }
+    }
+
+    if (changed > 0 || (mesgNum === MesgNum.SESSION && (subSportOverride !== "keep" || ftpOverride != null))) {
+      if (mesgNum === MesgNum.SESSION) sessionsUpdated++;
+      else lapsUpdated++;
+    }
+  }
+
+  const encoder = new Encoder({ fieldDescriptions });
+  let skipped = 0;
+  const skippedByMesg = {};
+  for (const [mesgNum, msg] of messages) {
+    try {
+      encoder.onMesg(mesgNum, msg);
+    } catch (e) {
+      skipped++;
+      const name = mesgNameByNum(Profile, mesgNum);
+      skippedByMesg[name] = (skippedByMesg[name] || 0) + 1;
+    }
+  }
+
+  const outBytes = encoder.close();
+  const gaps = detectTimeGaps(rows, GAP_ALERT_SEC);
+
+  return {
+    bytes: outBytes,
+    report: {
+      records: rows.length,
+      recordsConverted,
+      balanceRecords,
+      torqueRecords,
+      smoothRecords,
+      detectedFtp,
+      lapsUpdated,
+      sessionsUpdated,
+      skipped,
+      skippedByMesg,
+      gaps,
+      hasDynamics: recordsConverted > 0 || rows.some((r) => r.lpco != null || r.pos != null),
+    },
+  };
+}
+
+function resetOutput() {
+  outputFile = null;
+  $("download").hidden = true;
+  $("report").hidden = true;
+  $("audit").hidden = true;
+  $("audit").innerHTML = "";
+}
+
+function handleFile(f) {
+  selectedFile = f || null;
+  $("convert").disabled = !selectedFile || !fitSdk;
+  $("ftpDetected").textContent = "";
+  resetOutput();
+  const msg = $("msg");
+  if (!selectedFile) {
+    msg.textContent = fitSdk ? "Ready. Select or drag and drop a .fit file." : "Loading FIT library…";
+    msg.className = "msg small";
+    return;
+  }
+  const kb = (selectedFile.size / 1024).toFixed(1);
+  msg.textContent = `Selected file: ${selectedFile.name} (${kb} KB). Click "Convert to Garmin FIT".`;
+  msg.className = "msg ok";
+}
+
+$("file").addEventListener("change", (e) => {
+  handleFile(e.target.files?.[0] || null);
+  e.target.value = "";
+});
+
+const dropArea = $("drop");
+["dragenter", "dragover"].forEach((evt) => {
+  dropArea.addEventListener(evt, (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropArea.classList.add("over");
+  });
+});
+["dragleave", "drop"].forEach((evt) => {
+  dropArea.addEventListener(evt, (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropArea.classList.remove("over");
+  });
+});
+dropArea.addEventListener("drop", (e) => {
+  const f = e.dataTransfer?.files?.[0] || null;
+  handleFile(f);
+});
+
+$("convert").addEventListener("click", async () => {
+  if (!selectedFile || !fitSdk) return;
+  const msg = $("msg");
+  $("convert").disabled = true;
+  msg.textContent = "Processing FIT file…";
+  msg.className = "msg small";
+  try {
+    const rawBytes = new Uint8Array(await selectedFile.arrayBuffer());
+    const subSportOverride = $("subSport").value;
+    const ftpRaw = $("ftpOverride").value.trim();
+    const ftpOverride = ftpRaw ? Number(ftpRaw) : null;
+    const keepDeveloperFields = $("keepDevFields").checked;
+
+    const { bytes, report } = convertFit(fitSdk, rawBytes, {
+      keepDeveloperFields,
+      subSportOverride,
+      ftpOverride,
+    });
+
+    if (report.detectedFtp != null) {
+      $("ftpDetected").textContent = `Detected in FIT: ${report.detectedFtp} W`;
+    }
+
+    const baseName = selectedFile.name.replace(/\.fit$/i, "");
+    outputFile = { bytes, name: `${baseName}-garmin.fit` };
+
+    const dl = $("download");
+    if (dl.href) URL.revokeObjectURL(dl.href);
+    dl.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    dl.download = outputFile.name;
+    dl.textContent = `Download ${outputFile.name}`;
+    dl.hidden = false;
+
+    const rep = $("report");
+    rep.innerHTML = "";
+    const items = [
+      ["Activity records", report.records],
+      ["Records with power phase", report.recordsConverted],
+      ["Records with L/R balance", report.balanceRecords],
+      ["Records with torque effectiveness", report.torqueRecords],
+      ["Records with pedal smoothness", report.smoothRecords],
+      ["Session FTP (source)", report.detectedFtp != null ? `${report.detectedFtp} W` : "Not specified"],
+      ["Laps updated", report.lapsUpdated],
+      ["Session summary", report.sessionsUpdated ? "Updated" : "Unchanged"],
+      ["Time gaps (> 10 s)", report.gaps.length],
+      ["Skipped messages", report.skipped],
+    ];
+    for (const [k, v] of items) {
+      const dt = document.createElement("dt");
+      dt.textContent = k;
+      const dd = document.createElement("dd");
+      dd.textContent = String(v);
+      rep.append(dt, dd);
+    }
+    rep.hidden = false;
+
+    const auditEl = $("audit");
+    const notes = [];
+    if (report.gaps.length > 0) {
+      notes.push(`<strong>Detected time gaps:</strong>`);
+      report.gaps.slice(0, 6).forEach((g) => {
+        const range = (g.fromSec != null && g.toSec != null)
+          ? `between ${fmtRelTime(g.fromSec)} and ${fmtRelTime(g.toSec)}`
+          : "unknown position";
+        notes.push(`• ${Math.round(g.durationSec)} s jump ${range}`);
+      });
+      if (report.gaps.length > 6) notes.push(`• …and ${report.gaps.length - 6} more gaps.`);
+    }
+    if (report.skipped > 0) {
+      const detail = Object.entries(report.skippedByMesg)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(", ");
+      notes.push(`<strong>Messages skipped while encoding:</strong> ${detail}`);
+    }
+    if (notes.length > 0) {
+      auditEl.innerHTML = `<h3>File Audit</h3><ul class="audit-list">${notes.map((n) => `<li>${n}</li>`).join("")}</ul>`;
+      auditEl.hidden = false;
+    } else {
+      auditEl.hidden = true;
+    }
+
+    if (report.recordsConverted > 0) {
+      msg.textContent = "Conversion complete. Download the file and import it into Garmin Connect.";
+      msg.className = "msg ok";
+    } else if (report.hasDynamics) {
+      msg.textContent = "PCO or position data was detected, but no power phase was found. The FIT file was still generated.";
+      msg.className = "msg warn";
+    } else {
+      msg.textContent = "No power phase data from the Dynamics extension was found in this FIT file.";
+      msg.className = "msg err";
+    }
+  } catch (err) {
+    resetOutput();
+    msg.textContent = err?.message || String(err);
+    msg.className = "msg err";
+  } finally {
+    $("convert").disabled = !selectedFile || !fitSdk;
+  }
+});
+</script>
+</body>
+</html>
