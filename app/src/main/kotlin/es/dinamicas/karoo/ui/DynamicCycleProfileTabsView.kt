@@ -2,6 +2,7 @@ package es.dinamicas.karoo.ui
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.Gravity
@@ -13,7 +14,6 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import es.dinamicas.karoo.R
 import es.dinamicas.karoo.data.CycleSlotsConfig
 import es.dinamicas.karoo.data.RideProfile
 import es.dinamicas.karoo.data.RideProfileRepository
@@ -60,25 +60,29 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
         this.onProfileChangedListener = onProfileChanged
         this.selectedTab = repository.activeProfile.value
         applyTheme()
+        refreshTexts()
         refreshTabs()
         refreshSlots()
     }
 
+    private val titleView = TextView(context)
+    private val topRowLabelView = TextView(context)
+    private val bottomRowLabelView = TextView(context)
+
     private fun buildHeaderRow(): LinearLayout = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        val title = TextView(context).apply {
-            text = context.getString(R.string.dynamic_cycle_profiles_title)
+        titleView.apply {
             textSize = 15f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
         badgeView.apply {
             textSize = 11f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
-        addView(title)
+        addView(titleView)
         addView(badgeView)
     }
 
@@ -123,18 +127,18 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
 
     private fun buildRowsContainer(): LinearLayout = LinearLayout(context).apply {
         orientation = VERTICAL
-        addView(TextView(context).apply {
-            text = context.getString(R.string.row_top_label)
+        topRowLabelView.apply {
             textSize = 12f
             setPadding(0, dp(4), 0, dp(4))
-        })
+        }
+        addView(topRowLabelView)
         addView(buildSlotGrid(isTopRow = true))
 
-        addView(TextView(context).apply {
-            text = context.getString(R.string.row_bottom_label)
+        bottomRowLabelView.apply {
             textSize = 12f
             setPadding(0, dp(10), 0, dp(4))
-        })
+        }
+        addView(bottomRowLabelView)
         addView(buildSlotGrid(isTopRow = false))
     }
 
@@ -162,6 +166,21 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
         }
     }
 
+    private fun refreshTexts() {
+        titleView.text = stringOrFallback(
+            "dynamic_cycle_profiles_title",
+            if (isEnglish) "Dynamic Cycle Profiles" else "Perfiles de Ciclo Dinámico",
+        )
+        topRowLabelView.text = stringOrFallback(
+            "row_top_label",
+            if (isEnglish) "Top row (4 fields)" else "Fila superior (4 campos)",
+        )
+        bottomRowLabelView.text = stringOrFallback(
+            "row_bottom_label",
+            if (isEnglish) "Bottom row (4 fields)" else "Fila inferior (4 campos)",
+        )
+    }
+
     private fun refreshTabs() {
         val activeBg = if (isNightMode) Color.parseColor("#1D4ED8") else Color.parseColor("#1E40AF")
         val inactiveBg = if (isNightMode) Color.parseColor("#262A33") else Color.parseColor("#E5E7EB")
@@ -179,7 +198,7 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
             }
         }
 
-        badgeView.text = selectedTab.badge(!isEnglish.not())
+        badgeView.text = selectedTab.badge(isEnglish)
         badgeView.setTextColor(if (isNightMode) Color.parseColor("#67E8F9") else Color.parseColor("#1E3A8A"))
         badgeView.background = GradientDrawable().apply {
             cornerRadius = dp(6).toFloat()
@@ -235,14 +254,25 @@ class DynamicCycleProfileTabsView @JvmOverloads constructor(
     }
 
     private fun applyTheme() {
-        setBackgroundColor(if (isNightMode) Color.parseColor("#0B0F17") else Color.parseColor("#FFFFFF"))
+        val bg = if (isNightMode) Color.parseColor("#0B0F17") else Color.parseColor("#FFFFFF")
+        val fg = if (isNightMode) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A")
+        val sub = if (isNightMode) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
+        setBackgroundColor(bg)
+        titleView.setTextColor(fg)
+        topRowLabelView.setTextColor(sub)
+        bottomRowLabelView.setTextColor(sub)
     }
 
     private fun profileLabel(profile: RideProfile): String = when (profile) {
-        RideProfile.INDOOR -> context.getString(R.string.profile_indoor)
-        RideProfile.ROAD -> context.getString(R.string.profile_road)
-        RideProfile.GRAVEL -> context.getString(R.string.profile_gravel)
-        RideProfile.MTB -> context.getString(R.string.profile_mtb)
+        RideProfile.INDOOR -> stringOrFallback("profile_indoor", if (isEnglish) "Indoor" else "Rodillo")
+        RideProfile.ROAD -> stringOrFallback("profile_road", if (isEnglish) "Road" else "Carretera")
+        RideProfile.GRAVEL -> stringOrFallback("profile_gravel", "Gravel")
+        RideProfile.MTB -> stringOrFallback("profile_mtb", "MTB")
+    }
+
+    private fun stringOrFallback(name: String, fallback: String): String {
+        val resId = context.resources.getIdentifier(name, "string", context.packageName)
+        return if (resId != 0) context.getString(resId) else fallback
     }
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
