@@ -17,6 +17,7 @@ import com.dsi.ant.message.LibConfig
 import com.dsi.ant.message.fromant.BroadcastDataMessage
 import com.dsi.ant.message.fromant.MessageFromAntType
 import com.dsi.ant.message.ipc.AntMessageParcel
+import es.dinamicas.karoo.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,16 +34,19 @@ data class FoundMeter(
     val batteryStatus: Int? = null,
     val sendsDynamics: Boolean = false,
 ) {
-    val label: String
-        get() {
-            val brand = when (manufacturerId) {
-                null -> "Medidor de potencia"
-                AntPages.MANUFACTURER_FAVERO -> "Favero Assioma"
-                1 -> "Garmin"
-                else -> "Fabricante $manufacturerId"
-            }
-            return "$brand · nº $deviceNumber"
+    fun label(spanish: Boolean = true): String {
+        val brand = when (manufacturerId) {
+            null -> if (spanish) "Medidor de potencia" else "Power meter"
+            AntPages.MANUFACTURER_FAVERO -> "Favero Assioma"
+            1 -> "Garmin"
+            else -> if (spanish) "Fabricante $manufacturerId" else "Manufacturer $manufacturerId"
         }
+        val numTag = if (spanish) "nº" else "#"
+        return "$brand · $numTag $deviceNumber"
+    }
+
+    val label: String
+        get() = label(spanish = true)
 }
 
 /**
@@ -63,6 +67,9 @@ class AntScanner(
     private var fallbackJob: Job? = null
     private val found = LinkedHashMap<Int, FoundMeter>()
 
+    private fun isSpanish(): Boolean =
+        Prefs.wrapContext(context).resources.configuration.locales[0]?.language == "es"
+
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null || stopped) return
@@ -82,7 +89,12 @@ class AntScanner(
         sawAnyBroadcast = false
         fallbackStarted = false
         val ok = runCatching { AntService.bindService(context, conn) }.getOrDefault(false)
-        if (!ok) onError("No se encuentra el servicio ANT del Karoo")
+        if (!ok) {
+            onError(
+                if (isSpanish()) "No se encuentra el servicio ANT del Karoo"
+                else "Karoo ANT service not found",
+            )
+        }
     }
 
     private suspend fun openBackgroundScan(service: AntService) {
@@ -139,7 +151,10 @@ class AntScanner(
         } catch (e: Throwable) {
             Timber.w(e, "ANT scan fallback: sin canal")
             if (found.isEmpty()) {
-                onError("No hay canales ANT+ libres; inténtalo de nuevo en unos segundos")
+                onError(
+                    if (isSpanish()) "No hay canales ANT+ libres; inténtalo de nuevo en unos segundos"
+                    else "No free ANT+ channels; try again in a few seconds",
+                )
             }
             return
         }
@@ -160,7 +175,10 @@ class AntScanner(
             release(ch)
             Timber.w(e, "ANT scan fallback: fallo al abrir")
             if (found.isEmpty()) {
-                onError("No se pudo iniciar la búsqueda ANT+")
+                onError(
+                    if (isSpanish()) "No se pudo iniciar la búsqueda ANT+"
+                    else "Could not start ANT+ scan",
+                )
             }
         }
     }

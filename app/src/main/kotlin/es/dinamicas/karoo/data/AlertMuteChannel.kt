@@ -1,9 +1,11 @@
 package es.dinamicas.karoo.data
 
-enum class AlertNucleus(val label: String) {
-    ESFUERZO("Esfuerzo"),
-    SIMETRIA("Simetría"),
-    FASES("Fases"),
+enum class AlertNucleus(val labelEs: String, val labelEn: String) {
+    ESFUERZO("Esfuerzo", "Effort"),
+    SIMETRIA("Simetría", "Symmetry"),
+    FASES("Fases", "Phases");
+
+    fun label(spanish: Boolean): String = if (spanish) labelEs else labelEn
 }
 
 enum class AlertChannelSoundState {
@@ -14,17 +16,20 @@ enum class AlertChannelSoundState {
 
 enum class AlertMuteChannel(
     val typeId: String,
-    val label: String,
+    val labelEs: String,
+    val labelEn: String,
     val nucleus: AlertNucleus,
 ) {
-    POWER("mute_power", "POTENCIA", AlertNucleus.ESFUERZO),
-    HR("mute_hr", "FC", AlertNucleus.ESFUERZO),
-    CADENCE("mute_cadence", "CADENCIA", AlertNucleus.SIMETRIA),
-    BALANCE("mute_balance", "BALANCE", AlertNucleus.SIMETRIA),
-    PCO("mute_pco", "PCO", AlertNucleus.SIMETRIA),
-    FP_ARC("mute_fp_arc", "ARCO FP", AlertNucleus.FASES),
-    PPP_ARC("mute_ppp_arc", "ARCO PPP", AlertNucleus.FASES),
-    PHASE_IMBALANCE("mute_phase_imbalance", "DESFASE", AlertNucleus.FASES);
+    POWER("mute_power", "POTENCIA", "POWER", AlertNucleus.ESFUERZO),
+    HR("mute_hr", "FC", "HR", AlertNucleus.ESFUERZO),
+    CADENCE("mute_cadence", "CADENCIA", "CADENCE", AlertNucleus.SIMETRIA),
+    BALANCE("mute_balance", "BALANCE", "BALANCE", AlertNucleus.SIMETRIA),
+    PCO("mute_pco", "PCO", "PCO", AlertNucleus.SIMETRIA),
+    FP_ARC("mute_fp_arc", "ARCO FP", "PP ARC", AlertNucleus.FASES),
+    PPP_ARC("mute_ppp_arc", "ARCO PPP", "PPP ARC", AlertNucleus.FASES),
+    PHASE_IMBALANCE("mute_phase_imbalance", "DESFASE", "IMBALANCE", AlertNucleus.FASES);
+
+    fun label(spanish: Boolean): String = if (spanish) labelEs else labelEn
 
     fun isRuleConfigured(t: WarningThresholds): Boolean = when (this) {
         POWER ->
@@ -51,11 +56,12 @@ enum class AlertMuteChannel(
         return AlertChannelSoundState.SOUND_ON
     }
 
-    fun shortHeaderTag(t: WarningThresholds, sessionMuted: Boolean): String = when (soundState(t, sessionMuted)) {
-        AlertChannelSoundState.NO_RULE -> "SIN REGLA"
-        AlertChannelSoundState.SOUND_OFF -> "SONIDO OFF"
-        AlertChannelSoundState.SOUND_ON -> "SONIDO ON"
-    }
+    fun shortHeaderTag(t: WarningThresholds, sessionMuted: Boolean, spanish: Boolean = true): String =
+        when (soundState(t, sessionMuted)) {
+            AlertChannelSoundState.NO_RULE -> if (spanish) "SIN REGLA" else "NO RULE"
+            AlertChannelSoundState.SOUND_OFF -> if (spanish) "SONIDO OFF" else "AUDIO OFF"
+            AlertChannelSoundState.SOUND_ON -> if (spanish) "SONIDO ON" else "AUDIO ON"
+        }
 
     companion object {
         fun fromTypeId(typeId: String): AlertMuteChannel? = entries.firstOrNull { it.typeId == typeId }

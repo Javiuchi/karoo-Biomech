@@ -3,6 +3,7 @@
     <string name="app_name">Karoo Biomech</string>
     <string name="app_name_v2">Karoo Biomech</string>
     <string name="extension_name">KAROO BIOMECH</string>
+    <string name="qs_tile_label">Alertas APK</string>
 
     <!-- Cadenas existentes del gráfico / compatibilidad temporal -->
     <string name="dt_ciclo">Ciclo dinámico</string>

@@ -3,6 +3,7 @@
     <string name="app_name">Karoo Biomech</string>
     <string name="app_name_v2">Karoo Biomech</string>
     <string name="extension_name">KAROO BIOMECH</string>
+    <string name="qs_tile_label">APK Alerts</string>
 
     <string name="dt_ciclo">Dynamic cycle</string>
     <string name="dt_ciclo_desc">Crank and pedaling dynamics chart (rec.: large box, 4-6 rows)</string>

@@ -217,7 +217,7 @@ class MuteToggleDynamicsType(
         val padY = heightPx * 0.08f
         val maxTextW = max(12f, widthPx - padX * 2f)
 
-        val headerText = "${channel.nucleus.label.uppercase(Locale.US)} · ${channel.label}"
+        val headerText = "${channel.nucleus.label(es).uppercase(Locale.US)} · ${channel.label(es)}"
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = mutedText
             typeface = Typeface.DEFAULT_BOLD

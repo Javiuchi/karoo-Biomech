@@ -153,9 +153,10 @@ class SettingsActivity : Activity() {
                 }
                 val activeTag = if (es) "(Filtro activo)" else "(Active filter)"
                 val lockPrefix = if (es) "Fijar" else "Lock"
+                val meterLabel = meter.label(es)
                 container.addFull(
                     modernButton(
-                        text = if (isFiltered) "✓ ${meter.label}$dynTag $activeTag" else "$lockPrefix ${meter.label}$dynTag",
+                        text = if (isFiltered) "✓ $meterLabel$dynTag $activeTag" else "$lockPrefix $meterLabel$dynTag",
                         selected = isFiltered,
                         accent = if (isFiltered) green else cyan,
                     ) {

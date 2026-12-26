@@ -81,8 +81,8 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row1.addView(
-            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
-                startActivity(Intent(this, SettingsActivity::class.java))
+            equalMenuButton(languageButtonLabel(Prefs(this).appLanguage, es), accent = Color.rgb(138, 186, 232)) {
+                showLanguageDialog(es)
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
@@ -130,8 +130,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row3.addView(
-            equalMenuButton(languageButtonLabel(Prefs(this).appLanguage, es), accent = Color.rgb(138, 186, 232)) {
-                showLanguageDialog(es)
+            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
+                startActivity(Intent(this, SettingsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
         )
