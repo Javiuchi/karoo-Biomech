@@ -174,6 +174,11 @@ class PhaseFieldsActivity : Activity() {
         )
     }
 
+    private fun profileHasAssignedFields(profile: RideProfile): Boolean {
+        val cfg = loadProfileCycleConfig(profile)
+        return cfg.topMetrics.any { it != null } || cfg.bottomMetrics.any { it != null }
+    }
+
     private fun saveProfileCycleConfig(profile: RideProfile, config: ProfileCycleConfig) {
         profilePrefs.edit()
             .putString("style_${profile.key}", config.style.name)
@@ -756,6 +761,7 @@ class PhaseFieldsActivity : Activity() {
             }
             RideProfile.entries.forEachIndexed { idx, profile ->
                 val selected = profile == activeProfile
+                val hasFields = !selected && profileHasAssignedFields(profile)
                 val btn = modernButton(
                     text = "${profile.label(es)} [${profile.badge(es)}]",
                     selected = selected,
@@ -766,7 +772,34 @@ class PhaseFieldsActivity : Activity() {
                     textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                     minWidth = 0; minimumWidth = 0; minimumHeight = 0
                     setPadding(dpi(4), dpi(3), dpi(4), dpi(3))
-                    setTextColor(if (selected) Color.WHITE else labelColor)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(
+                            when {
+                                selected -> accent
+                                hasFields && night -> Color.rgb(24, 42, 64)
+                                hasFields -> Color.rgb(228, 238, 248)
+                                night -> Color.rgb(20, 28, 42)
+                                else -> Color.rgb(240, 244, 249)
+                            },
+                        )
+                        setStroke(
+                            if (selected || hasFields) max(2, dpi(2)) else max(1, dpi(1)),
+                            when {
+                                selected -> accent
+                                hasFields -> mutedHighlightBorder(night)
+                                else -> mutedCardBorder(night)
+                            },
+                        )
+                    }
+                    setTextColor(
+                        when {
+                            selected -> Color.WHITE
+                            hasFields -> skyBlueLabel(night)
+                            else -> labelColor
+                        },
+                    )
                 }
                 val lp = LinearLayout.LayoutParams(0, dpi(32), 1f).apply {
                     if (idx % 2 == 0) rightMargin = dpi(3) else leftMargin = dpi(3)
