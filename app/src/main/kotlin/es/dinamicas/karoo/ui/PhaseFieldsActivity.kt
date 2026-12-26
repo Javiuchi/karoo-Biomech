@@ -573,7 +573,6 @@ class PhaseFieldsActivity : Activity() {
                 addHeaderWithCycleTabs(
                     root = root,
                     title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
-                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, active),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, neutral),
@@ -618,7 +617,6 @@ class PhaseFieldsActivity : Activity() {
                 addHeaderWithCycleTabs(
                     root = root,
                     title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
-                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, neutral),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, active),
@@ -663,7 +661,6 @@ class PhaseFieldsActivity : Activity() {
                 addHeaderWithCycleTabs(
                     root = root,
                     title = if (es) "CICLO DINÁMICO" else "DYNAMIC CYCLE",
-                    subtitle = if (es) "Gráfico · Grados · Filas" else "Chart · Degrees · Rows",
                     tabs = listOf(
                         Triple(if (es) "Gráfico" else "Chart", PhaseScreen.CYCLE_STYLE, neutral),
                         Triple(if (es) "Grados" else "Degrees", PhaseScreen.CYCLE_ANGLES, neutral),
@@ -691,7 +688,6 @@ class PhaseFieldsActivity : Activity() {
     private fun addHeaderWithCycleTabs(
         root: LinearLayout,
         title: String,
-        subtitle: String,
         tabs: List<Triple<String, PhaseScreen, Int>>,
         active: PhaseScreen,
         accent: Int,
@@ -700,6 +696,8 @@ class PhaseFieldsActivity : Activity() {
         es: Boolean,
     ) {
         val activeColor = accentActive(night)
+
+        // Recuadro 1: Título, badge y 2 líneas guía
         root.addCard(flatCard(highlight = true, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
 
@@ -729,32 +727,32 @@ class PhaseFieldsActivity : Activity() {
             )
             addFull(headerTop)
 
-            addFull(bodyText(subtitle, quiet = true).apply {
-                textSize = 11.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, 0, 0, dpi(3))
-            })
-
-            addFull(bodyText(
-                if (es) {
-                    "1. Selecciona cada perfil que vayas a utilizar.\n2. Asigna gráfico, grados y campos para cada fila."
-                } else {
-                    "1. Select each profile you plan to use.\n2. Assign chart, degrees, and fields for each row."
+            addFull(
+                bodyText(
+                    if (es) {
+                        "1. Selecciona el perfil a usar.\n2. Configura ajustes por perfil."
+                    } else {
+                        "1. Select the profile to use.\n2. Configure settings per profile."
+                    },
+                    quiet = true,
+                ).apply {
+                    textSize = 11f
+                    maxLines = 2
+                    setLineSpacing(dp(2f), 1f)
+                    setPadding(0, dpi(3), 0, 0)
                 },
-                quiet = true,
-            ).apply {
-                textSize = 10.5f
-                maxLines = 2
-                setLineSpacing(dp(1f), 1f)
-                setPadding(0, 0, 0, dpi(6))
-            })
+            )
+        }, bottomMarginDp = 4)
 
+        // Recuadro 2: Selector de perfiles
+        root.addCard(flatCard(highlight = false, night = night).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             val rowA = LinearLayout(this@PhaseFieldsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, 0, 0, dpi(4))
             }
             val rowB = LinearLayout(this@PhaseFieldsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 0, 0, dpi(6))
             }
             RideProfile.entries.forEachIndexed { idx, profile ->
                 val selected = profile == activeProfile
@@ -777,10 +775,14 @@ class PhaseFieldsActivity : Activity() {
             }
             addFull(rowA)
             addFull(rowB)
+        }, bottomMarginDp = 4)
 
+        // Recuadro 3: Sub-pestañas del perfil seleccionado
+        root.addCard(flatCard(highlight = false, night = night).apply {
+            setPadding(dpi(6), dpi(5), dpi(6), dpi(5))
             val barFrame = LinearLayout(this@PhaseFieldsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+                setPadding(dpi(3), dpi(3), dpi(3), dpi(3))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(7f)
@@ -1049,7 +1051,6 @@ class PhaseFieldsActivity : Activity() {
             otherRow.filterNotNull().forEach { add(it) }
         }
 
-        // Opción para dejar la casilla vacía ("—")
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             addFull(
