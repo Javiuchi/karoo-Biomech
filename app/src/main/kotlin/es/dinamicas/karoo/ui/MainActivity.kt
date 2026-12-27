@@ -3,9 +3,11 @@ package es.dinamicas.karoo.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
 import android.widget.ImageView
@@ -33,60 +35,91 @@ class MainActivity : Activity() {
         val es = isSpanish()
         val root = vertical()
 
-        val titleBorderColor = if (night) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
-        val boxFillColor = if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249)
-        val boxBorderColor = if (night) Color.rgb(84, 108, 140) else Color.rgb(148, 162, 184)
+        val cyanAccent = Color.rgb(34, 211, 238)
+        val headerBg = if (night) Color.rgb(13, 20, 34) else Color.rgb(22, 34, 56)
+        val headerBorder = if (night) Color.rgb(56, 189, 248) else Color.rgb(37, 99, 235)
+        val boxFillColor = if (night) Color.rgb(18, 26, 42) else Color.rgb(238, 244, 251)
+        val boxBorderColor = if (night) Color.rgb(51, 78, 114) else Color.rgb(148, 168, 198)
+        val statusBg = if (night) Color.rgb(24, 35, 56) else Color.rgb(226, 235, 247)
 
         val headerCard = cardContainer(accentBorder = true).apply {
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(headerBg, if (night) Color.rgb(22, 34, 58) else Color.rgb(30, 48, 78)),
+            ).apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(10f)
-                setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
-                setStroke(max(2, dpi(2)), titleBorderColor)
+                cornerRadius = dp(12f)
+                setStroke(max(2, dpi(2)), headerBorder)
             }
+
+            // Fila superior: Logo grande + KAROO BIOMECH centrado
             val headerRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val logoSize = dpi(48)
+
+            val logoSize = dpi(64)
             val logoView = ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_dinamicas)
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = getString(R.string.app_name)
+                // Si ic_dinamicas es un icono de un solo color, esto lo hace visible en blanco/cian
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
             }
             headerRow.addView(
                 logoView,
                 LinearLayout.LayoutParams(logoSize, logoSize).apply {
-                    rightMargin = dpi(10)
+                    rightMargin = dpi(8)
                 },
             )
 
-            val headerTexts = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
+            val titleView = titleText("KAROO BIOMECH").apply {
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             }
-            headerTexts.addView(titleText("KAROO BIOMECH"))
-            status = bodyText("", quiet = true).apply {
-                setPadding(0, dpi(2), 0, 0)
-            }
-            headerTexts.addView(status)
             headerRow.addView(
-                headerTexts,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                titleView,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    // Compensa el ancho del logo para que el título quede centrado visualmente en la tarjeta
+                    rightMargin = logoSize + dpi(8)
+                },
             )
             addFull(headerRow)
+
+            // Fila inferior: Estado a todo el ancho de la caja
+            status = bodyText("", quiet = true).apply {
+                gravity = Gravity.CENTER
+                textAlignment = TextView.TEXT_ALIGNMENT_CENTER
+                setPadding(dpi(10), dpi(7), dpi(10), dpi(7))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8f)
+                    setColor(statusBg)
+                    setStroke(max(1, dpi(1)), Color.argb(90, 56, 189, 248))
+                }
+            }
+            addFull(
+                status,
+            )
+            (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(10)
         }
         root.addCard(headerCard, bottomMarginDp = 10)
 
         val menuCard = cardContainer(accentBorder = false)
-        menuCard.addFull(sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS"))
+        menuCard.addFull(
+            sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS").apply {
+                setTextColor(cyanAccent)
+            },
+        )
 
         val btnH = dpi(68)
         val gap = dpi(6)
 
         fun equalMenuButton(
             label: String,
-            accent: Int = Color.rgb(0, 229, 255),
+            accent: Int = cyanAccent,
             onClick: () -> Unit,
         ): Button =
             modernButton(text = label, selected = false, accent = accent, onClick = onClick).apply {
@@ -100,9 +133,9 @@ class MainActivity : Activity() {
                 setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(8f)
+                    cornerRadius = dp(9f)
                     setColor(boxFillColor)
-                    setStroke(max(1, dpi(1)), boxBorderColor)
+                    setStroke(max(1, dpi(2)), Color.argb(135, Color.red(accent), Color.green(accent), Color.blue(accent)))
                 }
                 setTextColor(uiTheme().text)
             }
@@ -116,14 +149,17 @@ class MainActivity : Activity() {
         row1.addView(
             equalMenuButton(
                 languageButtonLabel(Prefs(this).appLanguage, es),
-                accent = Color.rgb(138, 186, 232),
+                accent = Color.rgb(125, 211, 252),
             ) {
                 showLanguageDialog(es)
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row1.addView(
-            equalMenuButton(if (es) "Vinculación dispositivo" else "Device pairing") {
+            equalMenuButton(
+                if (es) "Vinculación dispositivo" else "Device pairing",
+                accent = cyanAccent,
+            ) {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
@@ -137,7 +173,10 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, gap)
         }
         row2.addView(
-            equalMenuButton(if (es) "Dinámica bilateral" else "Bilateral dynamics") {
+            equalMenuButton(
+                if (es) "Dinámica bilateral" else "Bilateral dynamics",
+                accent = Color.rgb(129, 140, 248),
+            ) {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_FIELD),
@@ -146,7 +185,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row2.addView(
-            equalMenuButton(if (es) "Ciclo Dinámico" else "Dynamic Cycle") {
+            equalMenuButton(
+                if (es) "Ciclo Dinámico" else "Dynamic Cycle",
+                accent = Color.rgb(45, 212, 191),
+            ) {
                 startActivity(
                     Intent(this, PhaseFieldsActivity::class.java)
                         .putExtra(PhaseFieldsActivity.EXTRA_FOCUS_SECTION, PhaseFieldsActivity.SECTION_DYNAMIC_CYCLE),
@@ -162,13 +204,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         row3.addView(
-            equalMenuButton(if (es) "Alertas" else "Alerts", accent = Color.rgb(255, 145, 0)) {
+            equalMenuButton(if (es) "Alertas" else "Alerts", accent = Color.rgb(251, 146, 60)) {
                 startActivity(Intent(this, WarningsActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
         )
         row3.addView(
-            equalMenuButton(if (es) "Actividades" else "Rides", accent = Color.rgb(0, 230, 118)) {
+            equalMenuButton(if (es) "Actividades" else "Rides", accent = Color.rgb(52, 211, 153)) {
                 startActivity(Intent(this, ActivitiesActivity::class.java))
             },
             LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
@@ -225,10 +267,12 @@ class MainActivity : Activity() {
         val p = Prefs(this)
         val dn = p.deviceNumber
         val es = isSpanish()
-        status.text = if (dn == 0) {
-            if (es) "Pedales: sin vincular\n(elige medidor)" else "Pedals: unpaired\n(select meter)"
+        if (dn == 0) {
+            status.text = if (es) "Pedales: sin vincular (elige medidor)" else "Pedals: unpaired (select meter)"
+            status.setTextColor(Color.rgb(251, 191, 36))
         } else {
-            if (es) "Pedales: ID ANT+ #$dn" else "Pedals: ANT+ ID #$dn"
+            status.text = if (es) "Pedales: ID ANT+ #$dn" else "Pedals: ANT+ ID #$dn"
+            status.setTextColor(Color.rgb(52, 211, 153))
         }
     }
 }
