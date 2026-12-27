@@ -106,19 +106,19 @@ class MainActivity : Activity() {
             addFull(status)
             (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(8)
         }
-        root.addCard(headerCard, bottomMarginDp = 8)
+        root.addCard(headerCard, bottomMarginDp = 7)
 
         val menuCard = cardContainer(accentBorder = false).apply {
-            setPadding(dpi(9), dpi(8), dpi(9), dpi(9))
+            setPadding(dpi(9), dpi(5), dpi(9), dpi(8))
         }
         menuCard.addFull(
             sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS").apply {
                 setTextColor(cyanAccent)
-                setPadding(0, dpi(5), 0, dpi(8))
+                setPadding(0, dpi(1), 0, dpi(7))
             },
         )
 
-        val btnH = dpi(66)
+        val btnH = dpi(64)
         val gap = dpi(7)
 
         fun equalMenuButton(
