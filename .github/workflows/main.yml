@@ -20,17 +20,29 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
+      - name: Compute incremental build number
+        id: build_num
+        run: |
+          BASE_NUM=40
+          RUN_NUM=${{ github.run_number }}
+          echo "number=$((BASE_NUM + RUN_NUM))" >> "$GITHUB_OUTPUT"
+
+      - name: Build Release APK
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPR_USER: ${{ github.actor }}
           GPR_KEY: ${{ secrets.GPR_TOKEN }}
           GPR_TOKEN: ${{ secrets.GPR_TOKEN }}
-        run: ./gradlew assembleDebug
+          BUILD_NUMBER: ${{ steps.build_num.outputs.number }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: karoo-dinamicas-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: karoo-dinamicas-release-apk
+          path: app/build/outputs/apk/release/*.apk
