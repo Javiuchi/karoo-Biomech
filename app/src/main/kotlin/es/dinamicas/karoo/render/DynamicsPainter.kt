@@ -462,27 +462,27 @@ object DynamicsPainter {
     ) {
         if (dialsRect.width() < 60f || dialsRect.height() < 36f) return
         val label = profile.badge(spanish)
-        val textSz = min(14f, max(10f, dialsRect.height() * 0.065f))
+        val textSz = min(24f, max(16f, dialsRect.height() * 0.115f))
         val tp = makeTextPaint(
             color = if (theme.night) Color.rgb(132, 210, 255) else Color.rgb(24, 96, 168),
             sizePx = textSz,
             bold = true,
             condensed = true,
         )
-        val padH = 7f
-        val padV = 2.5f
+        val padH = max(10f, textSz * 0.52f)
+        val padV = max(4f, textSz * 0.22f)
         val pillW = tp.measureText(label) + padH * 2f
         val pillH = textSz + padV * 2f
         val cx = dialsRect.centerX()
-        val top = dialsRect.top + 1f
+        val top = dialsRect.top + max(8f, dialsRect.height() * 0.045f)
         val pill = RectF(cx - pillW * 0.5f, top, cx + pillW * 0.5f, top + pillH)
 
         val bg = if (theme.night) Color.rgb(20, 40, 64) else Color.rgb(220, 234, 248)
         val border = if (theme.night) Color.rgb(74, 188, 245) else Color.rgb(24, 96, 168)
 
         c.save()
-        c.drawRoundRect(pill, 6f, 6f, makeFillPaint(bg, alpha = 235))
-        c.drawRoundRect(pill, 6f, 6f, makeStrokePaint(border, 1.3f, alpha = 220))
+        c.drawRoundRect(pill, 8f, 8f, makeFillPaint(bg, alpha = 245))
+        c.drawRoundRect(pill, 8f, 8f, makeStrokePaint(border, 2.0f, alpha = 235))
         c.drawText(label, cx, pill.centerY() + textSz * 0.35f, tp)
         c.restore()
     }
@@ -577,8 +577,8 @@ object DynamicsPainter {
         rightLabel: String = "R",
     ) {
         val halfW = rect.width() * 0.5f
-        val cy = rect.centerY()
-        val r = max(28f, min(halfW * 0.44f, rect.height() * 0.45f))
+        val cy = rect.centerY() + min(10f, rect.height() * 0.045f)
+        val r = max(28f, min(halfW * 0.44f, rect.height() * 0.42f))
         val inwardShift = min(max(4f, halfW * 0.5f - r - 6f), halfW * 0.08f)
         drawSingleCrankSlot(c, rect.left, rect.top, halfW, rect.height(), rect.left + halfW * 0.5f + inwardShift, cy, r, ppLeft, pppLeft, leftLabel, theme, textPx, angleDisplayMode, ppLeftWarn, pppLeftWarn, leftLabel, style)
         drawSingleCrankSlot(c, rect.left + halfW, rect.top, halfW, rect.height(), rect.left + halfW * 1.5f - inwardShift, cy, r, ppRight, pppRight, rightLabel, theme, textPx, angleDisplayMode, ppRightWarn, pppRightWarn, rightLabel, style)

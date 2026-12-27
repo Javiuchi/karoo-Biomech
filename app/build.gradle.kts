@@ -1,12 +1,31 @@
 import java.io.File
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 val keystoreB64: String? = System.getenv("KEYSTORE_BASE64")?.takeIf { it.isNotBlank() }
+val localStorePath: String? = (
+    System.getenv("KEYSTORE_PATH")
+        ?: localProps.getProperty("karoo.keystore.path")
+    )?.takeIf { it.isNotBlank() }
+
+val storePasswordProp: String? =
+    System.getenv("KEYSTORE_PASSWORD") ?: localProps.getProperty("karoo.keystore.password")
+val keyAliasProp: String? =
+    System.getenv("KEY_ALIAS") ?: localProps.getProperty("karoo.key.alias")
+val keyPasswordProp: String? =
+    System.getenv("KEY_PASSWORD") ?: localProps.getProperty("karoo.key.password")
+
+val hasReleaseSigning = keystoreB64 != null || (localStorePath != null && File(localStorePath).exists())
 
 android {
     namespace = "es.dinamicas.karoo.v2"
@@ -16,8 +35,11 @@ android {
         applicationId = "es.dinamicas.karoo.v2"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2010 + (System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "2.1"
+        val buildNum = System.getenv("BUILD_NUMBER")?.toIntOrNull()
+            ?: localProps.getProperty("karoo.build.number")?.toIntOrNull()
+            ?: 20
+        versionCode = 2010 + buildNum
+        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -26,14 +48,19 @@ android {
     }
 
     signingConfigs {
-        if (keystoreB64 != null) {
+        if (hasReleaseSigning) {
             create("release") {
-                val file = File.createTempFile("dinamicas_v2", ".jks")
-                file.writeBytes(Base64.getDecoder().decode(keystoreB64))
+                val file = if (keystoreB64 != null) {
+                    File.createTempFile("dinamicas_v2", ".jks").apply {
+                        writeBytes(Base64.getDecoder().decode(keystoreB64))
+                    }
+                } else {
+                    File(localStorePath!!)
+                }
                 storeFile = file
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = storePasswordProp
+                keyAlias = keyAliasProp
+                keyPassword = keyPasswordProp
             }
         }
     }
@@ -41,7 +68,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (keystoreB64 != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
