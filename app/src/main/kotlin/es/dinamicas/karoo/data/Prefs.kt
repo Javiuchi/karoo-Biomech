@@ -218,8 +218,11 @@ data class PhaseDisplayConfig(
 )
 
 class Prefs(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val sp: SharedPreferences =
-        context.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
+    private val cycleSp: SharedPreferences =
+        appContext.getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
 
     init {
         migrateLegacyStripsIfNeeded()
@@ -263,9 +266,28 @@ class Prefs(context: Context) {
             applyRideProfile(v)
         }
 
-    fun applyRideProfile(profile: RideProfile) {
+    fun applyRideProfile(profile: RideProfile, context: Context = appContext) {
+        val targetCycleSp = context.applicationContext
+            .getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
         val alerts = warningThresholdsForProfile(profile)
-        sp.edit().putString("active_ride_profile", profile.key).apply()
+        val editor = sp.edit()
+            .putString("active_ride_profile", profile.key)
+
+        val savedStyle = targetCycleSp.getString("style_${profile.key}", null)
+        if (!savedStyle.isNullOrBlank()) {
+            runCatching { DynamicCycleStyle.valueOf(savedStyle) }.getOrNull()?.let {
+                editor.putString("dynamic_cycle_style", it.name)
+            }
+        }
+        val savedAngles = targetCycleSp.getString("angles_${profile.key}", null)
+        if (!savedAngles.isNullOrBlank()) {
+            runCatching { AngleDisplayMode.valueOf(savedAngles) }.getOrNull()?.let {
+                editor.putString("angle_display_mode", it.name)
+            }
+        }
+        editor.apply()
+
+        targetCycleSp.edit().putString("active_profile", profile.key).apply()
         syncActiveProfileToLegacyStrips(profile)
         writeLegacyAlerts(alerts)
     }
@@ -296,9 +318,10 @@ class Prefs(context: Context) {
     }
 
     fun hasConfiguredStrips(context: Context, profile: RideProfile): Boolean {
-        val cycleSp = context.getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
-        val topRaw = cycleSp.getString("top_${profile.key}", null)
-        val bottomRaw = cycleSp.getString("bottom_${profile.key}", null)
+        val targetCycleSp = context.applicationContext
+            .getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
+        val topRaw = targetCycleSp.getString("top_${profile.key}", null)
+        val bottomRaw = targetCycleSp.getString("bottom_${profile.key}", null)
         val hasCycleTop = topRaw?.split(",")?.any { token ->
             val clean = token.trim()
             clean.isNotEmpty() && clean != "NONE" && BottomStripMetric.fromTag(clean) != null

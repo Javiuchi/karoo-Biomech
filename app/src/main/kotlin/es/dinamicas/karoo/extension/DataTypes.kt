@@ -643,6 +643,8 @@ class GraphicDynamicsType(
     private fun stateSignature(
         state: LiveState,
         profileKey: String,
+        cycleStyleName: String,
+        angleModeName: String,
         pageIdx: Int,
         muteSig: String,
         night: Boolean,
@@ -660,6 +662,8 @@ class GraphicDynamicsType(
             append(w).append('x').append(h).append('|')
             append(night).append('|')
             append(profileKey).append('|')
+            append(cycleStyleName).append('|')
+            append(angleModeName).append('|')
             append(pageIdx).append('|')
             append(muteSig).append('|')
             append(topStripSig).append('|')
@@ -748,6 +752,8 @@ class GraphicDynamicsType(
                 val sig = stateSignature(
                     state = stableState,
                     profileKey = cfg.activeRideProfile.key,
+                    cycleStyleName = cfg.dynamicCycleStyle.name,
+                    angleModeName = cfg.angleDisplayMode.name,
                     pageIdx = pageIdx,
                     muteSig = muteSig,
                     night = night,

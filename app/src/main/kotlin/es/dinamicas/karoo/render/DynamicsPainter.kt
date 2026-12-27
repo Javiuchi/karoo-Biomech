@@ -25,6 +25,7 @@ import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.RideMuteSession
+import es.dinamicas.karoo.data.RideProfile
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.data.WarningThresholds
 import java.util.Locale
@@ -452,6 +453,40 @@ object DynamicsPainter {
         c.drawText(labelText, px, y, p)
     }
 
+    private fun drawActiveProfileBadge(
+        c: Canvas,
+        dialsRect: RectF,
+        profile: RideProfile,
+        theme: Theme,
+        spanish: Boolean,
+    ) {
+        if (dialsRect.width() < 60f || dialsRect.height() < 36f) return
+        val label = profile.badge(spanish)
+        val textSz = min(14f, max(10f, dialsRect.height() * 0.065f))
+        val tp = makeTextPaint(
+            color = if (theme.night) Color.rgb(132, 210, 255) else Color.rgb(24, 96, 168),
+            sizePx = textSz,
+            bold = true,
+            condensed = true,
+        )
+        val padH = 7f
+        val padV = 2.5f
+        val pillW = tp.measureText(label) + padH * 2f
+        val pillH = textSz + padV * 2f
+        val cx = dialsRect.centerX()
+        val top = dialsRect.top + 1f
+        val pill = RectF(cx - pillW * 0.5f, top, cx + pillW * 0.5f, top + pillH)
+
+        val bg = if (theme.night) Color.rgb(20, 40, 64) else Color.rgb(220, 234, 248)
+        val border = if (theme.night) Color.rgb(74, 188, 245) else Color.rgb(24, 96, 168)
+
+        c.save()
+        c.drawRoundRect(pill, 6f, 6f, makeFillPaint(bg, alpha = 235))
+        c.drawRoundRect(pill, 6f, 6f, makeStrokePaint(border, 1.3f, alpha = 220))
+        c.drawText(label, cx, pill.centerY() + textSz * 0.35f, tp)
+        c.restore()
+    }
+
     fun drawCrank(
         c: Canvas, cx: Float, cy: Float, r: Float, pp: Angles?, ppp: Angles?,
         label: String, theme: Theme, textPx: Float,
@@ -671,13 +706,14 @@ object DynamicsPainter {
         val botRowTop = botRowBottom - stripRowH
         val dialsTop = topRowBottom + stripGap + 2f
         val dialsBottom = botRowTop - stripGap - 2f
+        val dialsRect = RectF(area.left, dialsTop, area.right, dialsBottom)
 
         if (topStrip.isNotEmpty()) {
             drawMetricCardsRow(c, RectF(area.left + padX, topRowTop, area.right - padX, topRowBottom), topStrip, state, config, thresholds, theme, spanish)
         }
         drawCrankPair(
             c = c,
-            rect = RectF(area.left, dialsTop, area.right, dialsBottom),
+            rect = dialsRect,
             ppLeft = nowSnap.ppLeft,
             pppLeft = nowSnap.pppLeft,
             ppRight = nowSnap.ppRight,
@@ -693,6 +729,7 @@ object DynamicsPainter {
             leftLabel = if (spanish) "I" else "L",
             rightLabel = if (spanish) "D" else "R",
         )
+        drawActiveProfileBadge(c, dialsRect, config.activeRideProfile, theme, spanish)
         if (botStrip.isNotEmpty()) {
             drawMetricCardsRow(c, RectF(area.left + padX, botRowTop, area.right - padX, botRowBottom), botStrip, state, config, thresholds, theme, spanish)
         }
@@ -824,7 +861,7 @@ object DynamicsPainter {
             }
             PhasePageKind.TORQUE_EFFICIENCY -> {
                 val lVal = nowSnap.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: state.avg10?.torqueEfficiencyLeftPct
-                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyRightPct
+                val rVal = nowSnap.torqueEfficiencyRightPct ?: state.avg3?.torqueEfficiencyRightPct ?: state.avg10?.torqueEfficiencyLeftPct
                 val lMain = formatPct(lVal)
                 val rMain = formatPct(rVal)
                 val avgL = state.avg10?.torqueEfficiencyLeftPct ?: state.avg3?.torqueEfficiencyLeftPct ?: nowSnap.torqueEfficiencyLeftPct
