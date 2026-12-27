@@ -120,6 +120,10 @@ Two-column comparison view (**LEFT / RIGHT**) covering the 6 core dynamics, engi
   - **On tap (`MANUAL`):** advance manually across enabled pages by tapping the field.
   - **Auto-loop (`AUTO`):** automatic cyclic rotation across active pages between **2 and 60 seconds** via slider or `− 1s` / `+ 1s` buttons.
 
+<p align="center">
+  <img src="docs/images/campos-config-dia-en.png" width="52%" alt="Bilateral dynamics fields configuration in day mode" />
+</p>
+
 ### 5. Visual, Audio & *Round-Robin* Alert System (Per Profile)
 Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with **independent thresholds and tones per profile** (`ROLL`, `ROAD`, `GRVL`, `MTB`):
 
