@@ -27,6 +27,16 @@ val keyPasswordProp: String? =
 
 val hasReleaseSigning = keystoreB64 != null || (localStorePath != null && File(localStorePath).exists())
 
+val buildNum: Int = System.getenv("BUILD_NUMBER")?.toIntOrNull()
+    ?: localProps.getProperty("karoo.build.number")?.toIntOrNull()
+    ?: 40
+
+val computedVersionName: String = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() }
+    ?: run {
+        val minor = (buildNum / 10).coerceAtLeast(5)
+        "2.$minor"
+    }
+
 android {
     namespace = "es.dinamicas.karoo.v2"
     compileSdk = 34
@@ -35,11 +45,8 @@ android {
         applicationId = "es.dinamicas.karoo.v2"
         minSdk = 26
         targetSdk = 34
-        val buildNum = System.getenv("BUILD_NUMBER")?.toIntOrNull()
-            ?: localProps.getProperty("karoo.build.number")?.toIntOrNull()
-            ?: 20
         versionCode = 2010 + buildNum
-        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "2.4"
+        versionName = computedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
