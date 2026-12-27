@@ -8,10 +8,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.Prefs
+import es.dinamicas.karoo.v2.R
 import kotlin.math.max
 
 /** Pantalla principal de KAROO BIOMECH. */
@@ -42,11 +44,37 @@ class MainActivity : Activity() {
                 setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
                 setStroke(max(2, dpi(2)), titleBorderColor)
             }
-            addFull(titleText("KAROO BIOMECH"))
+            val headerRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val logoSize = dpi(48)
+            val logoView = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_dinamicas)
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = getString(R.string.app_name)
+            }
+            headerRow.addView(
+                logoView,
+                LinearLayout.LayoutParams(logoSize, logoSize).apply {
+                    rightMargin = dpi(10)
+                },
+            )
+
+            val headerTexts = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            headerTexts.addView(titleText("KAROO BIOMECH"))
             status = bodyText("", quiet = true).apply {
                 setPadding(0, dpi(2), 0, 0)
             }
-            addFull(status)
+            headerTexts.addView(status)
+            headerRow.addView(
+                headerTexts,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addFull(headerRow)
         }
         root.addCard(headerCard, bottomMarginDp = 10)
 
