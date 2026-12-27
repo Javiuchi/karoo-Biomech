@@ -34,7 +34,7 @@ class MainActivity : Activity() {
         val night = isNight()
         val es = isSpanish()
         val root = vertical().apply {
-            setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
         }
 
         val cyanAccent = Color.rgb(34, 211, 238)
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
                 cornerRadius = dp(12f)
                 setStroke(max(2, dpi(2)), headerBorder)
             }
-            setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
+            setPadding(dpi(9), dpi(8), dpi(9), dpi(8))
 
             // Fila superior: Logo + KAROO / BIOMECH alineado a la izquierda
             val headerRow = LinearLayout(this@MainActivity).apply {
@@ -61,7 +61,7 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 0)
             }
 
-            val logoSize = dpi(54)
+            val logoSize = dpi(50)
             val logoView = ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_dinamicas)
                 adjustViewBounds = true
@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             headerRow.addView(
                 logoView,
                 LinearLayout.LayoutParams(logoSize, logoSize).apply {
-                    rightMargin = dpi(10)
+                    rightMargin = dpi(9)
                 },
             )
 
@@ -80,10 +80,10 @@ class MainActivity : Activity() {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 textAlignment = TextView.TEXT_ALIGNMENT_VIEW_START
                 maxLines = 2
-                setLineSpacing(0f, 0.96f)
+                setLineSpacing(0f, 0.94f)
                 setPadding(0, 0, 0, 0)
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20.5f)
             }
             headerRow.addView(
                 titleView,
@@ -95,7 +95,7 @@ class MainActivity : Activity() {
             status = bodyText("", quiet = true).apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 textAlignment = TextView.TEXT_ALIGNMENT_VIEW_START
-                setPadding(dpi(10), dpi(8), dpi(10), dpi(8))
+                setPadding(dpi(9), dpi(6), dpi(9), dpi(6))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(8f)
@@ -104,22 +104,22 @@ class MainActivity : Activity() {
                 }
             }
             addFull(status)
-            (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(10)
+            (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(8)
         }
-        root.addCard(headerCard, bottomMarginDp = 10)
+        root.addCard(headerCard, bottomMarginDp = 8)
 
         val menuCard = cardContainer(accentBorder = false).apply {
-            setPadding(dpi(10), dpi(10), dpi(10), dpi(12))
+            setPadding(dpi(9), dpi(8), dpi(9), dpi(9))
         }
         menuCard.addFull(
             sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS").apply {
                 setTextColor(cyanAccent)
-                setPadding(0, dpi(6), 0, dpi(10))
+                setPadding(0, dpi(5), 0, dpi(8))
             },
         )
 
-        val btnH = dpi(78)
-        val gap = dpi(10)
+        val btnH = dpi(66)
+        val gap = dpi(7)
 
         fun equalMenuButton(
             label: String,
@@ -134,7 +134,7 @@ class MainActivity : Activity() {
                 maxLines = 2
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+                setPadding(dpi(7), dpi(4), dpi(7), dpi(4))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(9f)
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
         )
         menuCard.addFull(row3)
 
-        root.addCard(menuCard, bottomMarginDp = 8)
+        root.addCard(menuCard, bottomMarginDp = 6)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
