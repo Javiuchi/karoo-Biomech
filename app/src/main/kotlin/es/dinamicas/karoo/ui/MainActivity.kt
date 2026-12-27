@@ -33,7 +33,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val night = isNight()
         val es = isSpanish()
-        val root = vertical()
+        val root = vertical().apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+        }
 
         val cyanAccent = Color.rgb(34, 211, 238)
         val headerBg = if (night) Color.rgb(13, 20, 34) else Color.rgb(22, 34, 56)
@@ -47,19 +49,19 @@ class MainActivity : Activity() {
                 intArrayOf(headerBg, if (night) Color.rgb(22, 34, 58) else Color.rgb(30, 48, 78)),
             ).apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12f)
+                cornerRadius = dp(11f)
                 setStroke(max(2, dpi(2)), headerBorder)
             }
-            setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
 
-            // Fila superior: Logo + KAROO / BIOMECH ocupando todo el ancho útil
+            // Fila superior: Logo + KAROO / BIOMECH alineado a la izquierda
             val headerRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, 0, 0, 0)
             }
 
-            val logoSize = dpi(56)
+            val logoSize = dpi(48)
             val logoView = ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_dinamicas)
                 adjustViewBounds = true
@@ -70,18 +72,18 @@ class MainActivity : Activity() {
             headerRow.addView(
                 logoView,
                 LinearLayout.LayoutParams(logoSize, logoSize).apply {
-                    rightMargin = dpi(4)
+                    rightMargin = dpi(8)
                 },
             )
 
             val titleView = titleText("KAROO\nBIOMECH").apply {
-                gravity = Gravity.CENTER
-                textAlignment = TextView.TEXT_ALIGNMENT_CENTER
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                textAlignment = TextView.TEXT_ALIGNMENT_VIEW_START
                 maxLines = 2
                 setLineSpacing(0f, 0.92f)
                 setPadding(0, 0, 0, 0)
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             }
             headerRow.addView(
                 titleView,
@@ -89,11 +91,11 @@ class MainActivity : Activity() {
             )
             addFull(headerRow)
 
-            // Fila inferior: Estado en dos líneas a todo el ancho de la caja
+            // Fila inferior: Estado alineado a la izquierda a todo el ancho de la caja
             status = bodyText("", quiet = true).apply {
-                gravity = Gravity.CENTER
-                textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-                setPadding(dpi(8), dpi(7), dpi(8), dpi(7))
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                textAlignment = TextView.TEXT_ALIGNMENT_VIEW_START
+                setPadding(dpi(8), dpi(5), dpi(8), dpi(5))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(8f)
@@ -102,19 +104,22 @@ class MainActivity : Activity() {
                 }
             }
             addFull(status)
-            (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(10)
+            (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(6)
         }
-        root.addCard(headerCard, bottomMarginDp = 10)
+        root.addCard(headerCard, bottomMarginDp = 6)
 
-        val menuCard = cardContainer(accentBorder = false)
+        val menuCard = cardContainer(accentBorder = false).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+        }
         menuCard.addFull(
             sectionText(if (es) "AJUSTES Y CAMPOS" else "SETTINGS & FIELDS").apply {
                 setTextColor(cyanAccent)
+                setPadding(0, 0, 0, dpi(4))
             },
         )
 
-        val btnH = dpi(68)
-        val gap = dpi(6)
+        val btnH = dpi(54)
+        val gap = dpi(5)
 
         fun equalMenuButton(
             label: String,
@@ -129,10 +134,10 @@ class MainActivity : Activity() {
                 maxLines = 2
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
+                setPadding(dpi(6), dpi(3), dpi(6), dpi(3))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(9f)
+                    cornerRadius = dp(8f)
                     setColor(boxFillColor)
                     setStroke(
                         max(1, dpi(2)),
@@ -219,9 +224,10 @@ class MainActivity : Activity() {
         )
         menuCard.addFull(row3)
 
-        root.addCard(menuCard, bottomMarginDp = 10)
+        root.addCard(menuCard, bottomMarginDp = 4)
 
         val scroll = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(uiTheme().background)
             addView(root)
         }
