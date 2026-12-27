@@ -39,7 +39,6 @@ class MainActivity : Activity() {
         val headerBg = if (night) Color.rgb(13, 20, 34) else Color.rgb(22, 34, 56)
         val headerBorder = if (night) Color.rgb(56, 189, 248) else Color.rgb(37, 99, 235)
         val boxFillColor = if (night) Color.rgb(18, 26, 42) else Color.rgb(238, 244, 251)
-        val boxBorderColor = if (night) Color.rgb(51, 78, 114) else Color.rgb(148, 168, 198)
         val statusBg = if (night) Color.rgb(24, 35, 56) else Color.rgb(226, 235, 247)
 
         val headerCard = cardContainer(accentBorder = true).apply {
@@ -51,48 +50,50 @@ class MainActivity : Activity() {
                 cornerRadius = dp(12f)
                 setStroke(max(2, dpi(2)), headerBorder)
             }
+            setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
 
-            // Fila superior: Logo grande + KAROO BIOMECH centrado
+            // Fila superior: Logo + KAROO / BIOMECH ocupando todo el ancho útil
             val headerRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0)
             }
 
-            val logoSize = dpi(64)
+            val logoSize = dpi(56)
             val logoView = ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_dinamicas)
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = getString(R.string.app_name)
-                // Si ic_dinamicas es un icono de un solo color, esto lo hace visible en blanco/cian
                 imageTintList = ColorStateList.valueOf(Color.WHITE)
             }
             headerRow.addView(
                 logoView,
                 LinearLayout.LayoutParams(logoSize, logoSize).apply {
-                    rightMargin = dpi(8)
+                    rightMargin = dpi(4)
                 },
             )
 
-            val titleView = titleText("KAROO BIOMECH").apply {
+            val titleView = titleText("KAROO\nBIOMECH").apply {
                 gravity = Gravity.CENTER
+                textAlignment = TextView.TEXT_ALIGNMENT_CENTER
+                maxLines = 2
+                setLineSpacing(0f, 0.92f)
+                setPadding(0, 0, 0, 0)
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             }
             headerRow.addView(
                 titleView,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    // Compensa el ancho del logo para que el título quede centrado visualmente en la tarjeta
-                    rightMargin = logoSize + dpi(8)
-                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
             addFull(headerRow)
 
-            // Fila inferior: Estado a todo el ancho de la caja
+            // Fila inferior: Estado en dos líneas a todo el ancho de la caja
             status = bodyText("", quiet = true).apply {
                 gravity = Gravity.CENTER
                 textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-                setPadding(dpi(10), dpi(7), dpi(10), dpi(7))
+                setPadding(dpi(8), dpi(7), dpi(8), dpi(7))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(8f)
@@ -100,9 +101,7 @@ class MainActivity : Activity() {
                     setStroke(max(1, dpi(1)), Color.argb(90, 56, 189, 248))
                 }
             }
-            addFull(
-                status,
-            )
+            addFull(status)
             (status.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(10)
         }
         root.addCard(headerCard, bottomMarginDp = 10)
@@ -135,7 +134,10 @@ class MainActivity : Activity() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(9f)
                     setColor(boxFillColor)
-                    setStroke(max(1, dpi(2)), Color.argb(135, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    setStroke(
+                        max(1, dpi(2)),
+                        Color.argb(135, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    )
                 }
                 setTextColor(uiTheme().text)
             }
@@ -268,7 +270,7 @@ class MainActivity : Activity() {
         val dn = p.deviceNumber
         val es = isSpanish()
         if (dn == 0) {
-            status.text = if (es) "Pedales: sin vincular (elige medidor)" else "Pedals: unpaired (select meter)"
+            status.text = if (es) "Pedales: sin vincular\n(elige medidor)" else "Pedals: unpaired\n(select meter)"
             status.setTextColor(Color.rgb(251, 191, 36))
         } else {
             status.text = if (es) "Pedales: ID ANT+ #$dn" else "Pedals: ANT+ ID #$dn"
