@@ -78,7 +78,8 @@ class PhaseFieldsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        activeProfile = RideProfile.fromKey(profilePrefs.getString("active_profile", null))
+        activeProfile = prefs.activeRideProfile
+        profilePrefs.edit().putString("active_profile", activeProfile.key).apply()
         focusMode = intent?.getStringExtra(EXTRA_FOCUS_SECTION)
         currentScreen = when (focusMode) {
             SECTION_DYNAMIC_FIELD -> PhaseScreen.FIELD_CONFIGS_HUB
@@ -86,6 +87,16 @@ class PhaseFieldsActivity : Activity() {
             else -> PhaseScreen.ROOT
         }
         renderScreen(resetScroll = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val current = prefs.activeRideProfile
+        if (current != activeProfile) {
+            activeProfile = current
+            profilePrefs.edit().putString("active_profile", current.key).apply()
+            renderScreen(resetScroll = false)
+        }
     }
 
     override fun onDestroy() {
@@ -188,18 +199,19 @@ class PhaseFieldsActivity : Activity() {
             .apply()
     }
 
-    private fun syncProfileToPrefs(config: ProfileCycleConfig) {
+    private fun syncProfileToPrefs(profile: RideProfile, config: ProfileCycleConfig) {
         prefs.dynamicCycleStyle = config.style
         prefs.angleDisplayMode = config.angleMode
-        config.topMetrics.forEachIndexed { idx, metric ->
-            if (metric != null) {
-                prefs.setStripSlotMetric(isTopRow = true, slotIndex = idx, metric = metric)
-            }
-        }
-        config.bottomMetrics.forEachIndexed { idx, metric ->
-            if (metric != null) {
-                prefs.setStripSlotMetric(isTopRow = false, slotIndex = idx, metric = metric)
-            }
+        val topClean = config.topMetrics.filterNotNull().distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
+        val bottomClean = config.bottomMetrics.filterNotNull().distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
+        prefs.saveProfileStripMetrics(profile, isTopRow = true, list = topClean)
+        prefs.saveProfileStripMetrics(profile, isTopRow = false, list = bottomClean)
+        if (prefs.activeRideProfile == profile) {
+            val sp = getSharedPreferences("karoo_biomech_prefs", Context.MODE_PRIVATE)
+            sp.edit()
+                .putString("top_strip_metrics", topClean.joinToString(",") { it.name })
+                .putString("bottom_strip_metrics", bottomClean.joinToString(",") { it.name })
+                .apply()
         }
     }
 
@@ -223,8 +235,9 @@ class PhaseFieldsActivity : Activity() {
         pendingProfileApply?.let { debounceHandler.removeCallbacks(it) }
         val action = Runnable {
             profilePrefs.edit().putString("active_profile", profile.key).apply()
+            prefs.applyRideProfile(profile)
             val config = loadProfileCycleConfig(profile)
-            syncProfileToPrefs(config)
+            syncProfileToPrefs(profile, config)
         }
         pendingProfileApply = action
         debounceHandler.postDelayed(action, 500L)
@@ -704,7 +717,6 @@ class PhaseFieldsActivity : Activity() {
         val profileHighlightBorder = mutedHighlightBorder(night)
         val configuredDotColor = skyBlueLabel(night)
 
-        // Recuadro 1: Título, badge y 2 líneas guía
         root.addCard(flatCard(highlight = true, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
 
@@ -751,7 +763,6 @@ class PhaseFieldsActivity : Activity() {
             )
         }, bottomMarginDp = 4)
 
-        // Recuadro 2: Selector de perfiles (Nivel 1: marco limpio en activo, punto discreto si tiene campos)
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
             val rowA = LinearLayout(this@PhaseFieldsActivity).apply {
@@ -793,8 +804,7 @@ class PhaseFieldsActivity : Activity() {
                     }
                     setTextColor(
                         when {
-                            selected -> configuredDotColor
-                            hasFields -> configuredDotColor
+                            selected || hasFields -> configuredDotColor
                             else -> labelColor
                         },
                     )
@@ -808,7 +818,6 @@ class PhaseFieldsActivity : Activity() {
             addFull(rowB)
         }, bottomMarginDp = 4)
 
-        // Recuadro 3: Sub-pestañas subordinadas (Nivel 2: aquí manda el relleno sólido en la activa)
         root.addCard(flatCard(highlight = false, night = night).apply {
             setPadding(dpi(6), dpi(5), dpi(6), dpi(5))
             val barFrame = LinearLayout(this@PhaseFieldsActivity).apply {
@@ -1099,6 +1108,7 @@ class PhaseFieldsActivity : Activity() {
                     val newBottom = if (editingTopStrip) cfgBottom else updatedActive
                     val updatedCfg = profileCfg.copy(topMetrics = newTop, bottomMetrics = newBottom)
                     saveProfileCycleConfig(activeProfile, updatedCfg)
+                    syncProfileToPrefs(activeProfile, updatedCfg)
                     renderScreen()
                 },
             )
@@ -1131,11 +1141,7 @@ class PhaseFieldsActivity : Activity() {
                             val newBottom = if (editingTopStrip) cfgBottom else updatedActive
                             val updatedCfg = profileCfg.copy(topMetrics = newTop, bottomMetrics = newBottom)
                             saveProfileCycleConfig(activeProfile, updatedCfg)
-                            prefs.setStripSlotMetric(
-                                isTopRow = editingTopStrip,
-                                slotIndex = safeSlot,
-                                metric = metric,
-                            )
+                            syncProfileToPrefs(activeProfile, updatedCfg)
                             renderScreen()
                         },
                     )

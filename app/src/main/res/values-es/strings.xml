@@ -70,6 +70,9 @@
     <string name="field_dyn_cycle_main_name">Dynamic cycle</string>
     <string name="field_dyn_cycle_main_desc">Power angles and arcs per leg in a circular chart (° and mm).</string>
 
+    <string name="field_dyn_ride_profile_rotary_name">Ride profile (rotary)</string>
+    <string name="field_dyn_ride_profile_rotary_desc">Cycles between ROLL, ROAD, GRVL and MTB on tap during a ride.</string>
+
     <string name="field_dyn_pco_left_name">PCO L (mm)</string>
     <string name="field_dyn_pco_left_desc">Lateral center-of-pressure offset in millimeters (mm, left leg).</string>
 

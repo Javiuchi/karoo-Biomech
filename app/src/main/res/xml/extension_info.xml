@@ -22,7 +22,15 @@
         graphical="true"
         icon="@drawable/ic_dinamicas" />
 
-    <!-- 3. PCO izquierda -->
+    <!-- 3. Selector rotatorio de perfil en ruta -->
+    <DataType
+        typeId="dyn_ride_profile_rotary"
+        displayName="@string/field_dyn_ride_profile_rotary_name"
+        description="@string/field_dyn_ride_profile_rotary_desc"
+        graphical="true"
+        icon="@drawable/ic_dinamicas" />
+
+    <!-- 4. PCO izquierda -->
     <DataType
         typeId="dyn_pco_left"
         displayName="@string/field_dyn_pco_left_name"
@@ -30,7 +38,7 @@
         graphical="true"
         icon="@drawable/ic_pco" />
 
-    <!-- 4. PCO derecha -->
+    <!-- 5. PCO derecha -->
     <DataType
         typeId="dyn_pco_right"
         displayName="@string/field_dyn_pco_right_name"
@@ -38,7 +46,7 @@
         graphical="true"
         icon="@drawable/ic_pco" />
 
-    <!-- 5. Fase de potencia izquierda (inicio/fin) -->
+    <!-- 6. Fase de potencia izquierda (inicio/fin) -->
     <DataType
         typeId="dyn_power_phase_left"
         displayName="@string/field_dyn_power_phase_left_name"
@@ -46,7 +54,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 6. Fase de potencia derecha (inicio/fin) -->
+    <!-- 7. Fase de potencia derecha (inicio/fin) -->
     <DataType
         typeId="dyn_power_phase_right"
         displayName="@string/field_dyn_power_phase_right_name"
@@ -54,7 +62,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 7. Arco de fase izquierda -->
+    <!-- 8. Arco de fase izquierda -->
     <DataType
         typeId="dyn_power_phase_arc_left"
         displayName="@string/field_dyn_power_phase_arc_left_name"
@@ -62,7 +70,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 8. Arco de fase derecha -->
+    <!-- 9. Arco de fase derecha -->
     <DataType
         typeId="dyn_power_phase_arc_right"
         displayName="@string/field_dyn_power_phase_arc_right_name"
@@ -70,7 +78,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 9. Pico de potencia izquierda (inicio/fin) -->
+    <!-- 10. Pico de potencia izquierda (inicio/fin) -->
     <DataType
         typeId="dyn_ppp_left"
         displayName="@string/field_dyn_ppp_left_name"
@@ -78,7 +86,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 10. Pico de potencia derecha (inicio/fin) -->
+    <!-- 11. Pico de potencia derecha (inicio/fin) -->
     <DataType
         typeId="dyn_ppp_right"
         displayName="@string/field_dyn_ppp_right_name"
@@ -86,7 +94,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 11. Arco de pico de potencia izquierdo -->
+    <!-- 12. Arco de pico de potencia izquierdo -->
     <DataType
         typeId="dyn_ppp_arc_left"
         displayName="@string/field_dyn_ppp_arc_left_name"
@@ -94,7 +102,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 12. Arco de pico de potencia derecho -->
+    <!-- 13. Arco de pico de potencia derecho -->
     <DataType
         typeId="dyn_ppp_arc_right"
         displayName="@string/field_dyn_ppp_arc_right_name"
@@ -102,7 +110,7 @@
         graphical="true"
         icon="@drawable/ic_fase" />
 
-    <!-- 13. Tiempo de pie -->
+    <!-- 14. Tiempo de pie -->
     <DataType
         typeId="dyn_standing_time"
         displayName="@string/field_dyn_standing_time_name"
@@ -110,7 +118,7 @@
         graphical="true"
         icon="@drawable/ic_posicion" />
 
-    <!-- 14. Porcentaje de tiempo de pie -->
+    <!-- 15. Porcentaje de tiempo de pie -->
     <DataType
         typeId="dyn_standing_time_pct"
         displayName="@string/field_dyn_standing_time_pct_name"

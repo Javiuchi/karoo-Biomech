@@ -65,7 +65,7 @@
     <string name="phase_crank_inner_ftp_pct" formatted="false">% de FTP (ref. 50 % FTP/pierna)</string>
     <string name="phase_crank_inner_zone" formatted="false">Zona Z1–Z7 (ref. 50 % FTP/pierna)</string>
 
-    <!-- Catálogo final (14 campos en orden, nombres cortos para 1x1) -->
+    <!-- Catálogo final (15 campos, nombres cortos para 1x1) -->
     <!-- 1. Dinámica bilateral -->
     <string name="field_dyn_bilateral_carousel_name">Dinámica bilateral</string>
     <string name="field_dyn_bilateral_carousel_desc">Carrusel rotatorio de dinámicas entre ambas piernas. Conviene combinarlo con Ciclo dinámico arriba o abajo.</string>
@@ -74,51 +74,55 @@
     <string name="field_dyn_cycle_main_name">Ciclo dinámico</string>
     <string name="field_dyn_cycle_main_desc">Ángulos y arcos de potencia por pierna en gráfico circular (° y mm).</string>
 
-    <!-- 3. PCO izquierda -->
+    <!-- 3. Selector rotatorio de perfil en ruta -->
+    <string name="field_dyn_ride_profile_rotary_name">Perfil de ruta (rotatorio)</string>
+    <string name="field_dyn_ride_profile_rotary_desc">Alterna entre ROD, CAR, GRV y MTB al pulsar en ruta.</string>
+
+    <!-- 4. PCO izquierda -->
     <string name="field_dyn_pco_left_name">PCO I (mm)</string>
     <string name="field_dyn_pco_left_desc">Desplazamiento lateral del centro de presión en milímetros (mm, pierna izquierda).</string>
 
-    <!-- 4. PCO derecha -->
+    <!-- 5. PCO derecha -->
     <string name="field_dyn_pco_right_name">PCO D (mm)</string>
     <string name="field_dyn_pco_right_desc">Desplazamiento lateral del centro de presión en milímetros (mm, pierna derecha).</string>
 
-    <!-- 5. Fase de potencia izquierda -->
+    <!-- 6. Fase de potencia izquierda -->
     <string name="field_dyn_power_phase_left_name">FP I (ini/fin °)</string>
     <string name="field_dyn_power_phase_left_desc">Rango completo de inicio y fin de entrega de potencia en grados (°, pierna izquierda).</string>
 
-    <!-- 6. Fase de potencia derecha -->
+    <!-- 7. Fase de potencia derecha -->
     <string name="field_dyn_power_phase_right_name">FP D (ini/fin °)</string>
     <string name="field_dyn_power_phase_right_desc">Rango completo de inicio y fin de entrega de potencia en grados (°, pierna derecha).</string>
 
-    <!-- 7. Arco de fase izquierda -->
+    <!-- 8. Arco de fase izquierda -->
     <string name="field_dyn_power_phase_arc_left_name">Arco FP I (°)</string>
     <string name="field_dyn_power_phase_arc_left_desc">Amplitud angular total de la fase de potencia en grados (°, pierna izquierda).</string>
 
-    <!-- 8. Arco de fase derecha -->
+    <!-- 9. Arco de fase derecha -->
     <string name="field_dyn_power_phase_arc_right_name">Arco FP D (°)</string>
     <string name="field_dyn_power_phase_arc_right_desc">Amplitud angular total de la fase de potencia en grados (°, pierna derecha).</string>
 
-    <!-- 9. Pico de potencia izquierda -->
+    <!-- 10. Pico de potencia izquierda -->
     <string name="field_dyn_ppp_left_name">PPP I (ini/fin °)</string>
     <string name="field_dyn_ppp_left_desc">Rango completo de inicio y fin del pico de potencia en grados (°, pierna izquierda).</string>
 
-    <!-- 10. Pico de potencia derecha -->
+    <!-- 11. Pico de potencia derecha -->
     <string name="field_dyn_ppp_right_name">PPP D (ini/fin °)</string>
     <string name="field_dyn_ppp_right_desc">Rango completo de inicio y fin del pico de potencia en grados (°, pierna derecha).</string>
 
-    <!-- 11. Arco de pico de potencia izquierdo -->
+    <!-- 12. Arco de pico de potencia izquierdo -->
     <string name="field_dyn_ppp_arc_left_name">Arco PPP I (°)</string>
     <string name="field_dyn_ppp_arc_left_desc">Amplitud angular del pico de potencia en grados (°, pierna izquierda).</string>
 
-    <!-- 12. Arco de pico de potencia derecho -->
+    <!-- 13. Arco de pico de potencia derecho -->
     <string name="field_dyn_ppp_arc_right_name">Arco PPP D (°)</string>
     <string name="field_dyn_ppp_arc_right_desc">Amplitud angular del pico de potencia en grados (°, pierna derecha).</string>
 
-    <!-- 13. Tiempo de pie -->
+    <!-- 14. Tiempo de pie -->
     <string name="field_dyn_standing_time_name">T. de pie (h:mm)</string>
     <string name="field_dyn_standing_time_desc">Tiempo acumulado pedaleando de pie (horas:minutos).</string>
 
-    <!-- 14. Porcentaje de tiempo de pie -->
+    <!-- 15. Porcentaje de tiempo de pie -->
     <string name="field_dyn_standing_time_pct_name" formatted="false">% de pie (%)</string>
     <string name="field_dyn_standing_time_pct_desc" formatted="false">Porcentaje del tiempo pedaleando de pie respecto al total (%).</string>
 </resources>

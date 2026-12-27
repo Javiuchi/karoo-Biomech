@@ -12,12 +12,14 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import es.dinamicas.karoo.data.AlertToneProfile
 import es.dinamicas.karoo.data.Prefs
+import es.dinamicas.karoo.data.RideProfile
 import es.dinamicas.karoo.data.WarningThresholds
 import es.dinamicas.karoo.extension.DinamicasExtension
 import io.hammerhead.karooext.KarooSystemService
@@ -56,6 +58,7 @@ private enum class SectionState {
 
 class WarningsActivity : Activity() {
     private lateinit var prefs: Prefs
+    private var activeProfile: RideProfile = RideProfile.ROAD
     private var activeTab: AlertTab = AlertTab.ESFUERZO
     private var currentScreen: AlertScreen = AlertScreen.ROOT
     private var phaseRuleMode: PhaseRuleMode = PhaseRuleMode.ARC
@@ -87,6 +90,7 @@ class WarningsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        activeProfile = prefs.activeRideProfile
         renderScreen(resetScroll = true)
         connectKarooBeepService()
     }
@@ -112,6 +116,40 @@ class WarningsActivity : Activity() {
     private fun navigate(to: AlertScreen) {
         currentScreen = to
         renderScreen(resetScroll = true)
+    }
+
+    private fun selectProfile(profile: RideProfile) {
+        activeProfile = profile
+        prefs.applyRideProfile(profile)
+        renderScreen(resetScroll = false)
+    }
+
+    private fun currentThresholds(): WarningThresholds =
+        prefs.warningThresholdsForProfile(activeProfile)
+
+    private fun mutateCurrentThresholds(transform: (WarningThresholds) -> WarningThresholds) {
+        val updated = transform(currentThresholds())
+        prefs.saveWarningThresholds(activeProfile, updated)
+        if (prefs.activeRideProfile == activeProfile) {
+            prefs.applyRideProfile(activeProfile)
+        }
+    }
+
+    private fun profileHasConfiguredAlerts(profile: RideProfile): Boolean {
+        val t = prefs.warningThresholdsForProfile(profile)
+        val hasPower = t.powerAlertEnabled && t.powerMaxWatts > 0
+        val hasHr = t.hrAlertEnabled && t.hrMaxBpm > 0
+        val hasPco = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
+        val hasBalance = t.balanceEnabled && t.balanceMaxImbalancePct > 0
+        val hasCadence = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
+        val hasPhaseTh = t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 ||
+            t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 ||
+            t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0 ||
+            t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0 ||
+            t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0 ||
+            t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0
+        val hasPhase = (t.arcsEnabled || t.phaseImbalanceEnabled) && hasPhaseTh
+        return hasPower || hasHr || hasPco || hasBalance || hasCadence || hasPhase
     }
 
     private fun renderScreen(resetScroll: Boolean = false) {
@@ -177,6 +215,9 @@ class WarningsActivity : Activity() {
     private fun highlightCardBorder(): Int =
         if (isNight()) Color.rgb(104, 152, 204) else Color.rgb(66, 114, 166)
 
+    private fun configuredDotColor(): Int =
+        if (isNight()) Color.rgb(132, 210, 255) else Color.rgb(28, 118, 184)
+
     private fun submenuCardBackground(accent: Int, active: Boolean = false): GradientDrawable {
         val night = isNight()
         return GradientDrawable().apply {
@@ -199,7 +240,7 @@ class WarningsActivity : Activity() {
 
     private fun buildScreenContent(): LinearLayout {
         val theme = uiTheme()
-        val t = prefs.warningThresholds()
+        val t = currentThresholds()
         val root = vertical().apply { setPadding(dpi(10), dpi(6), dpi(10), dpi(10)) }
         val labelColor = theme.text
 
@@ -218,6 +259,7 @@ class WarningsActivity : Activity() {
 
     private fun addHeader(root: LinearLayout, title: String, triggerLine: String) {
         val night = isNight()
+        val es = isSpanish()
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(5), dpi(8), dpi(6))
             background = GradientDrawable().apply {
@@ -226,34 +268,172 @@ class WarningsActivity : Activity() {
                 setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
                 setStroke(max(2, dpi(2)), highlightCardBorder())
             }
-            addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            val top = LinearLayout(this@WarningsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            top.addView(
+                titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            top.addView(
+                TextView(this@WarningsActivity).apply {
+                    text = activeProfile.badge(es)
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(configuredDotColor())
+                    setPadding(dpi(7), dpi(2), dpi(7), dpi(2))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(if (night) Color.rgb(24, 52, 82) else Color.rgb(220, 234, 248))
+                    }
+                },
+            )
+            addFull(top)
             addFull(hintText(triggerLine))
         }, bottomMarginDp = 4)
     }
 
-    private fun addHeaderWithTabs(root: LinearLayout, title: String, triggerLine: String, es: Boolean) {
+    private fun addHeaderWithProfilesAndTabs(
+        root: LinearLayout,
+        title: String,
+        labelColor: Int,
+        es: Boolean,
+    ) {
         val night = isNight()
         val accent = dayPrimaryAccent()
+        val profileBorder = highlightCardBorder()
+        val dotColor = configuredDotColor()
         val tabs = listOf(
             Triple(if (es) "Esfuerzo" else "Effort", AlertTab.ESFUERZO, accent),
             Triple(if (es) "Simetría" else "Symmetry", AlertTab.SIMETRIA, stateColor(SectionState.COMPLETE)),
             Triple(if (es) "Fases" else "Phases", AlertTab.FASES, stateColor(SectionState.PARTIAL)),
         )
 
+        // Bloque 1: Título, badge de perfil y pasos
         root.addCard(cardContainer(accentBorder = true).apply {
             setPadding(dpi(8), dpi(6), dpi(8), dpi(7))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(10f)
                 setColor(if (night) Color.rgb(16, 22, 34) else Color.rgb(234, 240, 247))
-                setStroke(max(2, dpi(2)), highlightCardBorder())
+                setStroke(max(2, dpi(2)), profileBorder)
             }
-            addFull(titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-            addFull(hintText(triggerLine).apply { setPadding(0, dpi(1), 0, dpi(6)) })
+            val top = LinearLayout(this@WarningsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            top.addView(
+                titleText(title).apply { textSize = 19f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            top.addView(
+                TextView(this@WarningsActivity).apply {
+                    text = activeProfile.badge(es)
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(dotColor)
+                    setPadding(dpi(7), dpi(2), dpi(7), dpi(2))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(if (night) Color.rgb(24, 52, 82) else Color.rgb(220, 234, 248))
+                    }
+                },
+            )
+            addFull(top)
+            addFull(
+                bodyText(
+                    if (es) {
+                        "1. Selecciona el perfil a usar.\n2. Configura alarmas por perfil."
+                    } else {
+                        "1. Select the profile to use.\n2. Configure alerts per profile."
+                    },
+                    quiet = true,
+                ).apply {
+                    textSize = 11f
+                    maxLines = 2
+                    setLineSpacing(dp(2f), 1f)
+                    setPadding(0, dpi(3), 0, 0)
+                },
+            )
+        }, bottomMarginDp = 4)
 
+        // Bloque 2: Selector de perfiles
+        root.addCard(cardContainer(accentBorder = false).apply {
+            setPadding(dpi(8), dpi(6), dpi(8), dpi(6))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8f)
+                setColor(if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249))
+                setStroke(max(1, dpi(1)), inactiveCardBorder())
+            }
+            val rowA = LinearLayout(this@WarningsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, dpi(4))
+            }
+            val rowB = LinearLayout(this@WarningsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            RideProfile.entries.forEachIndexed { idx, profile ->
+                val selected = profile == activeProfile
+                val hasAlerts = profileHasConfiguredAlerts(profile)
+                val marker = if (hasAlerts) " •" else ""
+                val btn = modernButton(
+                    text = "${profile.label(es)} [${profile.badge(es)}]$marker",
+                    selected = false,
+                    accent = profileBorder,
+                ) {
+                    selectProfile(profile)
+                }.apply {
+                    textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    minWidth = 0; minimumWidth = 0; minimumHeight = 0
+                    setPadding(dpi(4), dpi(3), dpi(4), dpi(3))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(6f)
+                        setColor(
+                            when {
+                                selected && night -> Color.rgb(22, 36, 54)
+                                selected -> Color.rgb(224, 236, 248)
+                                night -> Color.rgb(17, 23, 35)
+                                else -> Color.rgb(242, 245, 250)
+                            },
+                        )
+                        setStroke(
+                            if (selected) max(2, dpi(2)) else max(1, dpi(1)),
+                            if (selected) profileBorder else inactiveCardBorder(),
+                        )
+                    }
+                    setTextColor(
+                        when {
+                            selected || hasAlerts -> dotColor
+                            else -> labelColor
+                        },
+                    )
+                }
+                val lp = LinearLayout.LayoutParams(0, dpi(32), 1f).apply {
+                    if (idx % 2 == 0) rightMargin = dpi(3) else leftMargin = dpi(3)
+                }
+                if (idx < 2) rowA.addView(btn, lp) else rowB.addView(btn, lp)
+            }
+            addFull(rowA)
+            addFull(rowB)
+        }, bottomMarginDp = 4)
+
+        // Bloque 3: Pestañas de categorías de alarmas
+        root.addCard(cardContainer(accentBorder = false).apply {
+            setPadding(dpi(6), dpi(5), dpi(6), dpi(5))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8f)
+                setColor(if (night) Color.rgb(20, 28, 42) else Color.rgb(240, 244, 249))
+                setStroke(max(1, dpi(1)), inactiveCardBorder())
+            }
             val barFrame = LinearLayout(this@WarningsActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+                setPadding(dpi(3), dpi(3), dpi(3), dpi(3))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(7f)
@@ -261,7 +441,6 @@ class WarningsActivity : Activity() {
                     setStroke(max(1, dpi(1)), inactiveCardBorder())
                 }
             }
-
             tabs.forEachIndexed { idx, (label, tab, color) ->
                 val isCurrent = activeTab == tab
                 barFrame.addView(
@@ -291,10 +470,10 @@ class WarningsActivity : Activity() {
 
     private fun buildRootMenu(root: LinearLayout, t: WarningThresholds, labelColor: Int) {
         val es = isSpanish()
-        addHeaderWithTabs(
+        addHeaderWithProfilesAndTabs(
             root = root,
             title = if (es) "ALERTAS" else "ALERTS",
-            triggerLine = if (es) "Aviso visual y sonoro al superar umbral" else "Visual and audio alert above threshold",
+            labelColor = labelColor,
             es = es,
         )
 
@@ -324,9 +503,9 @@ class WarningsActivity : Activity() {
                     canToggle = pwrHasCfg,
                     checked = t.powerAlertEnabled,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (pwrHasCfg) {
-                            prefs.powerAlertEnabled = it
+                            mutateCurrentThresholds { it.copy(powerAlertEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.POWER)
@@ -356,9 +535,9 @@ class WarningsActivity : Activity() {
                     canToggle = hrHasCfg,
                     checked = t.hrAlertEnabled,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (hrHasCfg) {
-                            prefs.hrAlertEnabled = it
+                            mutateCurrentThresholds { it.copy(hrAlertEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.HR)
@@ -385,9 +564,9 @@ class WarningsActivity : Activity() {
                     canToggle = pcoHasCfg,
                     checked = t.pcoEnabled && pcoHasCfg,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (pcoHasCfg) {
-                            prefs.warnPcoEnabled = it
+                            mutateCurrentThresholds { it.copy(pcoEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.PCO)
@@ -412,9 +591,9 @@ class WarningsActivity : Activity() {
                     canToggle = balHasCfg,
                     checked = t.balanceEnabled && balHasCfg,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (balHasCfg) {
-                            prefs.warnBalanceEnabled = it
+                            mutateCurrentThresholds { it.copy(balanceEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.BALANCE)
@@ -439,9 +618,9 @@ class WarningsActivity : Activity() {
                     canToggle = cadHasCfg,
                     checked = t.cadenceEnabled && cadHasCfg,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (cadHasCfg) {
-                            prefs.warnCadenceEnabled = it
+                            mutateCurrentThresholds { it.copy(cadenceEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.CADENCE)
@@ -474,10 +653,9 @@ class WarningsActivity : Activity() {
                     canToggle = fpHasCfg,
                     checked = (t.arcsEnabled || t.phaseImbalanceEnabled) && fpHasCfg,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (fpHasCfg) {
-                            prefs.warnArcsEnabled = it
-                            prefs.warnPhaseImbalanceEnabled = it
+                            mutateCurrentThresholds { it.copy(arcsEnabled = enabled, phaseImbalanceEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.PHASE_FP)
@@ -508,10 +686,9 @@ class WarningsActivity : Activity() {
                     canToggle = pppHasCfg,
                     checked = (t.arcsEnabled || t.phaseImbalanceEnabled) && pppHasCfg,
                     labelColor = labelColor,
-                    onToggle = {
+                    onToggle = { enabled ->
                         if (pppHasCfg) {
-                            prefs.warnArcsEnabled = it
-                            prefs.warnPhaseImbalanceEnabled = it
+                            mutateCurrentThresholds { it.copy(arcsEnabled = enabled, phaseImbalanceEnabled = enabled) }
                             renderScreen()
                         } else {
                             navigate(AlertScreen.PHASE_PPP)
@@ -581,19 +758,27 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Izq" else "L"}: ${if (leftPct == 0) "Off" else "±$leftPct%"}",
                         sub = if (leftPct == 0) noAlert else (if (es) "Aviso fuera de ±$leftPct%" else "Alert outside ±$leftPct%"),
                         onMinus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct - 5).coerceAtLeast(0)
-                            else prefs.warnPppLeftTolerancePct = (prefs.warnPppLeftTolerancePct - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val next = (if (isFp) cur.ppLeftTolerancePct else cur.pppLeftTolerancePct) - 5
+                                val clamped = next.coerceIn(0, 100)
+                                if (isFp) cur.copy(arcsEnabled = true, ppLeftTolerancePct = clamped)
+                                else cur.copy(arcsEnabled = true, pppLeftTolerancePct = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpLeftTolerancePct = (prefs.warnPpLeftTolerancePct + 5).coerceAtMost(100)
-                            else prefs.warnPppLeftTolerancePct = (prefs.warnPppLeftTolerancePct + 5).coerceAtMost(100)
+                            mutateCurrentThresholds { cur ->
+                                val next = (if (isFp) cur.ppLeftTolerancePct else cur.pppLeftTolerancePct) + 5
+                                val clamped = next.coerceIn(0, 100)
+                                if (isFp) cur.copy(arcsEnabled = true, ppLeftTolerancePct = clamped)
+                                else cur.copy(arcsEnabled = true, pppLeftTolerancePct = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpLeftTolerancePct = 0 else prefs.warnPppLeftTolerancePct = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppLeftTolerancePct = 0) else cur.copy(pppLeftTolerancePct = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -601,19 +786,27 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Der" else "R"}: ${if (rightPct == 0) "Off" else "±$rightPct%"}",
                         sub = if (rightPct == 0) noAlert else (if (es) "Aviso fuera de ±$rightPct%" else "Alert outside ±$rightPct%"),
                         onMinus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct - 5).coerceAtLeast(0)
-                            else prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val next = (if (isFp) cur.ppRightTolerancePct else cur.pppRightTolerancePct) - 5
+                                val clamped = next.coerceIn(0, 100)
+                                if (isFp) cur.copy(arcsEnabled = true, ppRightTolerancePct = clamped)
+                                else cur.copy(arcsEnabled = true, pppRightTolerancePct = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpRightTolerancePct = (prefs.warnPpRightTolerancePct + 5).coerceAtMost(100)
-                            else prefs.warnPppRightTolerancePct = (prefs.warnPppRightTolerancePct + 5).coerceAtMost(100)
+                            mutateCurrentThresholds { cur ->
+                                val next = (if (isFp) cur.ppRightTolerancePct else cur.pppRightTolerancePct) + 5
+                                val clamped = next.coerceIn(0, 100)
+                                if (isFp) cur.copy(arcsEnabled = true, ppRightTolerancePct = clamped)
+                                else cur.copy(arcsEnabled = true, pppRightTolerancePct = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpRightTolerancePct = 0 else prefs.warnPppRightTolerancePct = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppRightTolerancePct = 0) else cur.copy(pppRightTolerancePct = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -628,19 +821,25 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Inicio" else "Start"}: ${if (startDeg == 0) "Off" else "> $startDeg°"}",
                         sub = if (startDeg == 0) noAlert else (if (es) "Aviso si entra > $startDeg°" else "Alert if entry > $startDeg°"),
                         onMinus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppStartMaxOffsetDeg else cur.pppStartMaxOffsetDeg) - 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(arcsEnabled = true, ppStartMaxOffsetDeg = clamped)
+                                else cur.copy(arcsEnabled = true, pppStartMaxOffsetDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpStartMaxOffsetDeg = (prefs.warnPpStartMaxOffsetDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxOffsetDeg = (prefs.warnPppStartMaxOffsetDeg + 5).coerceAtMost(90)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppStartMaxOffsetDeg else cur.pppStartMaxOffsetDeg) + 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(arcsEnabled = true, ppStartMaxOffsetDeg = clamped)
+                                else cur.copy(arcsEnabled = true, pppStartMaxOffsetDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpStartMaxOffsetDeg = 0 else prefs.warnPppStartMaxOffsetDeg = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppStartMaxOffsetDeg = 0) else cur.copy(pppStartMaxOffsetDeg = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -648,19 +847,25 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Fin" else "End"}: ${if (endDeg == 0) "Off" else "> $endDeg°"}",
                         sub = if (endDeg == 0) noAlert else (if (es) "Aviso si sale > $endDeg°" else "Alert if exit > $endDeg°"),
                         onMinus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPppEndMaxOffsetDeg - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppEndMaxOffsetDeg else cur.pppEndMaxOffsetDeg) - 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(arcsEnabled = true, ppEndMaxOffsetDeg = clamped)
+                                else cur.copy(arcsEnabled = true, pppEndMaxOffsetDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnArcsEnabled = true
-                            if (isFp) prefs.warnPpEndMaxOffsetDeg = (prefs.warnPpEndMaxOffsetDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppEndMaxOffsetDeg = (prefs.warnPppEndMaxOffsetDeg + 5).coerceAtMost(90)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppEndMaxOffsetDeg else cur.pppEndMaxOffsetDeg) + 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(arcsEnabled = true, ppEndMaxOffsetDeg = clamped)
+                                else cur.copy(arcsEnabled = true, pppEndMaxOffsetDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpEndMaxOffsetDeg = 0 else prefs.warnPppEndMaxOffsetDeg = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppEndMaxOffsetDeg = 0) else cur.copy(pppEndMaxOffsetDeg = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -676,19 +881,25 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Inicio" else "Start"}: ${if (startDiff == 0) "Off" else "> $startDiff°"}",
                         sub = if (startDiff == 0) noAlert else (if (es) "Desfase entrada > $startDiff°" else "Entry diff > $startDiff°"),
                         onMinus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppStartMaxDiffDeg else cur.pppStartMaxDiffDeg) - 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppStartMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppStartMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpStartMaxDiffDeg = (prefs.warnPpStartMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppStartMaxDiffDeg = (prefs.warnPppStartMaxDiffDeg + 5).coerceAtMost(90)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppStartMaxDiffDeg else cur.pppStartMaxDiffDeg) + 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppStartMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppStartMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpStartMaxDiffDeg = 0 else prefs.warnPppStartMaxDiffDeg = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppStartMaxDiffDeg = 0) else cur.copy(pppStartMaxDiffDeg = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -696,19 +907,25 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Fin" else "End"}: ${if (endDiff == 0) "Off" else "> $endDiff°"}",
                         sub = if (endDiff == 0) noAlert else (if (es) "Desfase salida > $endDiff°" else "Exit diff > $endDiff°"),
                         onMinus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppEndMaxDiffDeg else cur.pppEndMaxDiffDeg) - 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppEndMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppEndMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpEndMaxDiffDeg = (prefs.warnPpEndMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppEndMaxDiffDeg = (prefs.warnPppEndMaxDiffDeg + 5).coerceAtMost(90)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppEndMaxDiffDeg else cur.pppEndMaxDiffDeg) + 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppEndMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppEndMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpEndMaxDiffDeg = 0 else prefs.warnPppEndMaxDiffDeg = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppEndMaxDiffDeg = 0) else cur.copy(pppEndMaxDiffDeg = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -716,19 +933,25 @@ class WarningsActivity : Activity() {
                         label = "${if (es) "Arco" else "Arc"}: ${if (arcDiff == 0) "Off" else "> $arcDiff°"}",
                         sub = if (arcDiff == 0) noAlert else (if (es) "Desfase arco > $arcDiff°" else "Arc diff > $arcDiff°"),
                         onMinus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg - 5).coerceAtLeast(0)
-                            else prefs.warnPppArcMaxDiffDeg = (prefs.warnPppArcMaxDiffDeg - 5).coerceAtLeast(0)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppArcMaxDiffDeg else cur.pppArcMaxDiffDeg) - 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppArcMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppArcMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onPlus = {
-                            prefs.warnPhaseImbalanceEnabled = true
-                            if (isFp) prefs.warnPpArcMaxDiffDeg = (prefs.warnPpArcMaxDiffDeg + 5).coerceAtMost(90)
-                            else prefs.warnPppArcMaxDiffDeg = (prefs.warnPppArcMaxDiffDeg + 5).coerceAtMost(90)
+                            mutateCurrentThresholds { cur ->
+                                val clamped = ((if (isFp) cur.ppArcMaxDiffDeg else cur.pppArcMaxDiffDeg) + 5).coerceIn(0, 90)
+                                if (isFp) cur.copy(phaseImbalanceEnabled = true, ppArcMaxDiffDeg = clamped)
+                                else cur.copy(phaseImbalanceEnabled = true, pppArcMaxDiffDeg = clamped)
+                            }
                             renderScreen()
                         },
                         onOff = {
-                            if (isFp) prefs.warnPpArcMaxDiffDeg = 0 else prefs.warnPppArcMaxDiffDeg = 0
+                            mutateCurrentThresholds { cur ->
+                                if (isFp) cur.copy(ppArcMaxDiffDeg = 0) else cur.copy(pppArcMaxDiffDeg = 0)
+                            }
                             renderScreen()
                         },
                     ))
@@ -753,17 +976,23 @@ class WarningsActivity : Activity() {
             val row = LinearLayout(this@WarningsActivity).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(
                 alertToggleButton(if (beepEnabled) (if (es) "Pitido ON" else "Beep ON") else (if (es) "Pitido OFF" else "Beep OFF"), beepEnabled) {
-                    if (isDiff) prefs.beepPhaseImbalanceEnabled = !beepEnabled
-                    else if (isFp) prefs.beepArcPpEnabled = !beepEnabled
-                    else prefs.beepArcPppEnabled = !beepEnabled
+                    mutateCurrentThresholds { cur ->
+                        when {
+                            isDiff -> cur.copy(beepPhaseImbalanceEnabled = !beepEnabled)
+                            isFp -> cur.copy(beepArcPpEnabled = !beepEnabled)
+                            else -> cur.copy(beepArcPppEnabled = !beepEnabled)
+                        }
+                    }
                     renderScreen()
                 }.apply { textSize = 12f; minHeight = dpi(36) },
                 LinearLayout.LayoutParams(0, dpi(36), 1f).apply { rightMargin = dpi(3) },
             )
             row.addView(
                 toneSelectorButton(toneLabel(tone, es), beepEnabled) {
-                    if (isDiff) prefs.beepPhaseImbalanceTone = nextTone(tone)
-                    else prefs.beepArcTone = nextTone(tone)
+                    val next = nextTone(tone)
+                    mutateCurrentThresholds { cur ->
+                        if (isDiff) cur.copy(beepPhaseImbalanceTone = next) else cur.copy(beepArcTone = next)
+                    }
                     renderScreen()
                 }.apply { textSize = 12f; minHeight = dpi(36) },
                 LinearLayout.LayoutParams(0, dpi(36), 1f).apply { leftMargin = dpi(3); rightMargin = dpi(3) },
@@ -821,21 +1050,21 @@ class WarningsActivity : Activity() {
             val rLbl = if (es) "Der" else "R"
             addFull(thresholdTitle(if (t.pcoLeftMaxMm == 0) "$lLbl: Off" else "$lLbl: > ±${t.pcoLeftMaxMm} mm"))
             addFull(thresholdControls(
-                onMinus = { prefs.warnPcoEnabled = true; prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm - 1).coerceAtLeast(0); renderScreen() },
-                onPlus = { prefs.warnPcoEnabled = true; prefs.warnPcoLeftMaxMm = (prefs.warnPcoLeftMaxMm + 1).coerceAtMost(20); renderScreen() },
-                onResetZero = { prefs.warnPcoLeftMaxMm = 0; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(pcoEnabled = true, pcoLeftMaxMm = (it.pcoLeftMaxMm - 1).coerceIn(0, 20)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(pcoEnabled = true, pcoLeftMaxMm = (it.pcoLeftMaxMm + 1).coerceIn(0, 20)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(pcoLeftMaxMm = 0) }; renderScreen() },
             ))
             addFull(thresholdTitle(if (t.pcoRightMaxMm == 0) "$rLbl: Off" else "$rLbl: > ±${t.pcoRightMaxMm} mm"))
             addFull(thresholdControls(
-                onMinus = { prefs.warnPcoEnabled = true; prefs.warnPcoRightMaxMm = (prefs.warnPcoRightMaxMm - 1).coerceAtLeast(0); renderScreen() },
-                onPlus = { prefs.warnPcoEnabled = true; prefs.warnPcoRightMaxMm = (prefs.warnPcoRightMaxMm + 1).coerceAtMost(20); renderScreen() },
-                onResetZero = { prefs.warnPcoRightMaxMm = 0; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(pcoEnabled = true, pcoRightMaxMm = (it.pcoRightMaxMm - 1).coerceIn(0, 20)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(pcoEnabled = true, pcoRightMaxMm = (it.pcoRightMaxMm + 1).coerceIn(0, 20)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(pcoRightMaxMm = 0) }; renderScreen() },
             ))
             addFull(alertToggleButton(if (t.beepPcoEnabled) (if (es) "Pitido: ON" else "Beep: ON") else (if (es) "Pitido: OFF" else "Beep: OFF"), t.beepPcoEnabled) {
-                prefs.beepPcoEnabled = !t.beepPcoEnabled; renderScreen()
+                mutateCurrentThresholds { it.copy(beepPcoEnabled = !it.beepPcoEnabled) }; renderScreen()
             })
             addFull(toneSelectorButton("${if (es) "Tono" else "Tone"}: ${toneLabel(t.beepPcoTone, es)}", t.beepPcoEnabled) {
-                prefs.beepPcoTone = nextTone(t.beepPcoTone); renderScreen()
+                mutateCurrentThresholds { it.copy(beepPcoTone = nextTone(it.beepPcoTone)) }; renderScreen()
             })
             addFull(testToneButton(t.beepPcoTone, es))
         })
@@ -852,15 +1081,15 @@ class WarningsActivity : Activity() {
             val devLbl = if (es) "Desvío" else "Imbalance"
             addFull(thresholdTitle(if (t.balanceMaxImbalancePct == 0) "$devLbl: Off" else "$devLbl: > ${t.balanceMaxImbalancePct} %"))
             addFull(thresholdControls(
-                onMinus = { prefs.warnBalanceEnabled = true; prefs.warnBalanceMaxImbalancePct = (prefs.warnBalanceMaxImbalancePct - 1).coerceAtLeast(0); renderScreen() },
-                onPlus = { prefs.warnBalanceEnabled = true; prefs.warnBalanceMaxImbalancePct = (prefs.warnBalanceMaxImbalancePct + 1).coerceAtMost(25); renderScreen() },
-                onResetZero = { prefs.warnBalanceMaxImbalancePct = 0; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(balanceEnabled = true, balanceMaxImbalancePct = (it.balanceMaxImbalancePct - 1).coerceIn(0, 25)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(balanceEnabled = true, balanceMaxImbalancePct = (it.balanceMaxImbalancePct + 1).coerceIn(0, 25)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(balanceMaxImbalancePct = 0) }; renderScreen() },
             ))
             addFull(alertToggleButton(if (t.beepBalanceEnabled) (if (es) "Pitido: ON" else "Beep: ON") else (if (es) "Pitido: OFF" else "Beep: OFF"), t.beepBalanceEnabled) {
-                prefs.beepBalanceEnabled = !t.beepBalanceEnabled; renderScreen()
+                mutateCurrentThresholds { it.copy(beepBalanceEnabled = !it.beepBalanceEnabled) }; renderScreen()
             })
             addFull(toneSelectorButton("${if (es) "Tono" else "Tone"}: ${toneLabel(t.beepBalanceTone, es)}", t.beepBalanceEnabled) {
-                prefs.beepBalanceTone = nextTone(t.beepBalanceTone); renderScreen()
+                mutateCurrentThresholds { it.copy(beepBalanceTone = nextTone(it.beepBalanceTone)) }; renderScreen()
             })
             addFull(testToneButton(t.beepBalanceTone, es))
         })
@@ -877,21 +1106,21 @@ class WarningsActivity : Activity() {
             val maxLbl = if (es) "Máxima" else "Max"
             addFull(thresholdTitle(if (t.cadenceMinRpm == 0) "$minLbl: Off" else "$minLbl: < ${t.cadenceMinRpm} rpm"))
             addFull(thresholdControls(
-                onMinus = { prefs.warnCadenceEnabled = true; prefs.warnCadenceMinRpm = (prefs.warnCadenceMinRpm - 1).coerceAtLeast(0); renderScreen() },
-                onPlus = { prefs.warnCadenceEnabled = true; prefs.warnCadenceMinRpm = (prefs.warnCadenceMinRpm + 1).coerceAtMost(130); renderScreen() },
-                onResetZero = { prefs.warnCadenceMinRpm = 0; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(cadenceEnabled = true, cadenceMinRpm = (it.cadenceMinRpm - 1).coerceIn(0, 130)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(cadenceEnabled = true, cadenceMinRpm = (it.cadenceMinRpm + 1).coerceIn(0, 130)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(cadenceMinRpm = 0) }; renderScreen() },
             ))
             addFull(thresholdTitle(if (t.cadenceMaxRpm == 0) "$maxLbl: Off" else "$maxLbl: > ${t.cadenceMaxRpm} rpm"))
             addFull(thresholdControls(
-                onMinus = { prefs.warnCadenceEnabled = true; prefs.warnCadenceMaxRpm = (prefs.warnCadenceMaxRpm - 1).coerceAtLeast(50); renderScreen() },
-                onPlus = { prefs.warnCadenceEnabled = true; prefs.warnCadenceMaxRpm = (prefs.warnCadenceMaxRpm + 1).coerceAtMost(180); renderScreen() },
-                onResetZero = { prefs.warnCadenceMaxRpm = 0; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(cadenceEnabled = true, cadenceMaxRpm = (it.cadenceMaxRpm - 1).coerceIn(50, 180)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(cadenceEnabled = true, cadenceMaxRpm = (it.cadenceMaxRpm + 1).coerceIn(50, 180)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(cadenceMaxRpm = 0) }; renderScreen() },
             ))
             addFull(alertToggleButton(if (t.beepCadenceEnabled) (if (es) "Pitido: ON" else "Beep: ON") else (if (es) "Pitido: OFF" else "Beep: OFF"), t.beepCadenceEnabled) {
-                prefs.beepCadenceEnabled = !t.beepCadenceEnabled; renderScreen()
+                mutateCurrentThresholds { it.copy(beepCadenceEnabled = !it.beepCadenceEnabled) }; renderScreen()
             })
             addFull(toneSelectorButton("${if (es) "Tono" else "Tone"}: ${toneLabel(t.beepCadenceTone, es)}", t.beepCadenceEnabled) {
-                prefs.beepCadenceTone = nextTone(t.beepCadenceTone); renderScreen()
+                mutateCurrentThresholds { it.copy(beepCadenceTone = nextTone(it.beepCadenceTone)) }; renderScreen()
             })
             addFull(testToneButton(t.beepCadenceTone, es))
         })
@@ -905,15 +1134,15 @@ class WarningsActivity : Activity() {
             background = submenuCardBackground(dayPrimaryAccent(), active = t.powerAlertEnabled)
             addFull(thresholdTitle("${if (es) "Máximo" else "Max"}: ${t.powerMaxWatts} W"))
             addFull(thresholdControls(
-                onMinus = { prefs.powerAlertEnabled = true; prefs.powerMaxWatts = (prefs.powerMaxWatts - 5).coerceIn(50, 1500); renderScreen() },
-                onPlus = { prefs.powerAlertEnabled = true; prefs.powerMaxWatts = (prefs.powerMaxWatts + 5).coerceIn(50, 1500); renderScreen() },
-                onResetZero = { prefs.powerMaxWatts = 50; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(powerAlertEnabled = true, powerMaxWatts = (it.powerMaxWatts - 5).coerceIn(50, 1500)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(powerAlertEnabled = true, powerMaxWatts = (it.powerMaxWatts + 5).coerceIn(50, 1500)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(powerMaxWatts = 50) }; renderScreen() },
             ))
             addFull(alertToggleButton(if (t.beepPowerEnabled) (if (es) "Pitido: ON" else "Beep: ON") else (if (es) "Pitido: OFF" else "Beep: OFF"), t.beepPowerEnabled) {
-                prefs.beepPowerEnabled = !t.beepPowerEnabled; renderScreen()
+                mutateCurrentThresholds { it.copy(beepPowerEnabled = !it.beepPowerEnabled) }; renderScreen()
             })
             addFull(toneSelectorButton("${if (es) "Tono" else "Tone"}: ${toneLabel(t.beepPowerTone, es)}", t.beepPowerEnabled) {
-                prefs.beepPowerTone = nextTone(t.beepPowerTone); renderScreen()
+                mutateCurrentThresholds { it.copy(beepPowerTone = nextTone(it.beepPowerTone)) }; renderScreen()
             })
             addFull(testToneButton(t.beepPowerTone, es))
         })
@@ -928,15 +1157,15 @@ class WarningsActivity : Activity() {
             background = submenuCardBackground(dayPrimaryAccent(), active = t.hrAlertEnabled)
             addFull(thresholdTitle("${if (es) "Máximo" else "Max"}: ${t.hrMaxBpm} $unit"))
             addFull(thresholdControls(
-                onMinus = { prefs.hrAlertEnabled = true; prefs.hrMaxBpm = (prefs.hrMaxBpm - 1).coerceIn(80, 230); renderScreen() },
-                onPlus = { prefs.hrAlertEnabled = true; prefs.hrMaxBpm = (prefs.hrMaxBpm + 1).coerceIn(80, 230); renderScreen() },
-                onResetZero = { prefs.hrMaxBpm = 80; renderScreen() },
+                onMinus = { mutateCurrentThresholds { it.copy(hrAlertEnabled = true, hrMaxBpm = (it.hrMaxBpm - 1).coerceIn(80, 230)) }; renderScreen() },
+                onPlus = { mutateCurrentThresholds { it.copy(hrAlertEnabled = true, hrMaxBpm = (it.hrMaxBpm + 1).coerceIn(80, 230)) }; renderScreen() },
+                onResetZero = { mutateCurrentThresholds { it.copy(hrMaxBpm = 80) }; renderScreen() },
             ))
             addFull(alertToggleButton(if (t.beepHrEnabled) (if (es) "Pitido: ON" else "Beep: ON") else (if (es) "Pitido: OFF" else "Beep: OFF"), t.beepHrEnabled) {
-                prefs.beepHrEnabled = !t.beepHrEnabled; renderScreen()
+                mutateCurrentThresholds { it.copy(beepHrEnabled = !it.beepHrEnabled) }; renderScreen()
             })
             addFull(toneSelectorButton("${if (es) "Tono" else "Tone"}: ${toneLabel(t.beepHrTone, es)}", t.beepHrEnabled) {
-                prefs.beepHrTone = nextTone(t.beepHrTone); renderScreen()
+                mutateCurrentThresholds { it.copy(beepHrTone = nextTone(it.beepHrTone)) }; renderScreen()
             })
             addFull(testToneButton(t.beepHrTone, es))
         })

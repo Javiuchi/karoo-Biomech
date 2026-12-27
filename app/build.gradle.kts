@@ -16,8 +16,8 @@ android {
         applicationId = "es.dinamicas.karoo.v2"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2000 + (System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "2.0.0"
+        versionCode = 2010 + (System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() } ?: "2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
