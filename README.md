@@ -1,4 +1,3 @@
-~~~~markdown
 # Karoo Biomech
 
 [English](#english) · [Español](#espanol)
@@ -390,4 +389,3 @@ Junto con la extensión, el repositorio incluye una **página web de transformac
 Si la aplicación te resulta de utilidad, invítame a un café:
 
 [![Invítame a un café](https://img.shields.io/badge/Inv%C3%ADtame%20a%20un%20caf%C3%A9-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/Javiuchi)
-~~~~
