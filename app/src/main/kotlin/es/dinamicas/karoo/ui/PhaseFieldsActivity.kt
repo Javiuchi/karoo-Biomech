@@ -191,12 +191,22 @@ class PhaseFieldsActivity : Activity() {
     }
 
     private fun saveProfileCycleConfig(profile: RideProfile, config: ProfileCycleConfig) {
-        profilePrefs.edit()
+        val hasTop = config.topMetrics.any { it != null }
+        val hasBottom = config.bottomMetrics.any { it != null }
+        val editor = profilePrefs.edit()
             .putString("style_${profile.key}", config.style.name)
             .putString("angles_${profile.key}", config.angleMode.name)
-            .putString("top_${profile.key}", config.topMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
-            .putString("bottom_${profile.key}", config.bottomMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
-            .apply()
+        if (hasTop) {
+            editor.putString("top_${profile.key}", config.topMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
+        } else {
+            editor.remove("top_${profile.key}")
+        }
+        if (hasBottom) {
+            editor.putString("bottom_${profile.key}", config.bottomMetrics.joinToString(",") { it?.name ?: EMPTY_TOKEN })
+        } else {
+            editor.remove("bottom_${profile.key}")
+        }
+        editor.apply()
     }
 
     private fun syncProfileToPrefs(profile: RideProfile, config: ProfileCycleConfig) {

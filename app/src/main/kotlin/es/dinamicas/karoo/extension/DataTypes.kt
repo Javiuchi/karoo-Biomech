@@ -83,7 +83,11 @@ class CycleRideProfileReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_CYCLE_RIDE_PROFILE) return
         val prefs = Prefs(context)
         val prev = prefs.activeRideProfile
-        val next = prev.next()
+        val next = prefs.nextConfiguredRideProfile(context, prev)
+        if (next == prev) {
+            Timber.i("PROFILE_ROTATE sin otros perfiles configurados (%s)", prev.key)
+            return
+        }
         prefs.applyRideProfile(next)
         Timber.i("PROFILE_ROTATE %s -> %s", prev.key, next.key)
     }
@@ -155,8 +159,17 @@ class RideProfileRotaryType(
                 val es = isSpanish(localized)
                 val night = (localized.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                     Configuration.UI_MODE_NIGHT_YES
-                val profile = if (config.preview) RideProfile.ROAD else Prefs(context).activeRideProfile
-                val sig = "$w|$h|$night|${profile.key}|$es"
+                val prefs = Prefs(context)
+                val configuredProfiles = prefs.configuredRideProfiles(context)
+                val profile = if (config.preview) {
+                    RideProfile.ROAD
+                } else {
+                    val current = prefs.activeRideProfile
+                    if (current in configuredProfiles) current else configuredProfiles.first()
+                }
+                val posIndex = configuredProfiles.indexOf(profile).coerceAtLeast(0)
+                val totalCount = configuredProfiles.size
+                val sig = "$w|$h|$night|${profile.key}|$posIndex/$totalCount|$es"
                 if (!force && sig == lastSig) return
 
                 val bmp = drawProfileBitmap(
@@ -164,11 +177,13 @@ class RideProfileRotaryType(
                     heightPx = h,
                     night = night,
                     profile = profile,
+                    positionIndex = posIndex,
+                    totalCount = totalCount,
                     es = es,
                 )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
-                if (!config.preview) {
+                if (!config.preview && totalCount > 1) {
                     rv.setOnClickPendingIntent(R.id.field_image, buildCycleProfilePendingIntent())
                 }
                 emitter.updateView(rv)
@@ -205,6 +220,8 @@ class RideProfileRotaryType(
         heightPx: Int,
         night: Boolean,
         profile: RideProfile,
+        positionIndex: Int,
+        totalCount: Int,
         es: Boolean,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
@@ -219,7 +236,11 @@ class RideProfileRotaryType(
         val padY = heightPx * 0.08f
         val maxTextW = max(12f, widthPx - padX * 2f)
 
-        val headerText = if (es) "PERFIL · ${profile.ordinal + 1}/${RideProfile.entries.size}" else "PROFILE · ${profile.ordinal + 1}/${RideProfile.entries.size}"
+        val headerText = if (es) {
+            "PERFIL · ${positionIndex + 1}/$totalCount"
+        } else {
+            "PROFILE · ${positionIndex + 1}/$totalCount"
+        }
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = muted
             typeface = Typeface.DEFAULT_BOLD

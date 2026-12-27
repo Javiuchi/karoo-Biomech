@@ -270,6 +270,65 @@ class Prefs(context: Context) {
         writeLegacyAlerts(alerts)
     }
 
+    fun hasConfiguredAlerts(profile: RideProfile): Boolean {
+        val t = warningThresholdsForProfile(profile)
+        val hasPower = t.powerAlertEnabled && t.powerMaxWatts > 0
+        val hasHr = t.hrAlertEnabled && t.hrMaxBpm > 0
+        val hasPco = t.pcoEnabled && (t.pcoLeftMaxMm > 0 || t.pcoRightMaxMm > 0)
+        val hasBalance = t.balanceEnabled && t.balanceMaxImbalancePct > 0
+        val hasCadence = t.cadenceEnabled && (t.cadenceMinRpm > 0 || t.cadenceMaxRpm > 0)
+        val hasPhaseTh = t.ppLeftTolerancePct > 0 || t.ppRightTolerancePct > 0 ||
+            t.pppLeftTolerancePct > 0 || t.pppRightTolerancePct > 0 ||
+            t.ppStartMaxOffsetDeg > 0 || t.ppEndMaxOffsetDeg > 0 ||
+            t.pppStartMaxOffsetDeg > 0 || t.pppEndMaxOffsetDeg > 0 ||
+            t.ppStartMaxDiffDeg > 0 || t.ppEndMaxDiffDeg > 0 || t.ppArcMaxDiffDeg > 0 ||
+            t.pppStartMaxDiffDeg > 0 || t.pppEndMaxDiffDeg > 0 || t.pppArcMaxDiffDeg > 0
+        val hasPhase = (t.arcsEnabled || t.phaseImbalanceEnabled) && hasPhaseTh
+        val hasSoundOnly =
+            (t.beepPowerEnabled && t.beepPowerTone != AlertToneProfile.OFF) ||
+                (t.beepHrEnabled && t.beepHrTone != AlertToneProfile.OFF) ||
+                (t.beepPcoEnabled && t.beepPcoTone != AlertToneProfile.OFF) ||
+                (t.beepBalanceEnabled && t.beepBalanceTone != AlertToneProfile.OFF) ||
+                (t.beepCadenceEnabled && t.beepCadenceTone != AlertToneProfile.OFF) ||
+                ((t.beepArcPpEnabled || t.beepArcPppEnabled) && t.beepArcTone != AlertToneProfile.OFF) ||
+                (t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF)
+        return hasPower || hasHr || hasPco || hasBalance || hasCadence || hasPhase || hasSoundOnly
+    }
+
+    fun hasConfiguredStrips(context: Context, profile: RideProfile): Boolean {
+        val cycleSp = context.getSharedPreferences("karoo_biomech_cycle_profiles", Context.MODE_PRIVATE)
+        val topRaw = cycleSp.getString("top_${profile.key}", null)
+        val bottomRaw = cycleSp.getString("bottom_${profile.key}", null)
+        val hasCycleTop = topRaw?.split(",")?.any { token ->
+            val clean = token.trim()
+            clean.isNotEmpty() && clean != "NONE" && BottomStripMetric.fromTag(clean) != null
+        } == true
+        val hasCycleBottom = bottomRaw?.split(",")?.any { token ->
+            val clean = token.trim()
+            clean.isNotEmpty() && clean != "NONE" && BottomStripMetric.fromTag(clean) != null
+        } == true
+        if (hasCycleTop || hasCycleBottom) return true
+
+        val topPrefs = stripMetricsFromKey(profileStripKey(profile, isTopRow = true))
+        val bottomPrefs = stripMetricsFromKey(profileStripKey(profile, isTopRow = false))
+        return topPrefs.isNotEmpty() || bottomPrefs.isNotEmpty()
+    }
+
+    fun isProfileConfigured(context: Context, profile: RideProfile): Boolean =
+        hasConfiguredStrips(context, profile) || hasConfiguredAlerts(profile)
+
+    fun configuredRideProfiles(context: Context): List<RideProfile> {
+        val configured = RideProfile.entries.filter { isProfileConfigured(context, it) }
+        return configured.ifEmpty { listOf(activeRideProfile) }
+    }
+
+    fun nextConfiguredRideProfile(context: Context, current: RideProfile = activeRideProfile): RideProfile {
+        val list = configuredRideProfiles(context)
+        if (list.size <= 1) return list.first()
+        val idx = list.indexOf(current)
+        return if (idx < 0) list.first() else list[(idx + 1) % list.size]
+    }
+
     var showNowPpRange: Boolean
         get() = sp.getBoolean("show_now_pp_range", true)
         set(v) = sp.edit().putBoolean("show_now_pp_range", v).apply()
@@ -789,8 +848,7 @@ class Prefs(context: Context) {
     fun stripMetricsForProfile(profile: RideProfile, isTopRow: Boolean): List<BottomStripMetric> {
         val key = profileStripKey(profile, isTopRow)
         if (!sp.contains(key)) {
-            val fallback = if (isTopRow) defaultTopStrip(profile) else defaultBottomStrip(profile)
-            return fallback.distinct().take(BottomStripMetric.MAX_STRIP_METRICS)
+            return emptyList()
         }
         return stripMetricsFromKey(key)
     }
@@ -807,8 +865,16 @@ class Prefs(context: Context) {
         if (isTopRow) "top_strip_${profile.key}" else "bottom_strip_${profile.key}"
 
     private fun syncActiveProfileToLegacyStrips(profile: RideProfile) {
-        val top = stripMetricsForProfile(profile, isTopRow = true)
-        val bottom = stripMetricsForProfile(profile, isTopRow = false)
+        val top = if (sp.contains(profileStripKey(profile, true))) {
+            stripMetricsFromKey(profileStripKey(profile, true))
+        } else {
+            emptyList()
+        }
+        val bottom = if (sp.contains(profileStripKey(profile, false))) {
+            stripMetricsFromKey(profileStripKey(profile, false))
+        } else {
+            emptyList()
+        }
         sp.edit()
             .putString("top_strip_metrics", top.joinToString(",") { it.name })
             .putString("bottom_strip_metrics", bottom.joinToString(",") { it.name })
@@ -924,60 +990,6 @@ class Prefs(context: Context) {
         const val LANG_SYSTEM = "system"
         const val LANG_EN = "en"
         const val LANG_ES = "es"
-
-        private fun defaultTopStrip(profile: RideProfile): List<BottomStripMetric> = when (profile) {
-            RideProfile.INDOOR -> listOf(
-                BottomStripMetric.POWER,
-                BottomStripMetric.POWER_3S,
-                BottomStripMetric.FTP_PCT,
-                BottomStripMetric.CADENCE,
-            )
-            RideProfile.ROAD -> listOf(
-                BottomStripMetric.POWER,
-                BottomStripMetric.POWER_3S,
-                BottomStripMetric.SPEED,
-                BottomStripMetric.DISTANCE,
-            )
-            RideProfile.GRAVEL -> listOf(
-                BottomStripMetric.POWER_3S,
-                BottomStripMetric.SPEED,
-                BottomStripMetric.ELEVATION,
-                BottomStripMetric.HEART_RATE,
-            )
-            RideProfile.MTB -> listOf(
-                BottomStripMetric.POWER_3S,
-                BottomStripMetric.HEART_RATE,
-                BottomStripMetric.ELEVATION,
-                BottomStripMetric.STAND_COUNT,
-            )
-        }
-
-        private fun defaultBottomStrip(profile: RideProfile): List<BottomStripMetric> = when (profile) {
-            RideProfile.INDOOR -> listOf(
-                BottomStripMetric.AVG_CADENCE,
-                BottomStripMetric.POSITION_PCT,
-                BottomStripMetric.HEART_RATE,
-                BottomStripMetric.TIME,
-            )
-            RideProfile.ROAD -> listOf(
-                BottomStripMetric.AVG_CADENCE,
-                BottomStripMetric.ELEVATION,
-                BottomStripMetric.GRADE,
-                BottomStripMetric.HEART_RATE,
-            )
-            RideProfile.GRAVEL -> listOf(
-                BottomStripMetric.AVG_CADENCE,
-                BottomStripMetric.GRADE,
-                BottomStripMetric.POSITION_PCT,
-                BottomStripMetric.TIME,
-            )
-            RideProfile.MTB -> listOf(
-                BottomStripMetric.AVG_CADENCE,
-                BottomStripMetric.POSITION_PCT,
-                BottomStripMetric.CADENCE,
-                BottomStripMetric.TIME,
-            )
-        }
 
         fun wrapContext(context: Context): Context {
             val lang = Prefs(context).appLanguage
