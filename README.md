@@ -7,7 +7,7 @@
 <a id="english"></a>
 # English
 
-Third-party Android extension for **Hammerhead Karoo** (`karoo-ext 1.1.9`) —not part of Hammerhead's stock firmware or official system— designed to display **Garmin-style advanced cycling dynamics** in real time that Hammerhead Karoo does not expose natively (**PCO**, **Power Phase**, **Peak Power Phase**, and **Seated / Standing position**) via direct **ANT+** reading, integrating them in the same view alongside the bilateral metrics Karoo already provides (**L/R Balance**, **Pedaling Smoothness**, and **Torque Effectiveness**), with **4 customizable ride profiles**, rotating pages, local/FIT logging, and visual/audio alerts.
+Third-party Android extension for **Hammerhead Karoo** (`karoo-ext 1.1.9`) designed to display **Garmin-style advanced cycling dynamics** in real time that Hammerhead Karoo does not expose natively (**PCO**, **Power Phase**, **Peak Power Phase**, and **Seated / Standing position**) via direct **ANT+** reading, integrating them in the same view alongside the bilateral metrics Karoo already provides (**L/R Balance**, **Pedaling Smoothness**, and **Torque Effectiveness**), with **4 customizable ride profiles**, rotating pages, local/FIT logging, and visual/audio alerts.
 
 The app is configured so that **both the settings menu and on-ride screens support night mode and day mode**, adapting backgrounds, borders, tab hierarchy, and contrast palettes in both environments.
 
@@ -192,7 +192,7 @@ If this app is useful to you, buy me a coffee:
 <a id="espanol"></a>
 # Español
 
-Extensión (aplicación Android de terceros) para **Hammerhead Karoo** (`karoo-ext 1.1.9`) —no forma parte del firmware ni del sistema oficial de fábrica de Hammerhead— orientada a mostrar en tiempo real las **dinámicas avanzadas de ciclismo propias del ecosistema Garmin** que el Hammerhead Karoo no expone de forma nativa (**PCO**, **Fase de potencia**, **Pico de potencia** y **Posición sentado/de pie**) mediante lectura directa por **ANT+**, integrándolas además en una misma vista junto con las métricas bilaterales que el Karoo sí ofrece de serie (**Balance I/D**, **Suavidad de pedaleo** y **Eficiencia del par**), con **4 perfiles personalizables**, pantallas rotativas, registro local/FIT y sistema de alertas visuales y sonoras.
+Extensión para **Hammerhead Karoo** (`karoo-ext 1.1.9`) orientada a mostrar en tiempo real las **dinámicas avanzadas de ciclismo propias del ecosistema Garmin** que el Hammerhead Karoo no expone de forma nativa (**PCO**, **Fase de potencia**, **Pico de potencia** y **Posición sentado/de pie**) mediante lectura directa por **ANT+**, integrándolas además en una misma vista junto con las métricas bilaterales que el Karoo sí ofrece de serie (**Balance I/D**, **Suavidad de pedaleo** y **Eficiencia del par**), con **4 perfiles personalizables**, pantallas rotativas, registro local/FIT y sistema de alertas visuales y sonoras.
 
 La aplicación está configurada para que **tanto el menú de configuración como la visualización de las pantallas en ruta admitan modo de noche y modo de día**, ajustando fondos, bordes, jerarquía de pestañas y paletas de contraste en ambos entornos.
 
