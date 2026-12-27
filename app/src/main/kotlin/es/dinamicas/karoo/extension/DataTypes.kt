@@ -23,6 +23,7 @@ import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PageRotationMode
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideMuteSession
+import es.dinamicas.karoo.data.RideProfile
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.data.WarningThresholds
@@ -50,6 +51,8 @@ import kotlin.math.roundToInt
 const val ACTION_CYCLE_ROTARY_PAGE = "es.dinamicas.karoo.action.CYCLE_ROTARY_PAGE"
 const val EXTRA_ROTATE_DIR = "rotate_dir"
 
+const val ACTION_CYCLE_RIDE_PROFILE = "es.dinamicas.karoo.action.CYCLE_RIDE_PROFILE"
+
 const val ACTION_TOGGLE_ALERT_MUTE = "es.dinamicas.karoo.action.TOGGLE_ALERT_MUTE"
 const val EXTRA_MUTE_CHANNEL_TYPE_ID = "mute_channel_type_id"
 
@@ -72,6 +75,17 @@ class CycleRotaryPageReceiver : BroadcastReceiver() {
         }
         prefs.manualPageIndex = nextIndex
         Timber.i("TOUCH_ROTATE nuevoIdx=%d/%d", nextIndex + 1, totalPages)
+    }
+}
+
+class CycleRideProfileReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_CYCLE_RIDE_PROFILE) return
+        val prefs = Prefs(context)
+        val prev = prefs.activeRideProfile
+        val next = prev.next()
+        prefs.applyRideProfile(next)
+        Timber.i("PROFILE_ROTATE %s -> %s", prev.key, next.key)
     }
 }
 
@@ -107,6 +121,138 @@ private fun isRuleConfigured(channel: AlertMuteChannel, t: WarningThresholds): B
         t.arcsEnabled && t.beepArcPppEnabled && t.beepArcTone != AlertToneProfile.OFF
     AlertMuteChannel.PHASE_IMBALANCE ->
         t.beepPhaseImbalanceEnabled && t.beepPhaseImbalanceTone != AlertToneProfile.OFF
+}
+
+class RideProfileRotaryType(
+    extension: String,
+    typeId: String = "dyn_ride_profile_rotary",
+) : DataTypeImpl(extension, typeId) {
+
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+        emitter.onNext(UpdateGraphicConfig(showHeader = false))
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val mutex = Mutex()
+        var lastSig: String? = null
+
+        fun buildCycleProfilePendingIntent(): PendingIntent {
+            val intent = Intent(context, CycleRideProfileReceiver::class.java).apply {
+                action = ACTION_CYCLE_RIDE_PROFILE
+                setPackage(context.packageName)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                "dyn_ride_profile_rotary".hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        suspend fun render(force: Boolean = false) {
+            mutex.withLock {
+                val (w, h) = config.viewSize
+                if (w <= 8 || h <= 8) return
+                val localized = Prefs.wrapContext(context)
+                val es = isSpanish(localized)
+                val night = (localized.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val profile = if (config.preview) RideProfile.ROAD else Prefs(context).activeRideProfile
+                val sig = "$w|$h|$night|${profile.key}|$es"
+                if (!force && sig == lastSig) return
+
+                val bmp = drawProfileBitmap(
+                    widthPx = w,
+                    heightPx = h,
+                    night = night,
+                    profile = profile,
+                    es = es,
+                )
+                val rv = RemoteViews(context.packageName, R.layout.field_image)
+                rv.setImageViewBitmap(R.id.field_image, bmp)
+                if (!config.preview) {
+                    rv.setOnClickPendingIntent(R.id.field_image, buildCycleProfilePendingIntent())
+                }
+                emitter.updateView(rv)
+                lastSig = sig
+            }
+        }
+
+        scope.launch {
+            render(force = true)
+            while (true) {
+                delay(400L)
+                render(force = false)
+            }
+        }
+
+        emitter.setCancellable {
+            scope.cancel()
+        }
+    }
+
+    private fun fitTextSize(paint: Paint, text: String, maxWidth: Float, preferred: Float, minSize: Float): Float {
+        if (maxWidth <= 4f) return minSize
+        var size = preferred
+        paint.textSize = size
+        while (size > minSize && paint.measureText(text) > maxWidth) {
+            size -= 0.5f
+            paint.textSize = size
+        }
+        return size
+    }
+
+    private fun drawProfileBitmap(
+        widthPx: Int,
+        heightPx: Int,
+        night: Boolean,
+        profile: RideProfile,
+        es: Boolean,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = if (night) Color.rgb(16, 28, 44) else Color.rgb(228, 238, 250)
+        val accent = if (night) Color.rgb(74, 188, 245) else Color.rgb(24, 96, 168)
+        val fg = if (night) Color.rgb(242, 246, 250) else Color.rgb(18, 24, 32)
+        val muted = if (night) Color.rgb(154, 174, 198) else Color.rgb(76, 94, 118)
+        canvas.drawColor(bg)
+
+        val padX = widthPx * 0.06f
+        val padY = heightPx * 0.08f
+        val maxTextW = max(12f, widthPx - padX * 2f)
+
+        val headerText = if (es) "PERFIL · ${profile.ordinal + 1}/${RideProfile.entries.size}" else "PROFILE · ${profile.ordinal + 1}/${RideProfile.entries.size}"
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = muted
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.LEFT
+        }
+        val headerSize = fitTextSize(headerPaint, headerText, maxTextW, heightPx * 0.17f, heightPx * 0.10f)
+        headerPaint.textSize = headerSize
+        val headerBottomY = padY + headerSize * 0.9f
+        canvas.drawText(headerText, padX, headerBottomY, headerPaint)
+
+        val badgeText = profile.badge(es)
+        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val badgeSize = fitTextSize(badgePaint, badgeText, maxTextW, heightPx * 0.42f, heightPx * 0.22f)
+        badgePaint.textSize = badgeSize
+        val badgeY = heightPx * 0.62f + badgeSize * 0.25f
+        canvas.drawText(badgeText, widthPx * 0.5f, badgeY, badgePaint)
+
+        val subText = profile.label(es)
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fg
+            typeface = Typeface.DEFAULT
+            textAlign = Paint.Align.CENTER
+        }
+        val subSize = fitTextSize(subPaint, subText, maxTextW, heightPx * 0.18f, heightPx * 0.11f)
+        subPaint.textSize = subSize
+        canvas.drawText(subText, widthPx * 0.5f, heightPx - padY, subPaint)
+
+        return bmp
+    }
 }
 
 class MuteToggleDynamicsType(
@@ -475,6 +621,7 @@ class GraphicDynamicsType(
 
     private fun stateSignature(
         state: LiveState,
+        profileKey: String,
         pageIdx: Int,
         muteSig: String,
         night: Boolean,
@@ -491,6 +638,7 @@ class GraphicDynamicsType(
         return buildString {
             append(w).append('x').append(h).append('|')
             append(night).append('|')
+            append(profileKey).append('|')
             append(pageIdx).append('|')
             append(muteSig).append('|')
             append(topStripSig).append('|')
@@ -578,6 +726,7 @@ class GraphicDynamicsType(
                 val botStripSig = cfg.bottomStripMetrics.joinToString(",") { it.name }
                 val sig = stateSignature(
                     state = stableState,
+                    profileKey = cfg.activeRideProfile.key,
                     pageIdx = pageIdx,
                     muteSig = muteSig,
                     night = night,
@@ -611,7 +760,7 @@ class GraphicDynamicsType(
                     }
                     emitter.updateView(rv)
                     lastRenderedSig = sig
-                    Timber.v("Página activa %s (%d) muteSig=%s", activePage.name, pageIdx, muteSig)
+                    Timber.v("Página activa %s (%d) profile=%s muteSig=%s", activePage.name, pageIdx, cfg.activeRideProfile.key, muteSig)
                 }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
             }
         }
@@ -634,6 +783,7 @@ class GraphicDynamicsType(
                     var lastPageIdx = -1
                     var lastLoopBucket = -1L
                     var lastMuteSig = ""
+                    var lastProfileKey = ""
                     while (true) {
                         delay(250L)
                         val cfg = Prefs(context).phaseDisplayConfig()
@@ -644,10 +794,16 @@ class GraphicDynamicsType(
                             -1L
                         }
                         val muteSig = currentMuteSig()
-                        if (autoPageBucket != lastLoopBucket || cfg.manualPageIndex != lastPageIdx || muteSig != lastMuteSig) {
+                        val profileKey = cfg.activeRideProfile.key
+                        if (autoPageBucket != lastLoopBucket ||
+                            cfg.manualPageIndex != lastPageIdx ||
+                            muteSig != lastMuteSig ||
+                            profileKey != lastProfileKey
+                        ) {
                             lastLoopBucket = autoPageBucket
                             lastPageIdx = cfg.manualPageIndex
                             lastMuteSig = muteSig
+                            lastProfileKey = profileKey
                             render(latestState, force = true)
                         } else {
                             render(latestState, force = false)
@@ -725,6 +881,7 @@ fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     return listOf(
         GraphicDynamicsType(extension, "dyn_bilateral_carousel", FieldKind.ROTARY),
         GraphicDynamicsType(extension, "dyn_cycle_main", FieldKind.PHASE),
+        RideProfileRotaryType(extension),
         metric("dyn_pco_left", pcoL) { formatPco(pcoL, it.avg3?.pcoLeftMm) },
         metric("dyn_pco_right", pcoR) { formatPco(pcoR, it.avg3?.pcoRightMm) },
         metric("dyn_power_phase_left", ppL) { formatRange(ppL, it.avg3?.ppLeft) },

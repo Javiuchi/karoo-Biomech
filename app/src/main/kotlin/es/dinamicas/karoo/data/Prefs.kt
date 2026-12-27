@@ -223,12 +223,16 @@ class Prefs(context: Context) {
 
     init {
         migrateLegacyStripsIfNeeded()
+        migrateLegacyAlertsIfNeeded()
     }
 
     private fun toneFromKey(key: String, default: AlertToneProfile): AlertToneProfile =
         runCatching {
             AlertToneProfile.valueOf(sp.getString(key, default.name)!!)
         }.getOrDefault(default)
+
+    private fun profileAlertKey(profile: RideProfile, suffix: String): String =
+        "profile_${profile.key}_$suffix"
 
     var appLanguage: String
         get() = when (sp.getString("app_language", LANG_SYSTEM)?.lowercase(Locale.US)) {
@@ -256,9 +260,15 @@ class Prefs(context: Context) {
     var activeRideProfile: RideProfile
         get() = RideProfile.fromKey(sp.getString("active_ride_profile", RideProfile.ROAD.key))
         set(v) {
-            sp.edit().putString("active_ride_profile", v.key).apply()
-            syncActiveProfileToLegacyStrips(v)
+            applyRideProfile(v)
         }
+
+    fun applyRideProfile(profile: RideProfile) {
+        val alerts = warningThresholdsForProfile(profile)
+        sp.edit().putString("active_ride_profile", profile.key).apply()
+        syncActiveProfileToLegacyStrips(profile)
+        writeLegacyAlerts(alerts)
+    }
 
     var showNowPpRange: Boolean
         get() = sp.getBoolean("show_now_pp_range", true)
@@ -376,223 +386,383 @@ class Prefs(context: Context) {
         get() = sp.getInt("ftp_watts", 280).coerceIn(80, 600)
         set(v) = sp.edit().putInt("ftp_watts", v.coerceIn(80, 600)).apply()
 
+    private fun updateProfileAlerts(profile: RideProfile, mutate: (WarningThresholds) -> WarningThresholds) {
+        val updated = mutate(warningThresholdsForProfile(profile))
+        saveWarningThresholds(profile, updated)
+        if (profile == activeRideProfile) {
+            writeLegacyAlerts(updated)
+        }
+    }
+
+    private fun writeLegacyAlerts(t: WarningThresholds) {
+        sp.edit()
+            .putBoolean("warn_pco_enabled", t.pcoEnabled)
+            .putInt("warn_pco_left_mm", t.pcoLeftMaxMm.coerceIn(0, 20))
+            .putInt("warn_pco_right_mm", t.pcoRightMaxMm.coerceIn(0, 20))
+            .putBoolean("beep_pco_enabled", t.beepPcoEnabled)
+            .putString("beep_pco_tone", t.beepPcoTone.name)
+            .putBoolean("warn_arcs_enabled", t.arcsEnabled)
+            .putInt("warn_pp_left_pct", t.ppLeftTolerancePct.coerceIn(0, 100))
+            .putInt("warn_pp_right_pct", t.ppRightTolerancePct.coerceIn(0, 100))
+            .putInt("warn_ppp_left_pct", t.pppLeftTolerancePct.coerceIn(0, 100))
+            .putInt("warn_ppp_right_pct", t.pppRightTolerancePct.coerceIn(0, 100))
+            .putInt("warn_pp_start_offset_deg", t.ppStartMaxOffsetDeg.coerceIn(0, 90))
+            .putInt("warn_pp_end_offset_deg", t.ppEndMaxOffsetDeg.coerceIn(0, 90))
+            .putInt("warn_ppp_start_offset_deg", t.pppStartMaxOffsetDeg.coerceIn(0, 90))
+            .putInt("warn_ppp_end_offset_deg", t.pppEndMaxOffsetDeg.coerceIn(0, 90))
+            .putBoolean("beep_arc_pp_enabled", t.beepArcPpEnabled)
+            .putBoolean("beep_arc_ppp_enabled", t.beepArcPppEnabled)
+            .putString("beep_arc_tone", t.beepArcTone.name)
+            .putBoolean("warn_phase_imb_enabled", t.phaseImbalanceEnabled)
+            .putInt("warn_pp_start_diff_deg", t.ppStartMaxDiffDeg.coerceIn(0, 90))
+            .putInt("warn_pp_end_diff_deg", t.ppEndMaxDiffDeg.coerceIn(0, 90))
+            .putInt("warn_pp_arc_diff_deg", t.ppArcMaxDiffDeg.coerceIn(0, 90))
+            .putInt("warn_ppp_start_diff_deg", t.pppStartMaxDiffDeg.coerceIn(0, 90))
+            .putInt("warn_ppp_end_diff_deg", t.pppEndMaxDiffDeg.coerceIn(0, 90))
+            .putInt("warn_ppp_arc_diff_deg", t.pppArcMaxDiffDeg.coerceIn(0, 90))
+            .putBoolean("beep_phase_imb_enabled", t.beepPhaseImbalanceEnabled)
+            .putString("beep_phase_imb_tone", t.beepPhaseImbalanceTone.name)
+            .putBoolean("warn_balance_enabled", t.balanceEnabled)
+            .putInt("warn_balance_max_pct", t.balanceMaxImbalancePct.coerceIn(0, 25))
+            .putBoolean("beep_balance_enabled", t.beepBalanceEnabled)
+            .putString("beep_balance_tone", t.beepBalanceTone.name)
+            .putBoolean("warn_cadence_enabled", t.cadenceEnabled)
+            .putInt("warn_cadence_min_rpm", t.cadenceMinRpm.coerceIn(0, 130))
+            .putInt("warn_cadence_max_rpm", t.cadenceMaxRpm.coerceIn(0, 180))
+            .putBoolean("beep_cadence_enabled", t.beepCadenceEnabled)
+            .putString("beep_cadence_tone", t.beepCadenceTone.name)
+            .putBoolean("warn_power_enabled", t.powerAlertEnabled)
+            .putInt("warn_power_max_w", t.powerMaxWatts.coerceIn(50, 1500))
+            .putBoolean("beep_power_enabled", t.beepPowerEnabled)
+            .putString("beep_power_tone", t.beepPowerTone.name)
+            .putBoolean("warn_hr_enabled", t.hrAlertEnabled)
+            .putInt("warn_hr_max_bpm", t.hrMaxBpm.coerceIn(80, 230))
+            .putBoolean("beep_hr_enabled", t.beepHrEnabled)
+            .putString("beep_hr_tone", t.beepHrTone.name)
+            .apply()
+    }
+
+    fun saveWarningThresholds(profile: RideProfile, t: WarningThresholds) {
+        sp.edit()
+            .putBoolean(profileAlertKey(profile, "warn_pco_enabled"), t.pcoEnabled)
+            .putInt(profileAlertKey(profile, "warn_pco_left_mm"), t.pcoLeftMaxMm.coerceIn(0, 20))
+            .putInt(profileAlertKey(profile, "warn_pco_right_mm"), t.pcoRightMaxMm.coerceIn(0, 20))
+            .putBoolean(profileAlertKey(profile, "beep_pco_enabled"), t.beepPcoEnabled)
+            .putString(profileAlertKey(profile, "beep_pco_tone"), t.beepPcoTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_arcs_enabled"), t.arcsEnabled)
+            .putInt(profileAlertKey(profile, "warn_pp_left_pct"), t.ppLeftTolerancePct.coerceIn(0, 100))
+            .putInt(profileAlertKey(profile, "warn_pp_right_pct"), t.ppRightTolerancePct.coerceIn(0, 100))
+            .putInt(profileAlertKey(profile, "warn_ppp_left_pct"), t.pppLeftTolerancePct.coerceIn(0, 100))
+            .putInt(profileAlertKey(profile, "warn_ppp_right_pct"), t.pppRightTolerancePct.coerceIn(0, 100))
+            .putInt(profileAlertKey(profile, "warn_pp_start_offset_deg"), t.ppStartMaxOffsetDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_pp_end_offset_deg"), t.ppEndMaxOffsetDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_ppp_start_offset_deg"), t.pppStartMaxOffsetDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_ppp_end_offset_deg"), t.pppEndMaxOffsetDeg.coerceIn(0, 90))
+            .putBoolean(profileAlertKey(profile, "beep_arc_pp_enabled"), t.beepArcPpEnabled)
+            .putBoolean(profileAlertKey(profile, "beep_arc_ppp_enabled"), t.beepArcPppEnabled)
+            .putString(profileAlertKey(profile, "beep_arc_tone"), t.beepArcTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_phase_imb_enabled"), t.phaseImbalanceEnabled)
+            .putInt(profileAlertKey(profile, "warn_pp_start_diff_deg"), t.ppStartMaxDiffDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_pp_end_diff_deg"), t.ppEndMaxDiffDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_pp_arc_diff_deg"), t.ppArcMaxDiffDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_ppp_start_diff_deg"), t.pppStartMaxDiffDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_ppp_end_diff_deg"), t.pppEndMaxDiffDeg.coerceIn(0, 90))
+            .putInt(profileAlertKey(profile, "warn_ppp_arc_diff_deg"), t.pppArcMaxDiffDeg.coerceIn(0, 90))
+            .putBoolean(profileAlertKey(profile, "beep_phase_imb_enabled"), t.beepPhaseImbalanceEnabled)
+            .putString(profileAlertKey(profile, "beep_phase_imb_tone"), t.beepPhaseImbalanceTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_balance_enabled"), t.balanceEnabled)
+            .putInt(profileAlertKey(profile, "warn_balance_max_pct"), t.balanceMaxImbalancePct.coerceIn(0, 25))
+            .putBoolean(profileAlertKey(profile, "beep_balance_enabled"), t.beepBalanceEnabled)
+            .putString(profileAlertKey(profile, "beep_balance_tone"), t.beepBalanceTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_cadence_enabled"), t.cadenceEnabled)
+            .putInt(profileAlertKey(profile, "warn_cadence_min_rpm"), t.cadenceMinRpm.coerceIn(0, 130))
+            .putInt(profileAlertKey(profile, "warn_cadence_max_rpm"), t.cadenceMaxRpm.coerceIn(0, 180))
+            .putBoolean(profileAlertKey(profile, "beep_cadence_enabled"), t.beepCadenceEnabled)
+            .putString(profileAlertKey(profile, "beep_cadence_tone"), t.beepCadenceTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_power_enabled"), t.powerAlertEnabled)
+            .putInt(profileAlertKey(profile, "warn_power_max_w"), t.powerMaxWatts.coerceIn(50, 1500))
+            .putBoolean(profileAlertKey(profile, "beep_power_enabled"), t.beepPowerEnabled)
+            .putString(profileAlertKey(profile, "beep_power_tone"), t.beepPowerTone.name)
+            .putBoolean(profileAlertKey(profile, "warn_hr_enabled"), t.hrAlertEnabled)
+            .putInt(profileAlertKey(profile, "warn_hr_max_bpm"), t.hrMaxBpm.coerceIn(80, 230))
+            .putBoolean(profileAlertKey(profile, "beep_hr_enabled"), t.beepHrEnabled)
+            .putString(profileAlertKey(profile, "beep_hr_tone"), t.beepHrTone.name)
+            .apply()
+    }
+
+    fun warningThresholdsForProfile(profile: RideProfile): WarningThresholds {
+        val def = WarningThresholds()
+        return WarningThresholds(
+            pcoEnabled = sp.getBoolean(profileAlertKey(profile, "warn_pco_enabled"), def.pcoEnabled),
+            pcoLeftMaxMm = sp.getInt(profileAlertKey(profile, "warn_pco_left_mm"), def.pcoLeftMaxMm).coerceIn(0, 20),
+            pcoRightMaxMm = sp.getInt(profileAlertKey(profile, "warn_pco_right_mm"), def.pcoRightMaxMm).coerceIn(0, 20),
+            beepPcoEnabled = sp.getBoolean(profileAlertKey(profile, "beep_pco_enabled"), def.beepPcoEnabled),
+            beepPcoTone = toneFromKey(profileAlertKey(profile, "beep_pco_tone"), def.beepPcoTone),
+            arcsEnabled = sp.getBoolean(profileAlertKey(profile, "warn_arcs_enabled"), def.arcsEnabled),
+            ppLeftTolerancePct = sp.getInt(profileAlertKey(profile, "warn_pp_left_pct"), def.ppLeftTolerancePct).coerceIn(0, 100),
+            ppRightTolerancePct = sp.getInt(profileAlertKey(profile, "warn_pp_right_pct"), def.ppRightTolerancePct).coerceIn(0, 100),
+            pppLeftTolerancePct = sp.getInt(profileAlertKey(profile, "warn_ppp_left_pct"), def.pppLeftTolerancePct).coerceIn(0, 100),
+            pppRightTolerancePct = sp.getInt(profileAlertKey(profile, "warn_ppp_right_pct"), def.pppRightTolerancePct).coerceIn(0, 100),
+            ppStartMaxOffsetDeg = sp.getInt(profileAlertKey(profile, "warn_pp_start_offset_deg"), def.ppStartMaxOffsetDeg).coerceIn(0, 90),
+            ppEndMaxOffsetDeg = sp.getInt(profileAlertKey(profile, "warn_pp_end_offset_deg"), def.ppEndMaxOffsetDeg).coerceIn(0, 90),
+            pppStartMaxOffsetDeg = sp.getInt(profileAlertKey(profile, "warn_ppp_start_offset_deg"), def.pppStartMaxOffsetDeg).coerceIn(0, 90),
+            pppEndMaxOffsetDeg = sp.getInt(profileAlertKey(profile, "warn_ppp_end_offset_deg"), def.pppEndMaxOffsetDeg).coerceIn(0, 90),
+            beepArcPpEnabled = sp.getBoolean(profileAlertKey(profile, "beep_arc_pp_enabled"), def.beepArcPpEnabled),
+            beepArcPppEnabled = sp.getBoolean(profileAlertKey(profile, "beep_arc_ppp_enabled"), def.beepArcPppEnabled),
+            beepArcTone = toneFromKey(profileAlertKey(profile, "beep_arc_tone"), def.beepArcTone),
+            phaseImbalanceEnabled = sp.getBoolean(profileAlertKey(profile, "warn_phase_imb_enabled"), def.phaseImbalanceEnabled),
+            ppStartMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_pp_start_diff_deg"), def.ppStartMaxDiffDeg).coerceIn(0, 90),
+            ppEndMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_pp_end_diff_deg"), def.ppEndMaxDiffDeg).coerceIn(0, 90),
+            ppArcMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_pp_arc_diff_deg"), def.ppArcMaxDiffDeg).coerceIn(0, 90),
+            pppStartMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_ppp_start_diff_deg"), def.pppStartMaxDiffDeg).coerceIn(0, 90),
+            pppEndMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_ppp_end_diff_deg"), def.pppEndMaxDiffDeg).coerceIn(0, 90),
+            pppArcMaxDiffDeg = sp.getInt(profileAlertKey(profile, "warn_ppp_arc_diff_deg"), def.pppArcMaxDiffDeg).coerceIn(0, 90),
+            beepPhaseImbalanceEnabled = sp.getBoolean(profileAlertKey(profile, "beep_phase_imb_enabled"), def.beepPhaseImbalanceEnabled),
+            beepPhaseImbalanceTone = toneFromKey(profileAlertKey(profile, "beep_phase_imb_tone"), def.beepPhaseImbalanceTone),
+            balanceEnabled = sp.getBoolean(profileAlertKey(profile, "warn_balance_enabled"), def.balanceEnabled),
+            balanceMaxImbalancePct = sp.getInt(profileAlertKey(profile, "warn_balance_max_pct"), def.balanceMaxImbalancePct).coerceIn(0, 25),
+            beepBalanceEnabled = sp.getBoolean(profileAlertKey(profile, "beep_balance_enabled"), def.beepBalanceEnabled),
+            beepBalanceTone = toneFromKey(profileAlertKey(profile, "beep_balance_tone"), def.beepBalanceTone),
+            cadenceEnabled = sp.getBoolean(profileAlertKey(profile, "warn_cadence_enabled"), def.cadenceEnabled),
+            cadenceMinRpm = sp.getInt(profileAlertKey(profile, "warn_cadence_min_rpm"), def.cadenceMinRpm).coerceIn(0, 130),
+            cadenceMaxRpm = sp.getInt(profileAlertKey(profile, "warn_cadence_max_rpm"), def.cadenceMaxRpm).coerceIn(0, 180),
+            beepCadenceEnabled = sp.getBoolean(profileAlertKey(profile, "beep_cadence_enabled"), def.beepCadenceEnabled),
+            beepCadenceTone = toneFromKey(profileAlertKey(profile, "beep_cadence_tone"), def.beepCadenceTone),
+            powerAlertEnabled = sp.getBoolean(profileAlertKey(profile, "warn_power_enabled"), def.powerAlertEnabled),
+            powerMaxWatts = sp.getInt(profileAlertKey(profile, "warn_power_max_w"), def.powerMaxWatts).coerceIn(50, 1500),
+            beepPowerEnabled = sp.getBoolean(profileAlertKey(profile, "beep_power_enabled"), def.beepPowerEnabled),
+            beepPowerTone = toneFromKey(profileAlertKey(profile, "beep_power_tone"), def.beepPowerTone),
+            hrAlertEnabled = sp.getBoolean(profileAlertKey(profile, "warn_hr_enabled"), def.hrAlertEnabled),
+            hrMaxBpm = sp.getInt(profileAlertKey(profile, "warn_hr_max_bpm"), def.hrMaxBpm).coerceIn(80, 230),
+            beepHrEnabled = sp.getBoolean(profileAlertKey(profile, "beep_hr_enabled"), def.beepHrEnabled),
+            beepHrTone = toneFromKey(profileAlertKey(profile, "beep_hr_tone"), def.beepHrTone),
+        )
+    }
+
+    private fun migrateLegacyAlertsIfNeeded() {
+        val marker = profileAlertKey(RideProfile.ROAD, "warn_power_max_w")
+        if (sp.contains(marker)) return
+        val legacy = WarningThresholds(
+            pcoEnabled = sp.getBoolean("warn_pco_enabled", false),
+            pcoLeftMaxMm = sp.getInt("warn_pco_left_mm", 0).coerceIn(0, 20),
+            pcoRightMaxMm = sp.getInt("warn_pco_right_mm", 0).coerceIn(0, 20),
+            beepPcoEnabled = sp.getBoolean("beep_pco_enabled", false),
+            beepPcoTone = toneFromKey("beep_pco_tone", AlertToneProfile.TONE_C),
+            arcsEnabled = sp.getBoolean("warn_arcs_enabled", false),
+            ppLeftTolerancePct = sp.getInt("warn_pp_left_pct", 0).coerceIn(0, 100),
+            ppRightTolerancePct = sp.getInt("warn_pp_right_pct", 0).coerceIn(0, 100),
+            pppLeftTolerancePct = sp.getInt("warn_ppp_left_pct", 0).coerceIn(0, 100),
+            pppRightTolerancePct = sp.getInt("warn_ppp_right_pct", 0).coerceIn(0, 100),
+            ppStartMaxOffsetDeg = sp.getInt("warn_pp_start_offset_deg", 0).coerceIn(0, 90),
+            ppEndMaxOffsetDeg = sp.getInt("warn_pp_end_offset_deg", 0).coerceIn(0, 90),
+            pppStartMaxOffsetDeg = sp.getInt("warn_ppp_start_offset_deg", 0).coerceIn(0, 90),
+            pppEndMaxOffsetDeg = sp.getInt("warn_ppp_end_offset_deg", 0).coerceIn(0, 90),
+            beepArcPpEnabled = sp.getBoolean("beep_arc_pp_enabled", false),
+            beepArcPppEnabled = sp.getBoolean("beep_arc_ppp_enabled", false),
+            beepArcTone = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_B),
+            phaseImbalanceEnabled = sp.getBoolean("warn_phase_imb_enabled", false),
+            ppStartMaxDiffDeg = sp.getInt("warn_pp_start_diff_deg", 0).coerceIn(0, 90),
+            ppEndMaxDiffDeg = sp.getInt("warn_pp_end_diff_deg", 0).coerceIn(0, 90),
+            ppArcMaxDiffDeg = sp.getInt("warn_pp_arc_diff_deg", 0).coerceIn(0, 90),
+            pppStartMaxDiffDeg = sp.getInt("warn_ppp_start_diff_deg", 0).coerceIn(0, 90),
+            pppEndMaxDiffDeg = sp.getInt("warn_ppp_end_diff_deg", 0).coerceIn(0, 90),
+            pppArcMaxDiffDeg = sp.getInt("warn_ppp_arc_diff_deg", 0).coerceIn(0, 90),
+            beepPhaseImbalanceEnabled = sp.getBoolean("beep_phase_imb_enabled", false),
+            beepPhaseImbalanceTone = toneFromKey("beep_phase_imb_tone", AlertToneProfile.TONE_G),
+            balanceEnabled = sp.getBoolean("warn_balance_enabled", false),
+            balanceMaxImbalancePct = sp.getInt("warn_balance_max_pct", 0).coerceIn(0, 25),
+            beepBalanceEnabled = sp.getBoolean("beep_balance_enabled", false),
+            beepBalanceTone = toneFromKey("beep_balance_tone", AlertToneProfile.TONE_A),
+            cadenceEnabled = sp.getBoolean("warn_cadence_enabled", false),
+            cadenceMinRpm = sp.getInt("warn_cadence_min_rpm", 0).coerceIn(0, 130),
+            cadenceMaxRpm = sp.getInt("warn_cadence_max_rpm", 0).coerceIn(0, 180),
+            beepCadenceEnabled = sp.getBoolean("beep_cadence_enabled", false),
+            beepCadenceTone = toneFromKey("beep_cadence_tone", AlertToneProfile.TONE_D),
+            powerAlertEnabled = sp.getBoolean("warn_power_enabled", false),
+            powerMaxWatts = sp.getInt("warn_power_max_w", 350).coerceIn(50, 1500),
+            beepPowerEnabled = sp.getBoolean("beep_power_enabled", false),
+            beepPowerTone = toneFromKey("beep_power_tone", AlertToneProfile.TONE_E),
+            hrAlertEnabled = sp.getBoolean("warn_hr_enabled", false),
+            hrMaxBpm = sp.getInt("warn_hr_max_bpm", 175).coerceIn(80, 230),
+            beepHrEnabled = sp.getBoolean("beep_hr_enabled", false),
+            beepHrTone = toneFromKey("beep_hr_tone", AlertToneProfile.TONE_F),
+        )
+        saveWarningThresholds(RideProfile.ROAD, legacy)
+    }
+
     var warnPcoEnabled: Boolean
-        get() = sp.getBoolean("warn_pco_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_pco_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pcoEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pcoEnabled = v) }
 
     var warnPcoLeftMaxMm: Int
-        get() = sp.getInt("warn_pco_left_mm", 0).coerceIn(0, 20)
-        set(v) = sp.edit().putInt("warn_pco_left_mm", v.coerceIn(0, 20)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pcoLeftMaxMm
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pcoLeftMaxMm = v.coerceIn(0, 20)) }
 
     var warnPcoRightMaxMm: Int
-        get() = sp.getInt("warn_pco_right_mm", 0).coerceIn(0, 20)
-        set(v) = sp.edit().putInt("warn_pco_right_mm", v.coerceIn(0, 20)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pcoRightMaxMm
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pcoRightMaxMm = v.coerceIn(0, 20)) }
 
     var beepPcoEnabled: Boolean
-        get() = sp.getBoolean("beep_pco_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_pco_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPcoEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPcoEnabled = v) }
 
     var beepPcoTone: AlertToneProfile
-        get() = toneFromKey("beep_pco_tone", AlertToneProfile.TONE_C)
-        set(v) = sp.edit().putString("beep_pco_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPcoTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPcoTone = v) }
 
     var warnArcsEnabled: Boolean
-        get() = sp.getBoolean("warn_arcs_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_arcs_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).arcsEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(arcsEnabled = v) }
 
     var warnPpLeftTolerancePct: Int
-        get() = sp.getInt("warn_pp_left_pct", 0).coerceIn(0, 100)
-        set(v) = sp.edit().putInt("warn_pp_left_pct", v.coerceIn(0, 100)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppLeftTolerancePct
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppLeftTolerancePct = v.coerceIn(0, 100)) }
 
     var warnPpRightTolerancePct: Int
-        get() = sp.getInt("warn_pp_right_pct", 0).coerceIn(0, 100)
-        set(v) = sp.edit().putInt("warn_pp_right_pct", v.coerceIn(0, 100)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppRightTolerancePct
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppRightTolerancePct = v.coerceIn(0, 100)) }
 
     var warnPppLeftTolerancePct: Int
-        get() = sp.getInt("warn_ppp_left_pct", 0).coerceIn(0, 100)
-        set(v) = sp.edit().putInt("warn_ppp_left_pct", v.coerceIn(0, 100)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppLeftTolerancePct
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppLeftTolerancePct = v.coerceIn(0, 100)) }
 
     var warnPppRightTolerancePct: Int
-        get() = sp.getInt("warn_ppp_right_pct", 0).coerceIn(0, 100)
-        set(v) = sp.edit().putInt("warn_ppp_right_pct", v.coerceIn(0, 100)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppRightTolerancePct
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppRightTolerancePct = v.coerceIn(0, 100)) }
 
     var warnPpStartMaxOffsetDeg: Int
-        get() = sp.getInt("warn_pp_start_offset_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_pp_start_offset_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppStartMaxOffsetDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppStartMaxOffsetDeg = v.coerceIn(0, 90)) }
 
     var warnPpEndMaxOffsetDeg: Int
-        get() = sp.getInt("warn_pp_end_offset_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_pp_end_offset_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppEndMaxOffsetDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppEndMaxOffsetDeg = v.coerceIn(0, 90)) }
 
     var warnPppStartMaxOffsetDeg: Int
-        get() = sp.getInt("warn_ppp_start_offset_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_ppp_start_offset_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppStartMaxOffsetDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppStartMaxOffsetDeg = v.coerceIn(0, 90)) }
 
     var warnPppEndMaxOffsetDeg: Int
-        get() = sp.getInt("warn_ppp_end_offset_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_ppp_end_offset_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppEndMaxOffsetDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppEndMaxOffsetDeg = v.coerceIn(0, 90)) }
 
     var beepArcPpEnabled: Boolean
-        get() = sp.getBoolean("beep_arc_pp_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_arc_pp_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepArcPpEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepArcPpEnabled = v) }
 
     var beepArcPppEnabled: Boolean
-        get() = sp.getBoolean("beep_arc_ppp_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_arc_ppp_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepArcPppEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepArcPppEnabled = v) }
 
     var beepArcTone: AlertToneProfile
-        get() = toneFromKey("beep_arc_tone", AlertToneProfile.TONE_B)
-        set(v) = sp.edit().putString("beep_arc_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepArcTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepArcTone = v) }
 
     var warnPhaseImbalanceEnabled: Boolean
-        get() = sp.getBoolean("warn_phase_imb_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_phase_imb_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).phaseImbalanceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(phaseImbalanceEnabled = v) }
 
     var warnPpStartMaxDiffDeg: Int
-        get() = sp.getInt("warn_pp_start_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_pp_start_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppStartMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppStartMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var warnPpEndMaxDiffDeg: Int
-        get() = sp.getInt("warn_pp_end_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_pp_end_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppEndMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppEndMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var warnPpArcMaxDiffDeg: Int
-        get() = sp.getInt("warn_pp_arc_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_pp_arc_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).ppArcMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(ppArcMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var warnPppStartMaxDiffDeg: Int
-        get() = sp.getInt("warn_ppp_start_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_ppp_start_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppStartMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppStartMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var warnPppEndMaxDiffDeg: Int
-        get() = sp.getInt("warn_ppp_end_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_ppp_end_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppEndMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppEndMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var warnPppArcMaxDiffDeg: Int
-        get() = sp.getInt("warn_ppp_arc_diff_deg", 0).coerceIn(0, 90)
-        set(v) = sp.edit().putInt("warn_ppp_arc_diff_deg", v.coerceIn(0, 90)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).pppArcMaxDiffDeg
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(pppArcMaxDiffDeg = v.coerceIn(0, 90)) }
 
     var beepPhaseImbalanceEnabled: Boolean
-        get() = sp.getBoolean("beep_phase_imb_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_phase_imb_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPhaseImbalanceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPhaseImbalanceEnabled = v) }
 
     var beepPhaseImbalanceTone: AlertToneProfile
-        get() = toneFromKey("beep_phase_imb_tone", AlertToneProfile.TONE_G)
-        set(v) = sp.edit().putString("beep_phase_imb_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPhaseImbalanceTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPhaseImbalanceTone = v) }
 
     var warnBalanceEnabled: Boolean
-        get() = sp.getBoolean("warn_balance_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_balance_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).balanceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(balanceEnabled = v) }
 
     var warnBalanceMaxImbalancePct: Int
-        get() = sp.getInt("warn_balance_max_pct", 0).coerceIn(0, 25)
-        set(v) = sp.edit().putInt("warn_balance_max_pct", v.coerceIn(0, 25)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).balanceMaxImbalancePct
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(balanceMaxImbalancePct = v.coerceIn(0, 25)) }
 
     var beepBalanceEnabled: Boolean
-        get() = sp.getBoolean("beep_balance_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_balance_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepBalanceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepBalanceEnabled = v) }
 
     var beepBalanceTone: AlertToneProfile
-        get() = toneFromKey("beep_balance_tone", AlertToneProfile.TONE_A)
-        set(v) = sp.edit().putString("beep_balance_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepBalanceTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepBalanceTone = v) }
 
     var warnCadenceEnabled: Boolean
-        get() = sp.getBoolean("warn_cadence_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_cadence_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).cadenceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(cadenceEnabled = v) }
 
     var warnCadenceMinRpm: Int
-        get() = sp.getInt("warn_cadence_min_rpm", 0).coerceIn(0, 130)
-        set(v) = sp.edit().putInt("warn_cadence_min_rpm", v.coerceIn(0, 130)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).cadenceMinRpm
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(cadenceMinRpm = v.coerceIn(0, 130)) }
 
     var warnCadenceMaxRpm: Int
-        get() = sp.getInt("warn_cadence_max_rpm", 0).coerceIn(0, 180)
-        set(v) = sp.edit().putInt("warn_cadence_max_rpm", v.coerceIn(0, 180)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).cadenceMaxRpm
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(cadenceMaxRpm = v.coerceIn(0, 180)) }
 
     var beepCadenceEnabled: Boolean
-        get() = sp.getBoolean("beep_cadence_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_cadence_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepCadenceEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepCadenceEnabled = v) }
 
     var beepCadenceTone: AlertToneProfile
-        get() = toneFromKey("beep_cadence_tone", AlertToneProfile.TONE_D)
-        set(v) = sp.edit().putString("beep_cadence_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepCadenceTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepCadenceTone = v) }
 
     var powerAlertEnabled: Boolean
-        get() = sp.getBoolean("warn_power_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_power_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).powerAlertEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(powerAlertEnabled = v) }
 
     var powerMaxWatts: Int
-        get() = sp.getInt("warn_power_max_w", 350).coerceIn(50, 1500)
-        set(v) = sp.edit().putInt("warn_power_max_w", v.coerceIn(50, 1500)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).powerMaxWatts
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(powerMaxWatts = v.coerceIn(50, 1500)) }
 
     var beepPowerEnabled: Boolean
-        get() = sp.getBoolean("beep_power_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_power_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPowerEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPowerEnabled = v) }
 
     var beepPowerTone: AlertToneProfile
-        get() = toneFromKey("beep_power_tone", AlertToneProfile.TONE_E)
-        set(v) = sp.edit().putString("beep_power_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepPowerTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepPowerTone = v) }
 
     var hrAlertEnabled: Boolean
-        get() = sp.getBoolean("warn_hr_enabled", false)
-        set(v) = sp.edit().putBoolean("warn_hr_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).hrAlertEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(hrAlertEnabled = v) }
 
     var hrMaxBpm: Int
-        get() = sp.getInt("warn_hr_max_bpm", 175).coerceIn(80, 230)
-        set(v) = sp.edit().putInt("warn_hr_max_bpm", v.coerceIn(80, 230)).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).hrMaxBpm
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(hrMaxBpm = v.coerceIn(80, 230)) }
 
     var beepHrEnabled: Boolean
-        get() = sp.getBoolean("beep_hr_enabled", false)
-        set(v) = sp.edit().putBoolean("beep_hr_enabled", v).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepHrEnabled
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepHrEnabled = v) }
 
     var beepHrTone: AlertToneProfile
-        get() = toneFromKey("beep_hr_tone", AlertToneProfile.TONE_F)
-        set(v) = sp.edit().putString("beep_hr_tone", v.name).apply()
+        get() = warningThresholdsForProfile(activeRideProfile).beepHrTone
+        set(v) = updateProfileAlerts(activeRideProfile) { it.copy(beepHrTone = v) }
 
-    fun warningThresholds(): WarningThresholds = WarningThresholds(
-        pcoEnabled = warnPcoEnabled,
-        pcoLeftMaxMm = warnPcoLeftMaxMm,
-        pcoRightMaxMm = warnPcoRightMaxMm,
-        beepPcoEnabled = beepPcoEnabled,
-        beepPcoTone = beepPcoTone,
-        arcsEnabled = warnArcsEnabled,
-        ppLeftTolerancePct = warnPpLeftTolerancePct,
-        ppRightTolerancePct = warnPpRightTolerancePct,
-        pppLeftTolerancePct = warnPppLeftTolerancePct,
-        pppRightTolerancePct = warnPppRightTolerancePct,
-        ppStartMaxOffsetDeg = warnPpStartMaxOffsetDeg,
-        ppEndMaxOffsetDeg = warnPpEndMaxOffsetDeg,
-        pppStartMaxOffsetDeg = warnPppStartMaxOffsetDeg,
-        pppEndMaxOffsetDeg = warnPppEndMaxOffsetDeg,
-        beepArcPpEnabled = beepArcPpEnabled,
-        beepArcPppEnabled = beepArcPppEnabled,
-        beepArcTone = beepArcTone,
-        phaseImbalanceEnabled = warnPhaseImbalanceEnabled,
-        ppStartMaxDiffDeg = warnPpStartMaxDiffDeg,
-        ppEndMaxDiffDeg = warnPpEndMaxDiffDeg,
-        ppArcMaxDiffDeg = warnPpArcMaxDiffDeg,
-        pppStartMaxDiffDeg = warnPppStartMaxDiffDeg,
-        pppEndMaxDiffDeg = warnPppEndMaxDiffDeg,
-        pppArcMaxDiffDeg = warnPppArcMaxDiffDeg,
-        beepPhaseImbalanceEnabled = beepPhaseImbalanceEnabled,
-        beepPhaseImbalanceTone = beepPhaseImbalanceTone,
-        balanceEnabled = warnBalanceEnabled,
-        balanceMaxImbalancePct = warnBalanceMaxImbalancePct,
-        beepBalanceEnabled = beepBalanceEnabled,
-        beepBalanceTone = beepBalanceTone,
-        cadenceEnabled = warnCadenceEnabled,
-        cadenceMinRpm = warnCadenceMinRpm,
-        cadenceMaxRpm = warnCadenceMaxRpm,
-        beepCadenceEnabled = beepCadenceEnabled,
-        beepCadenceTone = beepCadenceTone,
-        powerAlertEnabled = powerAlertEnabled,
-        powerMaxWatts = powerMaxWatts,
-        beepPowerEnabled = beepPowerEnabled,
-        beepPowerTone = beepPowerTone,
-        hrAlertEnabled = hrAlertEnabled,
-        hrMaxBpm = hrMaxBpm,
-        beepHrEnabled = beepHrEnabled,
-        beepHrTone = beepHrTone,
-    )
+    fun warningThresholds(): WarningThresholds = warningThresholdsForProfile(activeRideProfile)
 
     var dynamicFieldOrder: List<DynamicFieldId>
         get() = fieldOrderFromCsv(sp.getString("dynamic_field_order", null))
@@ -687,7 +857,6 @@ class Prefs(context: Context) {
         slotIndex: Int,
         metric: BottomStripMetric,
     ) {
-        val key = profileStripKey(profile, isTopRow)
         val current = stripMetricsForProfile(profile, isTopRow).toMutableList()
         while (current.size <= slotIndex && current.size < BottomStripMetric.MAX_STRIP_METRICS) {
             current.add(metric)

@@ -78,6 +78,14 @@
         </receiver>
 
         <receiver
+            android:name="es.dinamicas.karoo.extension.CycleRideProfileReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.dinamicas.karoo.action.CYCLE_RIDE_PROFILE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="es.dinamicas.karoo.extension.ToggleSessionMuteReceiver"
             android:exported="false">
             <intent-filter>
