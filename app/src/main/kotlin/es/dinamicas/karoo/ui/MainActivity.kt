@@ -275,12 +275,17 @@ class MainActivity : Activity() {
         val p = Prefs(this)
         val dn = p.deviceNumber
         val es = isSpanish()
+        val night = isNight()
         if (dn == 0) {
-            status.text = if (es) "Pedales: sin vincular\n(elige medidor)" else "Pedals: unpaired\n(select meter)"
-            status.setTextColor(Color.rgb(251, 191, 36))
+            status.text = if (es) {
+                "Potenciómetro: sin vincular\n(elige medidor)"
+            } else {
+                "Power meter: unpaired\n(select meter)"
+            }
+            status.setTextColor(if (night) Color.rgb(251, 191, 36) else Color.BLACK)
         } else {
-            status.text = if (es) "Pedales: ID ANT+ #$dn" else "Pedals: ANT+ ID #$dn"
-            status.setTextColor(Color.rgb(52, 211, 153))
+            status.text = if (es) "Potenciómetro: ID ANT+ #$dn" else "Power meter: ANT+ ID #$dn"
+            status.setTextColor(if (night) Color.rgb(52, 211, 153) else Color.rgb(5, 150, 105))
         }
     }
 }
