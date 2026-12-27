@@ -1,3 +1,4 @@
+~~~~markdown
 # Karoo Biomech
 
 [English](#english) · [Español](#espanol)
@@ -7,7 +8,7 @@
 <a id="english"></a>
 # English
 
-Third-party Android extension for **Hammerhead Karoo** (`karoo-ext 1.1.9`) —not part of Hammerhead's stock firmware or official system— designed to display **Garmin-style advanced cycling dynamics** in real time that Hammerhead Karoo does not expose natively (**PCO**, **Power Phase**, **Peak Power Phase**, and **Seated / Standing position**) via direct **ANT+** reading, integrating them in the same view alongside the bilateral metrics Karoo already provides (**L/R Balance**, **Pedaling Smoothness**, and **Torque Effectiveness**), with customizable graphic fields, rotating pages, local/FIT logging, and visual/audio alerts.
+Third-party Android extension for **Hammerhead Karoo** (`karoo-ext 1.1.9`) —not part of Hammerhead's stock firmware or official system— designed to display **Garmin-style advanced cycling dynamics** in real time that Hammerhead Karoo does not expose natively (**PCO**, **Power Phase**, **Peak Power Phase**, and **Seated / Standing position**) via direct **ANT+** reading, integrating them in the same view alongside the bilateral metrics Karoo already provides (**L/R Balance**, **Pedaling Smoothness**, and **Torque Effectiveness**), with **4 customizable ride profiles**, rotating pages, local/FIT logging, and visual/audio alerts.
 
 The app is configured so that **both the settings menu and on-ride screens support night mode and day mode**, adapting backgrounds, borders, tab hierarchy, and contrast palettes in both environments.
 
@@ -22,7 +23,7 @@ This repository also includes a **companion web utility** (**Karoo Biomech Web**
 - **Ready-to-install APK (Hammerhead Karoo):** download it from the [**Releases**](https://github.com/Javiuchi/karoo-dinamicas/releases) section of the repository (artifact built at `app/build/outputs/apk/final/Karoo-Biomech.apk`).
 - **Web utility (Karoo Biomech — Garmin Connect converter):**
   - **Repository folder:** [`web-karoo-garmin-converter/`](web-karoo-garmin-converter/)
-  - **Direct link (`main` branch):** `https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter`
+  - **Direct link (`main` branch):** `[https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter](https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter)`
   - **How to download:** open the folder on GitHub or download the full repository via **Code → Download ZIP** and open the files inside `web-karoo-garmin-converter/`.
 
 ---
@@ -30,10 +31,11 @@ This repository also includes a **companion web utility** (**Karoo Biomech Web**
 ## Home Screen & Day / Night Modes
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche-en.png" width="52%" alt="Karoo Biomech main menu in night mode" />
+  <img src="docs/images/menu-principal-noche-en.png" width="46%" alt="Karoo Biomech main menu in night mode (English)" />
+  <img src="docs/images/menu-principal-noche.png" width="46%" alt="Karoo Biomech main menu in night mode (Spanish)" />
 </p>
 
-*Karoo Biomech main menu in **night mode** (`Language: English`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`, `Device pairing`).*
+*Karoo Biomech main menu in **night mode** (`Language: English` / `Idioma: Auto`, `Power meter: unpaired` / `Potenciómetro: sin vincular`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`, `Device pairing`).*
 
 ---
 
@@ -73,20 +75,24 @@ To centralize all biomechanics in one place and enable on-ride alerts/comparison
 - **Live diagnostics:** displays link status (`Starting ANT+`, `Scanning meter`, `Connected`, `No free ANT+ channels`, `No ANT+ service`, `Channel closed`), dynamics availability (`YES`/`NO`), current power/cadence, and page counters (`p10`, `E0`, `E1`, `E2`, `otr`).
 - **Lifecycle & battery:** the ANT+ channel is acquired only while a ride is recording or a field is visible on screen, with a **30-second** grace period before closing when no consumers remain.
 
-<p align="center">
-  <img src="docs/images/filtro-ant-vinculacion-dia-en.png" width="58%" alt="ANT+ power meter filter in day mode" />
-</p>
+### 2. Profiles & On-Ride Switching (4 Profiles)
+Karoo Biomech organizes **Dynamic Cycle** customization and **Alerts** into **4 independent ride profiles**, each with its own configuration and indicator dot (`•`) when configured:
+- **Indoor (`ROLL`)**
+- **Road (`ROAD`)**
+- **Gravel (`GRVL`)**
+- **MTB (`MTB`)**
 
-### 2. Dynamic Cycle (On-Ride L/R Dials)
-Main graphical screen with two independent dials (**L** and **R**) framed by **two configurable rows of up to 4 metrics each** (top and bottom, no duplicates across rows), with full **day mode and night mode** support:
+You can **switch profiles on the fly during a ride** (or before starting) from the profile selector so each bike or session keeps its own dial style, degree display, data rows, and alert thresholds without overwriting the others.
+
+### 3. Dynamic Cycle (On-Ride L/R Dials)
+Main graphical screen with two independent dials (**L** and **R**) framed by **two configurable rows (Top and Bottom, up to 4 slots each, no duplicates across rows)**, customizable **per profile** in both **day mode and night mode**:
 
 - **Dial chart styles:**
   - **Minimal arc:** clean rings for PP and PPP.
   - **Filled sector:** translucent wedges over active ranges for rapid glanceability.
   - **Concentric halo:** distinct concentric rings to visually separate power phase and peak power phase without overlapping strokes.
-  - *(Palette tuned for **Day** and **Night** modes with contrast halos around angular callouts `°`; in day mode cobalt blue is used for PP and dark magenta/fuchsia for PPP to avoid confusion with OK/alert semantics or background blue; in night mode cyan and neon yellow are prioritized.)*
 - **Degree modes:** `Both (PP & PPP)`, `PP only`, `PPP only`, or `No degrees`.
-- **Selectable metrics per row (4 slots top / 4 bottom):**
+- **Customizable metrics per profile (Top & Bottom rows, slots can be left unassigned `—`):**
 
 | Group | Available metrics |
 | --- | --- |
@@ -99,42 +105,32 @@ Main graphical screen with two independent dials (**L** and **R**) framed by **t
 | **Grade & elevation** | Grade (`GRD`, %) · Elevation gain (`ELEV`, m) |
 | **Other** | Temperature (`TEMP`, °C) · Ride time (`TIME`) |
 
-- **Threshold highlighting:** power, HR, and cadence tiles switch to warning styling when configured limits are exceeded.
-
 <p align="center">
-  <img src="docs/images/ciclo-grafico-sector-dia-en.png" width="46%" alt="Filled sector chart style in day mode" />
-  <img src="docs/images/ciclo-grados-dia-en.png" width="46%" alt="PP and PPP angular callouts preview in day mode" />
+  <img src="docs/images/ciclo-grafico-dia.png" width="46%" alt="Dynamic Cycle chart configuration in day mode" />
+  <img src="docs/images/ciclo-grafico-dia-en.png" width="46%" alt="Dynamic Cycle chart configuration in day mode (English)" />
 </p>
 
-### 3. Bilateral Dynamics (Rotating L/R Fields)
+### 4. Bilateral Dynamics (Rotating L/R Fields)
 Two-column comparison view (**LEFT / RIGHT**) covering the 6 core dynamics, engineered as a **rotating field** so you can cycle through them without crowding a single screen:
 
 - **Selection & ordering:** enable/disable pages and reorder them (`↑` / `↓`).
-- **Per-field settings:**
+- **Per-field settings (`Fields`):**
   - **Balance:** option to show the bottom average `%`.
   - **PCO:** directional `±15 mm` bar with center marker and reference values.
   - **Smoothness & Torque Effectiveness:** option to show cumulative average.
   - **PP & PPP:** secondary data selector (`Only`, `+ Avg`, `+ Span`, `+ Both`).
-- **Field rotation modes:**
+- **Field rotation modes (`Advance`):**
   - **On tap (`MANUAL`):** advance manually across enabled pages by tapping the field.
-  - **Auto-loop (`AUTO`):** automatic cyclic rotation across active pages. Its **update/rotation rate** is the time each page stays visible before jumping to the next, configurable from the **Advance** menu between **2 and 60 seconds** (6 s default) via slider or `− 1s` / `+ 1s` fine-tuning buttons.
-- **`AUDIO` indicator:** high-contrast header badge reflecting live whether the channel has an active rule (`Green` ON, `Red` OFF, `Gray` no rule).
+  - **Auto-loop (`AUTO`):** automatic cyclic rotation across active pages between **2 and 60 seconds** via slider or `− 1s` / `+ 1s` buttons.
 
 <p align="center">
-  <img src="docs/images/dinamica-seleccion-noche-en.png" width="31%" alt="Page selection and ordering in night mode" />
-  <img src="docs/images/dinamica-avance-dia-en.png" width="31%" alt="Auto-loop advance settings in day mode" />
-  <img src="docs/images/vivo-balance-noche-en.png" width="31%" alt="Live L/R Balance rotating field in night mode" />
+  <img src="docs/images/campos-config-dia.png" width="52%" alt="Bilateral dynamics fields configuration in day mode" />
 </p>
 
-<p align="center">
-  <img src="docs/images/vivo-pco-dia-en.png" width="46%" alt="Live PCO rotating field in day mode" />
-  <img src="docs/images/vivo-pico-dia-en.png" width="46%" alt="Live Peak Power rotating field in day mode" />
-</p>
+### 5. Visual, Audio & *Round-Robin* Alert System (Per Profile)
+Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with **independent thresholds and tones per profile** (`ROLL`, `ROAD`, `GRVL`, `MTB`):
 
-### 4. Visual, Audio & *Round-Robin* Alert System
-Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with consistent visual criteria across both the settings menu and on-ride day/night views:
-
-- **Multiple & live toggling:** keep **multiple alerts active at once** and **enable or disable them live** (mid-ride) without losing configured thresholds or tones, both from each alert switch and via per-channel or session-wide muting.
+- **Multiple & live toggling:** keep **multiple alerts active at once** and **enable or disable them live** (mid-ride) without losing configured thresholds or tones.
 - **Effort:**
   - **Power (W):** trigger above max (`50–1500 W`).
   - **HR (bpm):** trigger above max (`80–230 bpm`).
@@ -148,25 +144,20 @@ Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with consis
   - **L/R Imbalance:** difference between legs at start, end, or span (`°`).
 - **Tones & *round-robin* alternation:**
   - **10 tone profiles** (`Tone A`–`Tone J`, plus `No tone`) with preview (`▶ Test tone`) via `PlayBeepPattern` and `ToneGenerator` fallback.
-  - When two or more active, unmuted alerts coincide, they **rotate in alternation** respecting a minimum cooldown of **1.5 seconds** (`1500 ms`) to prevent overlap.
-  - **Granular muting:** per-channel mute (`AlertMuteChannel`) or session-wide mute (`RideMuteSession`).
+  - When two or more active, unmuted alerts coincide, they **rotate in alternation** respecting a minimum cooldown of **1.5 seconds** (`1500 ms`).
 
 <p align="center">
-  <img src="docs/images/alertas-esfuerzo-noche-en.png" width="31%" alt="Effort alerts in night mode" />
-  <img src="docs/images/alertas-simetria-dia-en.png" width="31%" alt="Symmetry alerts in day mode" />
-  <img src="docs/images/vivo-sonido-grid-dia-en.png" width="31%" alt="Live alert audio controls in day mode" />
+  <img src="docs/images/alertas-esfuerzo-dia.png" width="31%" alt="Effort alerts in day mode" />
+  <img src="docs/images/alertas-simetria-noche.png" width="31%" alt="Symmetry alerts in night mode" />
+  <img src="docs/images/alertas-simetria-noche-en.png" width="31%" alt="Symmetry alerts in night mode (English)" />
 </p>
 
-### 5. Local Recording, Recovery & FIT Export
+### 6. Local Recording, Recovery & FIT Export
 - **Private per-ride storage:**
   - `ride_<id>.csv`: second-by-second time series of power, cadence, balance, position, PCO, and PP/PPP angles.
   - `ride_<id>.json`: activity and lap summaries (circular angular means, PCO means and spread, histograms, durations, and posture changes).
 - **Automatic resume:** recovers unclosed sessions after an extension restart (if the gap does not exceed 30 minutes).
 - **FIT integration:** emits dynamics fields, session summaries, and posture events (`SEATED` / `STANDING`).
-
-<p align="center">
-  <img src="docs/images/actividades-detalle-dia-en.png" width="58%" alt="Ride detail and trend sections in day mode" />
-</p>
 
 ---
 
@@ -211,7 +202,7 @@ If this app is useful to you, buy me a coffee:
 <a id="espanol"></a>
 # Español
 
-Extensión (aplicación Android de terceros) para **Hammerhead Karoo** (`karoo-ext 1.1.9`) —no forma parte del firmware ni del sistema oficial de fábrica de Hammerhead— orientada a mostrar en tiempo real las **dinámicas avanzadas de ciclismo propias del ecosistema Garmin** que el Hammerhead Karoo no expone de forma nativa (**PCO**, **Fase de potencia**, **Pico de potencia** y **Posición sentado/de pie**) mediante lectura directa por **ANT+**, integrándolas además en una misma vista junto con las métricas bilaterales que el Karoo sí ofrece de serie (**Balance I/D**, **Suavidad de pedaleo** y **Eficiencia del par**), con campos gráficos personalizables, pantallas rotativas, registro local/FIT y sistema de alertas visuales y sonoras.
+Extensión (aplicación Android de terceros) para **Hammerhead Karoo** (`karoo-ext 1.1.9`) —no forma parte del firmware ni del sistema oficial de fábrica de Hammerhead— orientada a mostrar en tiempo real las **dinámicas avanzadas de ciclismo propias del ecosistema Garmin** que el Hammerhead Karoo no expone de forma nativa (**PCO**, **Fase de potencia**, **Pico de potencia** y **Posición sentado/de pie**) mediante lectura directa por **ANT+**, integrándolas además en una misma vista junto con las métricas bilaterales que el Karoo sí ofrece de serie (**Balance I/D**, **Suavidad de pedaleo** y **Eficiencia del par**), con **4 perfiles personalizables**, pantallas rotativas, registro local/FIT y sistema de alertas visuales y sonoras.
 
 La aplicación está configurada para que **tanto el menú de configuración como la visualización de las pantallas en ruta admitan modo de noche y modo de día**, ajustando fondos, bordes, jerarquía de pestañas y paletas de contraste en ambos entornos.
 
@@ -234,10 +225,11 @@ Este repositorio incluye también una **utilidad web complementaria** (**Karoo B
 ## Portada y modos día / noche
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche.png" width="52%" alt="Menú principal de Karoo Biomech en modo noche" />
+  <img src="docs/images/menu-principal-noche.png" width="46%" alt="Menú principal de Karoo Biomech en modo noche (Español)" />
+  <img src="docs/images/menu-principal-noche-en.png" width="46%" alt="Menú principal de Karoo Biomech en modo noche (Inglés)" />
 </p>
 
-*Menú principal de Karoo Biomech en **modo noche** (`Idioma: Auto`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`, `Vinculación dispositivo`).*
+*Menú principal de Karoo Biomech en **modo noche** (`Idioma: Auto`, `Potenciómetro: sin vincular`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`, `Vinculación dispositivo`).*
 
 ---
 
@@ -277,20 +269,24 @@ Para centralizar toda la biomecánica en un solo sitio y permitir alertas/compar
 - **Diagnóstico en vivo:** muestra el estado del enlace (`Iniciando ANT+`, `Buscando medidor`, `Conectado`, `Sin canales ANT+ libres`, `Sin servicio ANT+`, `Canal cerrado`), disponibilidad de dinámicas (`SI`/`NO`), potencia/cadencia actuales y contadores de páginas (`p10`, `E0`, `E1`, `E2`, `otr`).
 - **Ciclo de vida y batería:** el canal ANT+ se adquiere solo cuando hay una grabación activa o un campo visible en pantalla, con un margen de gracia de **30 segundos** antes de cerrarlo al quedar sin consumidores.
 
-<p align="center">
-  <img src="docs/images/filtro-ant-vinculacion-dia.png" width="58%" alt="Filtro de potenciómetro ANT+ en modo día" />
-</p>
+### 2. Perfiles y cambio en ruta (4 perfiles)
+Karoo Biomech organiza la personalización de **Ciclo dinámico** y las **Alertas** en **4 perfiles independientes**, cada uno con su configuración propia y marca de configurados (`•`):
+- **Rodillo (`[ROD]`)**
+- **Carretera (`[CAR]`)**
+- **Gravel (`[GRV]`)**
+- **MTB (`[MTB]`)**
 
-### 2. Ciclo dinámico (diales I/D en ruta)
-Pantalla gráfica principal con dos diales independientes (**I** y **D**) enmarcados por **dos filas configurables de hasta 4 métricas cada una** (superior e inferior, sin duplicados entre filas), con soporte completo para **modo día y modo noche**:
+Permite **cambiar de perfil en ruta** (o antes de salir) desde el selector superior para adaptar al instante el estilo del dial, los grados, las filas de datos y los umbrales de alarma de cada bicicleta o sesión.
+
+### 3. Ciclo dinámico (diales I/D en ruta)
+Pantalla gráfica principal con dos diales independientes (**I** y **D**) enmarcados por **dos filas configurables (Arriba y Abajo, hasta 4 huecos cada una, sin duplicados entre filas)**, personalizables **por perfil** en **modo día y modo noche**:
 
 - **Estilos gráficos del dial:**
   - **Arco minimal:** anillos limpios para FP y PPP.
   - **Sector relleno:** cuñas translúcidas sobre los tramos activos para mejorar la lectura rápida.
   - **Halo concéntrico:** anillos concéntricos diferenciados para separar visualmente la fase de potencia y el pico de potencia sin solapar trazos.
-  - *(Paleta ajustada para modo **Día** y **Noche** con halo de contraste en las cotas angulares `°`; en día se emplea azul cobalto para FP y magenta/fucsia oscuro para PPP para evitar confusiones con semántica de OK/alerta o con el azul de fondo; en noche se priorizan cian y amarillo neón.)*
 - **Modos de grados:** `Ambos (FP y PPP)`, `Solo FP`, `Solo PPP` o `Sin grados`.
-- **Métricas seleccionables por fila (4 huecos arriba / 4 abajo):**
+- **Métricas personalizables por perfil (filas superior e inferior, con opción `—` sin asignar):**
 
 | Grupo | Métricas disponibles |
 | --- | --- |
@@ -303,42 +299,32 @@ Pantalla gráfica principal con dos diales independientes (**I** y **D**) enmarc
 | **Pendiente y altitud** | Pendiente (`PEND`, %) · Desnivel (`ALT`, m) |
 | **Otros** | Temperatura (`TEMP`, °C) · Tiempo de actividad (`TIEMPO`) |
 
-- **Resaltado por umbral:** las tarjetas de potencia, FC y cadencia cambian a estética de aviso cuando se exceden los límites configurados.
-
 <p align="center">
-  <img src="docs/images/ciclo-grafico-sector-dia.png" width="46%" alt="Estilo de gráfico Sector relleno en modo día" />
-  <img src="docs/images/ciclo-grados-dia.png" width="46%" alt="Vista previa de cotas angulares FP y PPP en modo día" />
+  <img src="docs/images/ciclo-grafico-dia.png" width="46%" alt="Configuración de Ciclo dinámico en modo día" />
+  <img src="docs/images/ciclo-grafico-dia-en.png" width="46%" alt="Configuración de Ciclo dinámico en modo día (Inglés)" />
 </p>
 
-### 3. Dinámica bilateral (campos rotatorios I/D)
+### 4. Dinámica bilateral (campos rotatorios I/D)
 Vista comparativa en dos columnas (**IZQ / DER**) con las 6 dinámicas principales, diseñada como **campo rotatorio** para recorrerlas sin saturar una sola pantalla:
 
 - **Selección y orden:** activar/desactivar páginas y reordenarlas (`↑` / `↓`).
-- **Configuración por campo:**
+- **Configuración por campo (`Campos`):**
   - **Balance:** opción de mostrar el `%` medio inferior.
   - **PCO:** representación direccional `±15 mm` con marca central y valores de referencia.
   - **Suavidad y Eficiencia del par:** opción de mostrar media acumulada.
   - **FP y PPP:** selector de dato secundario (`Solo`, `+ Media`, `+ Longitud`, `+ Ambos`).
-- **Modos de rotación del campo:**
-  - **Por toque (`MANUAL`):** el ciclista avanza manualmente entre las páginas habilitadas pulsando el campo.
-  - **Auto-loop (`AUTO`):** rotación automática cíclica entre las páginas activas. Su **frecuencia de actualización** es el intervalo de tiempo que permanece visible cada página antes de saltar a la siguiente, configurable desde el menú **Avance** entre **2 y 60 segundos** (6 s por defecto), mediante control deslizante o botones de ajuste fino `− 1s` / `+ 1s`.
-- **Indicador `SONIDO`:** badge de alto contraste en la cabecera que refleja en vivo si el canal tiene regla activa (`Verde` ON, `Rojo` OFF, `Gris` sin regla).
+- **Modos de rotación del campo (`Avance`):**
+  - **Por toque (`MANUAL`):** avance manual entre las páginas habilitadas pulsando el campo.
+  - **Auto-loop (`AUTO`):** rotación automática cíclica entre las páginas activas entre **2 y 60 segundos** mediante control deslizante o botones `− 1s` / `+ 1s`.
 
 <p align="center">
-  <img src="docs/images/dinamica-seleccion-noche.png" width="31%" alt="Selección y orden de páginas en modo noche" />
-  <img src="docs/images/dinamica-avance-dia.png" width="31%" alt="Configuración de avance Auto-loop en modo día" />
-  <img src="docs/images/vivo-balance-noche.png" width="31%" alt="Campo rotatorio Balance I/D en vivo en modo noche" />
+  <img src="docs/images/campos-config-dia.png" width="52%" alt="Configuración de campos de dinámica bilateral en modo día" />
 </p>
 
-<p align="center">
-  <img src="docs/images/vivo-pco-dia.png" width="46%" alt="Campo rotatorio PCO en vivo en modo día" />
-  <img src="docs/images/vivo-pico-dia.png" width="46%" alt="Campo rotatorio Pico de potencia en vivo en modo día" />
-</p>
+### 5. Sistema de alertas visuales, sonoras y despacho *round-robin* (por perfil)
+Organizado en tres pestañas (**Esfuerzo**, **Simetría** y **Fases**) con **umbrales y tonos independientes por perfil** (`ROD`, `CAR`, `GRV`, `MTB`):
 
-### 4. Sistema de alertas visuales, sonoras y despacho *round-robin*
-Organizado en tres pestañas (**Esfuerzo**, **Simetría** y **Fases**) con criterios visuales coherentes tanto en el menú de configuración como en ruta en modo día y noche:
-
-- **Activación múltiple y en vivo:** se pueden tener **varias alertas activas a la vez** y **activarlas o desactivarlas en vivo** (en medio de la salida) sin perder los umbrales ni el tono ya configurados, tanto desde el interruptor de cada alerta como mediante el silenciado por canal o global de la sesión.
+- **Activación múltiple y en vivo:** se pueden tener **varias alertas activas a la vez** y **activarlas o desactivarlas en vivo** (en medio de la salida) sin perder los umbrales ni el tono ya configurados.
 - **Esfuerzo:**
   - **Potencia (W):** aviso al superar el máximo (`50–1500 W`).
   - **FC (ppm):** aviso al superar el máximo (`80–230 ppm`).
@@ -352,25 +338,20 @@ Organizado en tres pestañas (**Esfuerzo**, **Simetría** y **Fases**) con crite
   - **Desfase I/D:** diferencia entre piernas en inicio, fin o amplitud (`°`).
 - **Tonos y alternancia (*round-robin*):**
   - **10 perfiles de tono** (`Tono A`–`Tono J`, además de `Sin tono`) con preescucha (`▶ Probar tono`) vía `PlayBeepPattern` y respaldo `ToneGenerator`.
-  - Cuando coinciden dos o más alertas activas y no silenciadas, se **alternan en rotación** respetando un enfriamiento mínimo de **1,5 segundos** (`1500 ms`) para evitar solapamientos.
-  - **Silenciado granular:** mute por canal (`AlertMuteChannel`) o global de la sesión (`RideMuteSession`).
+  - Cuando coinciden dos o más alertas activas y no silenciadas, se **alternan en rotación** respetando un enfriamiento mínimo de **1,5 segundos** (`1500 ms`).
 
 <p align="center">
-  <img src="docs/images/alertas-esfuerzo-noche.png" width="31%" alt="Alertas de esfuerzo en modo noche" />
-  <img src="docs/images/alertas-simetria-dia.png" width="31%" alt="Alertas de simetría en modo día" />
-  <img src="docs/images/vivo-sonido-grid-dia.png" width="31%" alt="Control de sonido de alertas en vivo en modo día" />
+  <img src="docs/images/alertas-esfuerzo-dia.png" width="31%" alt="Alertas de esfuerzo en modo día" />
+  <img src="docs/images/alertas-simetria-noche.png" width="31%" alt="Alertas de simetría en modo noche" />
+  <img src="docs/images/alertas-simetria-noche-en.png" width="31%" alt="Alertas de simetría en modo noche (Inglés)" />
 </p>
 
-### 5. Grabación local, recuperación y exportación FIT
+### 6. Grabación local, recuperación y exportación FIT
 - **Almacenamiento privado por salida:**
   - `ride_<id>.csv`: serie temporal segundo a segundo de potencia, cadencia, balance, posición, PCO y ángulos FP/PPP.
   - `ride_<id>.json`: resumen de actividad y vueltas (medias circulares angulares, medias y dispersión de PCO, histogramas, tiempos y cambios de postura).
 - **Reanudación automática:** recupera sesiones no cerradas tras un reinicio de la extensión (si el corte no supera los 30 minutos).
 - **Integración FIT:** emisión de campos de dinámicas, resúmenes de sesión y eventos de postura (`SEATED` / `STANDING`).
-
-<p align="center">
-  <img src="docs/images/actividades-detalle-dia.png" width="58%" alt="Detalle de actividad y secciones de evolución en modo día" />
-</p>
 
 ---
 
@@ -409,3 +390,4 @@ Junto con la extensión, el repositorio incluye una **página web de transformac
 Si la aplicación te resulta de utilidad, invítame a un café:
 
 [![Invítame a un café](https://img.shields.io/badge/Inv%C3%ADtame%20a%20un%20caf%C3%A9-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/Javiuchi)
+~~~~
