@@ -10,7 +10,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: |
-          keytool -genkeypair -v -keystore karoo-biomech.jks -alias karoo_biomech -keyalg RSA -keysize 2048 -validity 10000 -storepass 12345678 -keypass 12345678 -dname "CN=KarooBiomech"
+          keytool -genkeypair -v -keystore karoo-biomech.jks -alias karoo_biomech -keyalg RSA -keysize 2048 -validity 10000 -storepass javiuchi -keypass javiuchi -dname "CN=KarooBiomech"
           base64 -w 0 karoo-biomech.jks > llave.txt
       - uses: actions/upload-artifact@v4
         with:
