@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import es.dinamicas.karoo.data.Prefs
@@ -19,6 +20,7 @@ import java.util.Locale
 /** Listado de actividades registradas por la extensión. */
 class ActivitiesActivity : Activity() {
     private lateinit var list: LinearLayout
+    private lateinit var scroll: ScrollView
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Prefs.wrapContext(newBase))
@@ -30,16 +32,28 @@ class ActivitiesActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val es = isSpanish()
-        val root = vertical()
+        val root = vertical().apply {
+            clipToPadding = false
+            clipChildren = false
+            setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
+        }
         root.addFull(titleText(if (es) "Actividades" else "Rides"))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addFull(list)
-        setContentView(ScrollView(this).apply { addView(root) })
+        scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setBackgroundColor(uiTheme().background)
+            addView(root)
+        }
+        setContentView(scroll)
     }
 
     override fun onResume() {
         super.onResume()
         refreshList()
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     private fun refreshList() {

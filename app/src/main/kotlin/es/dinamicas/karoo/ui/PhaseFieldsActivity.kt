@@ -138,13 +138,17 @@ class PhaseFieldsActivity : Activity() {
         val theme = uiTheme()
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             setBackgroundColor(theme.background)
             addView(buildScreenContent())
         }
         scrollView = scroll
         setContentView(scroll)
-        if (!resetScroll && prevY > 0) {
-            scroll.post {
+        scroll.post {
+            if (resetScroll || prevY <= 0) {
+                scroll.scrollTo(0, 0)
+            } else {
                 val maxY = max(0, scroll.getChildAt(0).height - scroll.height)
                 scroll.scrollTo(0, min(prevY, maxY))
             }
@@ -355,7 +359,11 @@ class PhaseFieldsActivity : Activity() {
         val night = isNight()
         val es = isSpanish()
         val theme = uiTheme()
-        val root = vertical().apply { setPadding(dpi(10), dpi(6), dpi(10), dpi(10)) }
+        val root = vertical().apply {
+            clipToPadding = false
+            clipChildren = false
+            setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
+        }
         val labelColor = theme.text
         val active = accentActive(night)
         val neutral = accentNeutral(night)

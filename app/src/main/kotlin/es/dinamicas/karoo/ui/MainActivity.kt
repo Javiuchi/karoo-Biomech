@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -21,6 +22,7 @@ import kotlin.math.max
 /** Pantalla principal de KAROO BIOMECH. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var scroll: ScrollView
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Prefs.wrapContext(newBase))
@@ -34,7 +36,9 @@ class MainActivity : Activity() {
         val night = isNight()
         val es = isSpanish()
         val root = vertical().apply {
-            setPadding(dpi(8), dpi(10), dpi(8), dpi(8))
+            clipToPadding = false
+            clipChildren = false
+            setPadding(dpi(8), dpi(12), dpi(8), dpi(8))
         }
 
         val cyanAccent = Color.rgb(34, 211, 238)
@@ -226,12 +230,15 @@ class MainActivity : Activity() {
 
         root.addCard(menuCard, bottomMarginDp = 6)
 
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             setBackgroundColor(uiTheme().background)
             addView(root)
         }
         setContentView(scroll)
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     private fun languageButtonLabel(lang: String, es: Boolean): String = when (lang) {
@@ -269,6 +276,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     private fun refreshStatus() {
