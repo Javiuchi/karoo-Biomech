@@ -1,4 +1,3 @@
-~~~~markdown
 # Karoo Biomech
 
 [English](#english) · [Español](#espanol)
@@ -23,19 +22,18 @@ This repository also includes a **companion web utility** (**Karoo Biomech Web**
 - **Ready-to-install APK (Hammerhead Karoo):** download it from the [**Releases**](https://github.com/Javiuchi/karoo-dinamicas/releases) section of the repository (artifact built at `app/build/outputs/apk/final/Karoo-Biomech.apk`).
 - **Web utility (Karoo Biomech — Garmin Connect converter):**
   - **Repository folder:** [`web-karoo-garmin-converter/`](web-karoo-garmin-converter/)
-  - **Direct link (`main` branch):** `[https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter](https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter)`
+  - **Direct link (`main` branch):** `https://github.com/Javiuchi/karoo-dinamicas/tree/main/web-karoo-garmin-converter`
   - **How to download:** open the folder on GitHub or download the full repository via **Code → Download ZIP** and open the files inside `web-karoo-garmin-converter/`.
 
 ---
 
-## Home Screen & Day / Night Modes
+## Home Screen (Night Mode)
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche-en.png" width="46%" alt="Karoo Biomech main menu in night mode (English)" />
-  <img src="docs/images/menu-principal-noche.png" width="46%" alt="Karoo Biomech main menu in night mode (Spanish)" />
+  <img src="docs/images/menu-principal-noche-en.png" width="52%" alt="Karoo Biomech main menu in night mode" />
 </p>
 
-*Karoo Biomech main menu in **night mode** (`Language: English` / `Idioma: Auto`, `Power meter: unpaired` / `Potenciómetro: sin vincular`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`, `Device pairing`).*
+*Karoo Biomech main menu in **night mode** (`Language: English`, `Power meter: unpaired`, `Device pairing`, `Bilateral dynamics`, `Dynamic Cycle`, `Alerts`, `Rides`).*
 
 ---
 
@@ -106,8 +104,7 @@ Main graphical screen with two independent dials (**L** and **R**) framed by **t
 | **Other** | Temperature (`TEMP`, °C) · Ride time (`TIME`) |
 
 <p align="center">
-  <img src="docs/images/ciclo-grafico-dia.png" width="46%" alt="Dynamic Cycle chart configuration in day mode" />
-  <img src="docs/images/ciclo-grafico-dia-en.png" width="46%" alt="Dynamic Cycle chart configuration in day mode (English)" />
+  <img src="docs/images/ciclo-grafico-dia-en.png" width="52%" alt="Dynamic Cycle chart configuration in day mode" />
 </p>
 
 ### 4. Bilateral Dynamics (Rotating L/R Fields)
@@ -122,10 +119,6 @@ Two-column comparison view (**LEFT / RIGHT**) covering the 6 core dynamics, engi
 - **Field rotation modes (`Advance`):**
   - **On tap (`MANUAL`):** advance manually across enabled pages by tapping the field.
   - **Auto-loop (`AUTO`):** automatic cyclic rotation across active pages between **2 and 60 seconds** via slider or `− 1s` / `+ 1s` buttons.
-
-<p align="center">
-  <img src="docs/images/campos-config-dia.png" width="52%" alt="Bilateral dynamics fields configuration in day mode" />
-</p>
 
 ### 5. Visual, Audio & *Round-Robin* Alert System (Per Profile)
 Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with **independent thresholds and tones per profile** (`ROLL`, `ROAD`, `GRVL`, `MTB`):
@@ -147,9 +140,8 @@ Organized into three tabs (**Effort**, **Symmetry**, and **Phases**) with **inde
   - When two or more active, unmuted alerts coincide, they **rotate in alternation** respecting a minimum cooldown of **1.5 seconds** (`1500 ms`).
 
 <p align="center">
-  <img src="docs/images/alertas-esfuerzo-dia.png" width="31%" alt="Effort alerts in day mode" />
-  <img src="docs/images/alertas-simetria-noche.png" width="31%" alt="Symmetry alerts in night mode" />
-  <img src="docs/images/alertas-simetria-noche-en.png" width="31%" alt="Symmetry alerts in night mode (English)" />
+  <img src="docs/images/alertas-esfuerzo-dia-en.png" width="46%" alt="Effort alerts in day mode" />
+  <img src="docs/images/alertas-simetria-noche-en.png" width="46%" alt="Symmetry alerts in night mode" />
 </p>
 
 ### 6. Local Recording, Recovery & FIT Export
@@ -183,11 +175,9 @@ Alongside the extension, the repository includes a **file transformation web pag
 
 - **Requirements:** JDK 17, Android SDK (`compileSdk 34`, `minSdk 26`), `io.hammerhead:karoo-ext:1.1.9`, and `libs/android_antlib_4-16-0.aar`.
 
-```bash
-./gradlew assembleDebug
-# or
-./gradlew assembleRelease
-```
+    ./gradlew assembleDebug
+    # or
+    ./gradlew assembleRelease
 
 ---
 
@@ -222,14 +212,13 @@ Este repositorio incluye también una **utilidad web complementaria** (**Karoo B
 
 ---
 
-## Portada y modos día / noche
+## Portada (modo noche)
 
 <p align="center">
-  <img src="docs/images/menu-principal-noche.png" width="46%" alt="Menú principal de Karoo Biomech en modo noche (Español)" />
-  <img src="docs/images/menu-principal-noche-en.png" width="46%" alt="Menú principal de Karoo Biomech en modo noche (Inglés)" />
+  <img src="docs/images/menu-principal-noche.png" width="52%" alt="Menú principal de Karoo Biomech en modo noche" />
 </p>
 
-*Menú principal de Karoo Biomech en **modo noche** (`Idioma: Auto`, `Potenciómetro: sin vincular`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`, `Vinculación dispositivo`).*
+*Menú principal de Karoo Biomech en **modo noche** (`Idioma: Auto`, `Potenciómetro: sin vincular`, `Vinculación dispositivo`, `Dinámica bilateral`, `Ciclo Dinámico`, `Alertas`, `Actividades`).*
 
 ---
 
@@ -300,8 +289,7 @@ Pantalla gráfica principal con dos diales independientes (**I** y **D**) enmarc
 | **Otros** | Temperatura (`TEMP`, °C) · Tiempo de actividad (`TIEMPO`) |
 
 <p align="center">
-  <img src="docs/images/ciclo-grafico-dia.png" width="46%" alt="Configuración de Ciclo dinámico en modo día" />
-  <img src="docs/images/ciclo-grafico-dia-en.png" width="46%" alt="Configuración de Ciclo dinámico en modo día (Inglés)" />
+  <img src="docs/images/ciclo-grafico-dia.png" width="52%" alt="Configuración de Ciclo dinámico en modo día" />
 </p>
 
 ### 4. Dinámica bilateral (campos rotatorios I/D)
@@ -341,9 +329,8 @@ Organizado en tres pestañas (**Esfuerzo**, **Simetría** y **Fases**) con **umb
   - Cuando coinciden dos o más alertas activas y no silenciadas, se **alternan en rotación** respetando un enfriamiento mínimo de **1,5 segundos** (`1500 ms`).
 
 <p align="center">
-  <img src="docs/images/alertas-esfuerzo-dia.png" width="31%" alt="Alertas de esfuerzo en modo día" />
-  <img src="docs/images/alertas-simetria-noche.png" width="31%" alt="Alertas de simetría en modo noche" />
-  <img src="docs/images/alertas-simetria-noche-en.png" width="31%" alt="Alertas de simetría en modo noche (Inglés)" />
+  <img src="docs/images/alertas-esfuerzo-dia.png" width="46%" alt="Alertas de esfuerzo en modo día" />
+  <img src="docs/images/alertas-simetria-noche.png" width="46%" alt="Alertas de simetría en modo noche" />
 </p>
 
 ### 6. Grabación local, recuperación y exportación FIT
@@ -377,11 +364,9 @@ Junto con la extensión, el repositorio incluye una **página web de transformac
 
 - **Requisitos:** JDK 17, Android SDK (`compileSdk 34`, `minSdk 26`), `io.hammerhead:karoo-ext:1.1.9` y `libs/android_antlib_4-16-0.aar`.
 
-```bash
-./gradlew assembleDebug
-# o
-./gradlew assembleRelease
-```
+    ./gradlew assembleDebug
+    # o
+    ./gradlew assembleRelease
 
 ---
 
@@ -390,4 +375,3 @@ Junto con la extensión, el repositorio incluye una **página web de transformac
 Si la aplicación te resulta de utilidad, invítame a un café:
 
 [![Invítame a un café](https://img.shields.io/badge/Inv%C3%ADtame%20a%20un%20caf%C3%A9-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/Javiuchi)
-~~~~
